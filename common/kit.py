@@ -239,10 +239,18 @@ def roots(args):
         yield "project", args.project_root
 
 
+def scoped_plans(args, *, writing):
+    plans = [(scope, Plan(root, args)) for scope, root in roots(args)]
+    # Check both targets before the first scope can write.
+    if writing and len(plans) > 1:
+        for _, plan in plans:
+            plan.check_write_version()
+    return plans
+
+
 def install(args, name):
     rows = []
-    for scope, root in roots(args):
-        plan = Plan(root, args)
+    for scope, plan in scoped_plans(args, writing=True):
         if scope == "project" and name == "baseline":
             raise ValueError("全局基线仅支持 --scope global，项目请运行 init_ai_kit.py")
         if scope == "project":

@@ -1,7 +1,6 @@
 from common.environment import VERSION, options, run
-from common.file_ops import Plan
 from common.governance import installed
-from common.kit import component, distribute, project, roots, warn_global_default
+from common.kit import component, distribute, project, scoped_plans, warn_global_default
 from common.git_ops import git
 
 
@@ -10,8 +9,8 @@ def main(args):
         from common.registration import registration
         return registration(args)
     rows = []
-    for scope, root in roots(args):
-        plan = Plan(root, args)
+    for scope, plan in scoped_plans(args, writing=args.upgrade or args.uninstall):
+        root = plan.root
         if args.skills:
             catalog = installed(root/(".agents/skills" if scope == "project" else "skills"))
             for name, paths in catalog.items():

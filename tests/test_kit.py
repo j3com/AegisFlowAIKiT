@@ -64,6 +64,70 @@ class KitTest(unittest.TestCase):
         self.assertEqual(inventory(), before)
         return rows
 
+    def newer_manifest(self, version="5.10.0"):
+        self.kit(INIT, "--stack", "general", "--all")
+        path = self.root/".ai-kit/manifest.json"
+        state = json.loads(path.read_bytes())
+        state["version"] = version
+        path.write_text(json.dumps(state), encoding="utf-8")
+        return path
+
+    def assert_version_blocked(self, script, *args):
+        def inventory():
+            return {p: (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                    for p in self.root.rglob("*")}
+        before = inventory()
+        rows = self.kit(script, *args, ok=False)
+        self.assertEqual(inventory(), before)
+        self.assertEqual([r["status"] for r in rows], ["FAIL"])
+        self.assertIn("清单版本", rows[0]["message"])
+
+    def test_manifest_guard_writes(self):
+        self.newer_manifest()
+        for script, args in [(MANAGE, ["--upgrade"]), (MANAGE, ["--uninstall"]),
+                             (INIT, ["--stack", "web"]), (SYNC, ["--targets", "claude"]),
+                             ("install_ui_verify_skill", ["--scope", "project"])]:
+            for flags in (["--dry-run"], ["--backup", "--force"]):
+                with self.subTest(script=script, args=args, flags=flags):
+                    self.assert_version_blocked(script, *args, *flags)
+
+    def test_manifest_guard_both(self):
+        self.newer_manifest()
+        self.kit("install_global_codex")
+        self.assert_version_blocked(MANAGE, "--scope", "both", "--uninstall")
+        self.assert_version_blocked("install_handover_skill", "--scope", "both")
+
+    def test_manifest_guard_read_and_recover(self):
+        path = self.newer_manifest()
+        initial = path.read_bytes()
+        self.kit(MANAGE, "--skills")
+        self.assertEqual(self.registration()[0]["status"], "PASS")
+        snaps = self.root/".ai-kit/backups"
+        before = set(snaps.iterdir())
+        self.kit(MANAGE, "--backup")
+        snap, = set(snaps.iterdir()) - before
+        self.assertEqual(path.read_bytes(), initial)
+        self.kit(MANAGE, "--restore", snap.stem, "--dry-run")
+        self.kit(MANAGE, "--restore", snap.stem)
+        self.assertEqual(path.read_bytes(), initial)
+
+    def test_manifest_guard_numbers(self):
+        path = self.newer_manifest("5.3.1")
+        self.assert_version_blocked(MANAGE, "--upgrade")
+        state = json.loads(path.read_bytes())
+        for version in ("6.0", "broken", 530, None):
+            state["version"] = version
+            path.write_text(json.dumps(state), encoding="utf-8")
+            self.assert_version_blocked(MANAGE, "--upgrade")
+        del state["version"]
+        path.write_text(json.dumps(state), encoding="utf-8")
+        self.assert_version_blocked(MANAGE, "--upgrade")
+        for version in ("5.2.99", "5.3", VERSION):
+            state["version"] = version
+            path.write_text(json.dumps(state), encoding="utf-8")
+            self.kit(MANAGE, "--upgrade")
+            self.assertEqual(json.loads(path.read_bytes())["version"], VERSION)
+
     def test_registration_absent_and_empty(self):
         self.assertEqual(self.registration(False)[0]["registration"], "absent")
         self.kit(INIT, "--stack", "general", "--all")

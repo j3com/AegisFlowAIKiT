@@ -4,7 +4,7 @@
 
 这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v5.3.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
-## v5.3.0 本地候选接入前必读
+## v5.3.0 接入前必读
 
 本版新增维护者可选的[只读登记诊断](REGISTRATION.md)。从套件根目录运行以下命令即可检查已登记项目，无需先安装或升级。仅在获准检查的目录使用。
 
@@ -13,7 +13,7 @@ $Project = (Resolve-Path -LiteralPath (Read-Host "请输入目标项目目录") 
 python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --json
 ```
 
-诊断不会修改项目或启用全局基线。团队新检出目录缺少本机清单时，请向维护者核对来源。恢复脚本统一使用完整的 `--restore`。
+诊断不会修改项目或启用全局基线。团队新检出目录缺少本机清单时，请向维护者核对来源。恢复脚本统一使用完整的 `--restore`。维护已有清单时先核对工具版本。旧工具可能将新版清单改回旧版本，详见[版本保护与回退](版本说明.md)。
 
 从 v5.2、v5.2.1、v5.2.2、v5.2.3 或 v5.2.4 升级，请先核对 [版本说明](版本说明.md)。部署门禁、主验证入口、治理声明、CI 脚本和工作流需配套更新。Python 项目先运行 `python -B scripts/ci_check.py --python-plan`，确认锁文件、依赖组与解释器，再按 [配置示例](专项验证配置.md) 检查缺插件、跳过和必测项。
 
