@@ -4,7 +4,7 @@ import json
 import shutil
 import subprocess
 import sys
-import tempfile
+from kit_sandbox import workspace
 import unittest
 import zipfile
 
@@ -17,9 +17,7 @@ def save(p, data):
 
 class Shipping(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.work = Path(tmp.name).resolve()
+        self.work = workspace(self)
         self.root = self.work/"项目 with space"
         self.root.mkdir()
         self.site = self.work/"site"

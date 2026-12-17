@@ -3,7 +3,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+from kit_sandbox import workspace
 import unittest
 
 KIT = Path(__file__).resolve().parents[1]
@@ -11,9 +11,7 @@ KIT = Path(__file__).resolve().parents[1]
 
 class Profiles(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()/"应用 test"
+        self.root = workspace(self)/"应用 test"
         self.root.mkdir()
         self.env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",
                         CODEX_HOME=str(self.root.parent/"home"), GIT_CONFIG_GLOBAL=os.devnull,

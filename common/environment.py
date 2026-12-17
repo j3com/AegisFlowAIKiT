@@ -6,7 +6,10 @@ from pathlib import Path
 import sys
 
 KIT = Path(__file__).resolve().parents[1]
-VERSION = (KIT / "VERSION").read_text(encoding="utf-8").strip()
+try:
+    VERSION = (KIT / "VERSION").read_text(encoding="utf-8").strip()
+except (OSError, UnicodeError):
+    VERSION = ""
 
 
 def options(description, scope=None):
@@ -31,6 +34,10 @@ def run(parser, action):
         for key in ("project_root", "codex_home"):
             if hasattr(args, key):
                 setattr(args, key, getattr(args, key).expanduser().resolve())
+        if not VERSION:
+            raise ValueError("VERSION 缺失或无法读取，请使用已验证的 dist/AegisFlowAIKiT-vX.Y.Z")
+        from common.baseline import check_source
+        check_source(args, KIT, VERSION)
         rows = action(args)
     except (OSError, ValueError, RuntimeError, KeyError, TypeError) as exc:
         rows = [{"status": "FAIL", "message": str(exc)}]

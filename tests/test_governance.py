@@ -4,7 +4,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+from kit_sandbox import workspace
 import unittest
 
 KIT = Path(__file__).resolve().parents[1]
@@ -16,9 +16,7 @@ def save(path, data):
 
 class Governance(unittest.TestCase):
     def setUp(self):
-        temp = tempfile.TemporaryDirectory()
-        self.addCleanup(temp.cleanup)
-        self.work = Path(temp.name).resolve()
+        self.work = workspace(self)
         self.root = self.work/"demo"
         self.root.mkdir()
         self.env = dict(os.environ, PYTHONUTF8="1", PYTHONDONTWRITEBYTECODE="1",

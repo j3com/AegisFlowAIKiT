@@ -5,7 +5,7 @@ import json
 import os
 import subprocess
 import sys
-import tempfile
+from kit_sandbox import workspace
 import unittest
 from unittest.mock import patch
 from argparse import Namespace
@@ -27,9 +27,7 @@ WEB = ("--stack", "web", "--theme", "teal", "--all")
 
 class KitTest(unittest.TestCase):
     def setUp(self):
-        tmp = tempfile.TemporaryDirectory()
-        self.addCleanup(tmp.cleanup)
-        self.root = Path(tmp.name).resolve()
+        self.root = workspace(self)
         env = patch.dict(os.environ, CODEX_HOME=str(self.root/"home"), PYTHONIOENCODING="gbk",
                          GIT_CONFIG_COUNT="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
                          GIT_AUTHOR_NAME="Kit Test", GIT_COMMITTER_NAME="Kit Test",
@@ -112,7 +110,8 @@ class KitTest(unittest.TestCase):
         self.assertEqual(path.read_bytes(), initial)
 
     def test_manifest_guard_numbers(self):
-        path = self.newer_manifest("5.3.1")
+        major, minor, patch_number = map(int, VERSION.split("."))
+        path = self.newer_manifest(f"{major}.{minor}.{patch_number + 1}")
         self.assert_version_blocked(MANAGE, "--upgrade")
         state = json.loads(path.read_bytes())
         for version in ("6.0", "broken", 530, None):
