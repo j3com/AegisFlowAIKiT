@@ -1,0 +1,11 @@
+# AegisFlowAIKiT 维护规范
+
+先读 [项目现状](CONTEXT.md)、[任务索引](TASK_INDEX.md)、[当前交接](TASK_CONTEXT.md) 和 [目录与发布流程](ARCHITECTURE.md)。
+
+- 仅在本目录 `脚本\AegisFlowAIKiT` 维护源码、测试、工具和维护文档。保留历史目录和已发布内容。任何修订回到本目录完成。
+- 本目录也是本机默认基线入口。接入项目时先确认当前检出为已批准的 main 版本，核对 VERSION 和发布范围内的变更。若在开发分支或存在未确认的发布差异，改用 dist 中经核验的对应正式版。禁止自动切换分支或丢弃改动。
+- 新版输出到同级 `脚本\dist\AegisFlowAIKiT-vX.Y.Z`。版本来自已提交的 `VERSION`。禁止在版本目录继续开发、覆盖旧版或复制整个工作区交付。
+- `main` 保留最新已确认的基准版。开发和候选使用独立分支。发布目录、合并到 main、切换本机默认基线是独立操作，执行前分别核实范围和授权。
+- 保留用户手改。只在临时项目中验证初始化、升级和恢复，隔离 CODEX_HOME 与 Git 配置。未经授权不改真实全局、业务仓库或远端，不触发外部 CI。不检查 ZIP。
+- 脚本修改后按 [测试说明](README_AI_KIT.md) 启用原生钩子和浏览器，运行 `python -B -X utf8 tests/run_without_archives.py`。发布工具另跑 `python -B -X utf8 tools/test_publish_dist.py`。报告失败和跳过项。
+- 阶段结束同步上下文和任务索引，在 [当前交接](TASK_CONTEXT.md) 保留一个下一步。发布结果与安装、验收分开记录。
