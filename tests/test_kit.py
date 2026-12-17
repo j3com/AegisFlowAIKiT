@@ -158,6 +158,66 @@ class KitTest(unittest.TestCase):
         self.assertTrue(any(r.get("path") == name and r["template"] == "different"
                             and r["status"] == "FAIL" for r in rows))
 
+    def test_registration_handover_only(self):
+        agents = self.root/"AGENTS.md"
+        agents.write_bytes(b"Project rules\n")
+        self.kit("install_handover_skill", "--scope", "project")
+        result = self.registration()[0]
+        self.assertEqual((result["status"], result["registration"]), ("WARN", "components_only"))
+        self.assertEqual(result["components"], ["handover"])
+        self.assertEqual((result["covered"], result["required"]), (2, 2))
+        agents.write_bytes(b"Team note\r\n" + agents.read_bytes().replace(b"\n", b"\r\n"))
+        rows = self.registration()
+        self.assertEqual(rows[1]["record"], "changed")
+        self.assertEqual(rows[1]["template"], "match")
+        agents.write_bytes(agents.read_bytes().replace(b"## ", b"## changed ", 1))
+        self.assertEqual(self.registration(False)[1]["template"], "different")
+
+    def test_registration_ui_only(self):
+        self.kit("install_ui_verify_skill", "--scope", "project")
+        result = self.registration()[0]
+        self.assertEqual((result["required"], result["covered"]), (4, 4))
+        self.assertEqual(result["components"], ["ui-verify"])
+        script = self.root/"scripts/ui_audit.mjs"
+        script.write_bytes(b"private-marker")
+        rows = self.registration(False)
+        self.assertEqual(rows[1]["path"], "scripts/ui_audit.mjs")
+        self.assertNotIn("private-marker", str(rows))
+        script.unlink()
+        self.assertEqual(self.registration(False)[1]["template"], "missing")
+
+    def test_registration_two_components(self):
+        for skill in ("ui_verify", "handover"):
+            self.kit("install_" + skill + "_skill", "--scope", "project")
+        result = self.registration()[0]
+        self.assertEqual(result["components"], ["handover", "ui-verify"])
+        self.assertEqual(result["required"], 5)
+        path = self.root/"AGENTS.md"
+        path.write_bytes(path.read_bytes() * 2)
+        self.assertEqual(self.registration(False)[1]["template"], "different")
+
+    def test_registration_component_missing_record(self):
+        self.kit("install_handover_skill", "--scope", "project")
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        name = ".agents/skills/handover/SKILL.md"
+        del saved["files"][name]
+        state.write_bytes(json.dumps(saved).encode())
+        rows = self.registration(False)
+        self.assertEqual(rows[0]["registration"], "components_only")
+        self.assertEqual((rows[1]["record"], rows[1]["template"]), ("unregistered", "match"))
+
+    def test_registration_rejects_component_fallback(self):
+        self.kit(INIT, "--stack", "general", "--all")
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        for cfg in ({"components": ["handover", "ui-verify"]}, {"components": ["handover"], "project": None},
+                    {"components": ["baseline"]}, {"components": ["handover", "handover"]}, {"components": []}):
+            state.write_bytes(json.dumps(dict(saved, config=cfg)).encode())
+            rows = self.registration(False)
+            self.assertEqual(rows[0]["status"], "FAIL")
+            self.assertNotEqual(rows[0].get("registration"), "components_only")
+
     def test_stack_matrix(self):
         for name in STACKS:
             for theme in THEMES if name in ("web", "android") else ["zinc"]:
