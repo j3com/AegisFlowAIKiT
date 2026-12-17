@@ -1,0 +1,541 @@
+from pathlib import Path
+import base64
+import hashlib
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import unittest
+from unittest.mock import patch
+from argparse import Namespace
+
+from common.environment import VERSION
+from common.file_ops import Plan, safe
+from common.kit import project
+from templates.themes.colors import THEMES, contrast
+from templates.ui import STACKS
+import doctor_release as dr
+
+KIT = Path(__file__).resolve().parents[1]
+INIT = "init_ai_kit"
+SYNC = "sync_ai_rules"
+MANAGE = "manage_ai_kit"
+DOCTOR = "doctor_release"
+WEB = ("--stack", "web", "--theme", "teal", "--all")
+
+
+class KitTest(unittest.TestCase):
+    def setUp(self):
+        tmp = tempfile.TemporaryDirectory()
+        self.addCleanup(tmp.cleanup)
+        self.root = Path(tmp.name).resolve()
+        env = patch.dict(os.environ, CODEX_HOME=str(self.root/"home"), PYTHONIOENCODING="gbk",
+                         GIT_CONFIG_COUNT="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                         GIT_AUTHOR_NAME="Kit Test", GIT_COMMITTER_NAME="Kit Test",
+                         GIT_AUTHOR_EMAIL="kit@example.invalid", GIT_COMMITTER_EMAIL="kit@example.invalid")
+        env.start()
+        self.addCleanup(env.stop)
+        self.args = Namespace(project_root=self.root, force=False, backup=False, dry_run=False)
+
+    def cmd(self, *cmd, ok=True):
+        result = subprocess.run(cmd, cwd=self.root, capture_output=True, timeout=60, encoding="utf-8", errors="replace")
+        self.assertEqual(result.returncode == 0, ok, (cmd, result.stdout, result.stderr))
+        return result.stdout.strip()
+
+    def kit(self, script, *args, ok=True):
+        return json.loads(self.cmd(sys.executable, "-B", KIT/(script + ".py"), *args, "--json", ok=ok))
+
+    def git(self, *args, **kw):
+        return self.cmd("git", *args, **kw)
+
+    def seed(self):
+        self.git("init", "-q")
+        (self.root/"base").write_text("ok")
+        self.git("add", "base")
+        self.git("commit", "-m", "feat: first commit")
+
+    def test_stack_matrix(self):
+        for name in STACKS:
+            for theme in THEMES if name in ("web", "android") else ["zinc"]:
+                root = self.root / (name + theme)
+                plan = Plan(root, self.args)
+                project(plan, name, theme, "robot" if name == "android" else None, "org.demo.client")
+                plan.apply()
+                rules = (root/"AGENTS.md").read_text(encoding="utf-8")
+                self.assertIn(STACKS[name], rules)
+                if name == "android":
+                    self.assertIn("遥测", rules)
+                    for kt in (root/"blocks").glob("*.kt"):
+                        code = kt.read_text(encoding="utf-8")
+                        self.assertIn("package org.demo.client", code)
+                        self.assertEqual(code.count("@Preview"), 2)
+                if name == "web":
+                    self.assertIn(".dark", (root/"styles/theme-preset.css").read_text(encoding="utf-8"))
+
+    def test_colors(self):
+        for theme in THEMES.values():
+            for kind, fg in (("web", "primary_fg_"), ("android", "on_primary_")):
+                for mode in ("dark", "light"):
+                    p = theme[kind]
+                    self.assertGreaterEqual(contrast(p["primary_"+mode], p[fg+mode]), 4.5)
+
+    def test_repeat_project_upgrade_has_no_file_plan(self):
+        self.kit(INIT, "--stack", "general", "--all")
+
+        def inventory():
+            return {p: (p.stat().st_mtime_ns, p.read_bytes())
+                    for p in self.root.rglob("*") if p.is_file()}
+
+        before = inventory()
+        preview = self.kit(MANAGE, "--upgrade", "--dry-run")
+        self.assertEqual(inventory(), before)
+        applied = self.kit(MANAGE, "--upgrade")
+        self.assertEqual(inventory(), before)
+        self.assertEqual(preview, applied)
+        self.assertEqual([row["status"] for row in applied], ["PASS"])
+        self.assertIn("无待写入变更", applied[0]["message"])
+        text = self.cmd(sys.executable, "-B", KIT/"manage_ai_kit.py", "--upgrade", "--dry-run")
+        self.assertEqual(text, "[PASS] " + applied[0]["message"])
+
+    def test_initial_plan_matches_snapshot_once_per_path(self):
+        args = ("--stack", "general", "--all")
+        preview = self.kit(INIT, *args, "--dry-run")
+        self.assertFalse(list(self.root.iterdir()))
+        applied = self.kit(INIT, *args)
+        self.assertEqual(preview[:-1], applied[:-1])
+        snapshot, = (self.root/".ai-kit/backups").glob("*.json")
+        expected = set(json.loads(snapshot.read_bytes()))
+        messages = [row["message"].split(" | ", 1)[1] for row in preview if row["status"] == "PLAN"]
+        self.assertIn("新增 AGENTS.md", messages)
+        self.assertIn("新增 .gitignore", messages)
+        self.assertIn(f"新增 .ai-kit/manifest.json（版本 未登记 -> {VERSION}）", messages)
+        self.assertCountEqual([msg.split(" ", 1)[1].split("（版本 ")[0] for msg in messages], expected)
+
+    def test_upgrade_plan_keeps_real_change_warning_and_restore(self):
+        self.kit(INIT, "--stack", "general", "--all")
+        agents = self.root/"AGENTS.md"
+        original = agents.read_bytes()
+        manifest = self.root/".ai-kit/manifest.json"
+        state = json.loads(manifest.read_bytes())
+        # Simulate an older registered template and an unrelated user edit.
+        agents.write_bytes(b"old managed rules\n")
+        state["files"]["AGENTS.md"]["sha"] = hashlib.sha256(agents.read_bytes()).hexdigest()
+        state["version"] = "5.1.0"
+        manifest.write_bytes(json.dumps(state).encode())
+        custom = self.root/"scripts/ci_check.py"
+        custom.write_bytes(b"# local rules\n")
+        before = {p: p.read_bytes() for p in (agents, manifest, custom)}
+        preview = self.kit(MANAGE, "--upgrade", "--dry-run")
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+        applied = self.kit(MANAGE, "--upgrade")
+        self.assertEqual(preview[:-1], applied[:-1])
+        self.assertTrue(any(r["status"] == "WARN" and "scripts/ci_check.py" in r["message"] for r in applied))
+        plans = [r["message"].split(" | ", 1)[1] for r in applied if r["status"] == "PLAN"]
+        self.assertEqual(plans, ["更新 AGENTS.md", f"更新 .ai-kit/manifest.json（版本 5.1.0 -> {VERSION}）"])
+        self.assertEqual(agents.read_bytes(), original)
+        self.assertEqual(custom.read_bytes(), before[custom])
+        key = applied[-1]["message"].split()[-1]
+        restore = self.kit(MANAGE, "--restore", key, "--dry-run")
+        self.assertEqual(agents.read_bytes(), original)
+        self.assertEqual(restore[:-1], self.kit(MANAGE, "--restore", key)[:-1])
+        self.assertCountEqual([r["message"].split(" | ", 1)[1] for r in restore if r["status"] == "PLAN"],
+                              ["恢复 AGENTS.md", "恢复 .ai-kit/manifest.json"])
+        self.assertEqual({p: p.read_bytes() for p in before}, before)
+
+    def test_uninstall_plan_distinguishes_restored_and_removed(self):
+        ignore = self.root/".gitignore"
+        ignore.write_bytes(b"local-only/\n")
+        self.kit(INIT, "--stack", "general", "--all")
+        preview = self.kit(MANAGE, "--uninstall", "--dry-run")
+        applied = self.kit(MANAGE, "--uninstall")
+        self.assertEqual(preview[:-1], applied[:-1])
+        plans = [r["message"].split(" | ", 1)[1] for r in applied if r["status"] == "PLAN"]
+        self.assertIn("恢复原件 .gitignore", plans)
+        self.assertIn("移除 AGENTS.md", plans)
+        self.assertEqual(ignore.read_bytes(), b"local-only/\n")
+        self.assertFalse((self.root/"AGENTS.md").exists())
+
+    def test_dry_run_and_upgrade(self):
+        self.kit(INIT, *WEB, "--dry-run")
+        self.assertFalse(list(self.root.iterdir()))
+        self.kit(INIT, *WEB)
+        old = (self.root/"AGENTS.md").read_bytes()
+        self.kit(INIT, *WEB)
+        self.kit(MANAGE, "--upgrade")
+        self.assertEqual((self.root/"AGENTS.md").read_bytes(), old)
+        self.assertEqual(len(list((self.root/".ai-kit/backups").glob("*.json"))), 1)
+        self.assertIn(".ui-audit/", (self.root/".gitignore").read_text())
+        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 23)
+
+    def test_global(self):
+        home = self.root/"home"
+        home.mkdir()
+        (home/"AGENTS.md").write_text("custom")
+        self.kit("install_global_codex")
+        self.kit("install_handover_skill", "--scope", "global")
+        self.kit("install_ui_verify_skill", "--scope", "global")
+        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 23)
+        self.assertIn(b"custom", (home/"AGENTS.md").read_bytes())
+        self.kit(MANAGE, "--scope", "global", "--uninstall")
+        self.assertEqual((home/"AGENTS.md").read_text(), "custom")
+
+    def test_user_rules_survive(self):
+        file = self.root/"AGENTS.md"
+        file.write_text("custom")
+        self.kit(INIT, *WEB)
+        self.kit(MANAGE, "--upgrade")
+        self.assertIn(b"custom", file.read_bytes())
+        file.write_text("more")
+        self.kit(MANAGE, "--uninstall")
+        self.assertEqual(file.read_text(), "more")
+
+    def test_sync(self):
+        self.kit(INIT, *WEB)
+        custom = self.root/"CLAUDE.md"
+        custom.write_text("custom")
+        self.kit(SYNC, "--targets", "all")
+        self.assertEqual(custom.read_text(), "custom")
+        for path in (".claude/commands/handover.md", ".trae/rules/project_rules.md",
+                     ".cursor/rules/project-rules.mdc", ".windsurfrules", ".github/copilot-instructions.md"):
+            self.assertTrue((self.root/path).is_file())
+        other = self.root/".cursor/rules/user.mdc"
+        other.write_text("untouched")
+        modified = self.root/".claude/commands/handover.md"
+        modified.write_text("edited")
+        self.kit(SYNC, "--clean")
+        self.assertTrue(other.is_file())
+        self.assertEqual(modified.read_text(), "edited")
+        self.assertFalse((self.root/".windsurfrules").exists())
+        self.assertEqual(custom.read_text(), "custom")
+
+    def test_backup_restore(self):
+        self.kit(INIT, *WEB)
+        f = self.root/"scripts/ui_audit.mjs"
+        f.write_text("custom")
+        self.kit("install_ui_verify_skill", "--scope", "project")
+        self.assertEqual(f.read_text(), "custom")
+        self.kit("install_ui_verify_skill", "--scope", "project", "--force")
+        key = sorted((self.root/".ai-kit/backups").glob("*.json"))[-1].stem
+        self.kit(MANAGE, "--restore", key)
+        self.assertEqual(f.read_text(), "custom")
+
+    def test_path_guard(self):
+        for name in ("../outside", ".git/config", "/absolute"):
+            with self.assertRaises(ValueError):
+                safe(self.root, name)
+        self.kit(INIT, *WEB)
+        (self.root/".agents/skills/ui-verify/SKILL.md").write_text("---\nname: ../bad\n---\ntext")
+        self.kit(SYNC, ok=False)
+        self.assertFalse((self.root/"CLAUDE.md").exists())
+
+    def test_doctor_fails_missing(self):
+        self.seed()
+        self.git("config", "core.hooksPath", "missing")
+        rows = self.kit(DOCTOR, "doctor", "--strict", ok=False)
+        self.assertEqual(rows[-1]["status"], "FAIL")
+
+    def test_index(self):
+        self.seed()
+        self.kit(INIT, *WEB)
+        name = "示例 文件.js"
+        file = self.root/name
+        for contents, working, valid in (("console.log(1)", "let a=1", False), ("let a=1", "console.log(1)", True)):
+            file.write_text(contents)
+            self.git("add", name)
+            file.write_text(working)
+            self.cmd(sys.executable, "-X", "utf8", ".githooks/check.py", "pre-commit", ok=valid)
+
+    @unittest.skipUnless(os.getenv("AI_KIT_HOOK_TEST"), "Set AI_KIT_HOOK_TEST=1 to run native Git hooks")
+    def test_native(self):
+        self.seed()
+        self.kit(INIT, *WEB)
+        self.cmd(sys.executable, "scripts/install-git-hooks.py")
+        self.git("add", ".")
+        self.git("commit", "-m", "invalid", ok=False)
+        self.git("commit", "-m", "feat(ui)!: add web governance")
+        (self.root/"sample.py").write_text("print(1)")
+        self.git("add", "sample.py")
+        self.git("commit", "-m", "fix: reject debug", ok=False)
+        self.cmd(sys.executable, "scripts/install-git-hooks.py", "--uninstall")
+
+    def test_release(self):
+        self.seed()
+        release = ("release", "--tag", "--version", "1.2.3")
+        self.kit(DOCTOR, *release, "--dry-run")
+        self.assertFalse((self.root/"VERSION").exists())
+        self.kit(DOCTOR, *release)
+        before = self.git("rev-parse", "HEAD")
+        self.kit(DOCTOR, *release, ok=False)
+        self.assertEqual(before, self.git("rev-parse", "v1.2.3^{}"))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+        self.assertEqual((self.root/"CHANGELOG.md").read_bytes().count(b"## [v1.2.3]"), 1)
+
+    def test_reject_staged(self):
+        self.seed()
+        (self.root/"other").write_text("other")
+        self.git("add", "other")
+        self.kit(DOCTOR, "release", "--tag", ok=False)
+        self.assertEqual(self.git("diff", "--cached", "--name-only"), "other")
+        self.assertFalse((self.root/"VERSION").exists())
+
+    def test_release_rollback(self):
+        self.seed()
+        self.args.tag, self.args.version, self.args.bump = True, None, "patch"
+        before = self.git("rev-parse", "HEAD")
+        git = dr.git
+        for failure in ("commit", "tag"):
+            def reject(root, *args, **kwargs):
+                if args[0] == failure and args[1] in ("--only", "-a"):
+                    raise RuntimeError("deliberate failure")
+                return git(root, *args, **kwargs)
+            with patch.object(dr, "git", reject), self.assertRaisesRegex(RuntimeError, "deliberate"):
+                dr.release(self.args)
+            self.assertEqual(self.git("status", "--porcelain"), "")
+            self.assertEqual(self.git("rev-parse", "HEAD"), before)
+
+
+    def test_explicit_backup_and_uninstall(self):
+        self.kit(INIT, *WEB)
+        result = self.kit(MANAGE, "--backup")
+        key = result[-1]["message"].split()[-1]
+        f = self.root/"TASK_CONTEXT.md"
+        initial = f.read_bytes()
+        f.write_text("changed")
+        self.kit(MANAGE, "--restore", key, ok=False)
+        self.assertEqual(f.read_text(), "changed")
+        self.kit(MANAGE, "--restore", key, "--force")
+        self.assertEqual(f.read_bytes(), initial)
+        self.kit(MANAGE, "--uninstall")
+        self.assertFalse(f.exists())
+        self.assertFalse((self.root/".githooks/check.py").exists())
+
+    def test_ignored_release_file(self):
+        self.seed()
+        (self.root/".gitignore").write_text("VERSION\n")
+        self.git("add", ".gitignore")
+        self.git("commit", "-m", "chore: protect version")
+        self.kit(DOCTOR, "release", "--tag", ok=False)
+        self.assertFalse((self.root/"CHANGELOG.md").exists())
+
+    def test_node_version(self):
+        self.seed()
+        pkg = self.root/"package.json"
+        lock = self.root/"package-lock.json"
+        pkg.write_text('{"version":"1.0.0"}')
+        lock.write_text('{"version":"1.0.0","packages":{"":{"version":"1.0.0"}}}')
+        self.git("add", ".")
+        self.git("commit", "-m", "chore: node files")
+        self.kit(DOCTOR, "release", "--bump", "minor", "--tag")
+        self.assertEqual(json.loads(pkg.read_bytes())["version"], "1.1.0")
+        self.assertEqual(json.loads(lock.read_bytes())["packages"][""]["version"], "1.1.0")
+
+    def test_invalid_package(self):
+        self.seed()
+        (self.root/"package.json").write_text("{")
+        self.kit(DOCTOR, "release", ok=False)
+        self.assertFalse((self.root/"VERSION").exists())
+
+    def test_android_audit_mock(self):
+        from templates import android_audit
+        initial = Path.cwd()
+        try:
+            os.chdir(self.root)
+            with patch.object(sys, "argv", ["audit", "--serial", "demo", "--activity", "org.demo/.Main", "--wait", "0"]):
+                with patch.object(subprocess, "check_output", side_effect=[
+                    b"device", b"100", b"Status: ok", b"\x89PNG\r\n\x1a\n", b"AndroidRuntime: crash"
+                ]) as adb:
+                    self.assertEqual(android_audit.main(), 1)
+                    self.assertTrue(list(self.root.glob(".ui-audit/*/screen.png")))
+                    self.assertTrue(all(call.args[0][1:3] == ["-s", "demo"] for call in adb.call_args_list))
+                    self.assertTrue(all("-c" not in call.args[0] for call in adb.call_args_list))
+        finally:
+            os.chdir(initial)
+
+    def test_force_sync_restores_original(self):
+        self.kit(INIT, *WEB)
+        f = self.root/"CLAUDE.md"
+        f.write_bytes(b"custom file")
+        self.kit(SYNC, "--targets", "claude", "--force")
+        self.assertIn(b"AUTO-GENERATED", f.read_bytes())
+        self.kit(SYNC, "--clean", "--targets", "claude")
+        self.assertEqual(f.read_bytes(), b"custom file")
+
+    def test_missing_git_and_invalid_marker(self):
+        self.kit(DOCTOR, "release", "--tag", ok=False)
+        self.assertFalse((self.root/"CHANGELOG.md").exists())
+        rules = self.root/"AGENTS.md"
+        rules.write_bytes(b"user rules\n<!-- AI-KIT-HANDOVER-START -->")
+        self.kit("install_handover_skill", "--scope", "project", ok=False)
+        self.assertFalse((self.root/".agents").exists())
+
+    def old_install(self, root, *, global_scope=True):
+        if global_scope:
+            self.kit("install_global_codex", "--codex-home", root)
+        else:
+            self.kit(INIT, "--project-root", root, "--stack", "general")
+        state = root/".ai-kit/manifest.json"
+        previous = json.loads(state.read_bytes())
+        previous["version"] = "5.1.0"
+        # Deliberately retain non-canonical bytes to detect reserialization.
+        state.write_bytes(json.dumps(previous, ensure_ascii=False).encode() + b"\r\n")
+        return state
+
+    def test_backup_only_preserves_bytes(self):
+        for scope in ("project", "global"):
+            with self.subTest(scope=scope):
+                root = self.root/scope
+                state = self.old_install(root, global_scope=scope == "global")
+                args = ("--scope", scope, "--codex-home" if scope == "global" else "--project-root", root)
+                before = state.read_bytes()
+                skill = root/"AGENTS.md"
+                skill.write_bytes(skill.read_bytes() + b"\nPersonal note.\n")
+                edited = skill.read_bytes()
+                folder = root/".ai-kit/backups"
+                prior = set(folder.iterdir())
+                self.kit(MANAGE, *args, "--backup", "--dry-run")
+                self.assertEqual(set(folder.iterdir()), prior)
+                self.assertEqual(state.read_bytes(), before)
+                rows = self.kit(MANAGE, *args, "--backup")
+                self.assertEqual(state.read_bytes(), before)
+                self.assertEqual(skill.read_bytes(), edited)
+                snapshot, = set(folder.iterdir()) - prior
+                records = json.loads(snapshot.read_bytes())
+                self.assertEqual(set(records), set(json.loads(before)["files"]) | {".ai-kit/manifest.json"})
+                for name, raw in ((".ai-kit/manifest.json", before), ("AGENTS.md", edited)):
+                    self.assertEqual(base64.b64decode(records[name]["data"]), raw)
+                    self.assertEqual(records[name]["after"], hashlib.sha256(raw).hexdigest())
+                self.assertIn("已应用 0 项", rows[-1]["message"])
+
+    def test_backup_preview_scope(self):
+        home = self.root/"home"
+        state = self.old_install(home)
+        rows = self.kit(MANAGE, "--scope", "global", "--backup", "--dry-run")
+        self.assertFalse(any(row["status"] == "PLAN" for row in rows))
+        count = len(json.loads(state.read_bytes())["files"]) + 1
+        self.assertTrue(any(f"快照 {count} 项" in row["message"] for row in rows))
+
+    def test_manifest_plan_and_full_restore(self):
+        home = self.root/"home"
+        state = self.old_install(home)
+        before = state.read_bytes()
+        args = ("--scope", "global", "--upgrade", "--backup")
+        preview = self.kit(MANAGE, *args, "--dry-run")
+        self.assertEqual(state.read_bytes(), before)
+        changes = [r["message"] for r in preview if r["status"] == "PLAN"]
+        self.assertEqual(len(changes), 1)
+        self.assertIn(".ai-kit/manifest.json", changes[0])
+        self.assertIn(f"5.1.0 -> {VERSION}", changes[0])
+        applied = self.kit(MANAGE, *args)
+        self.assertEqual(applied[:-1], preview[:-1])
+        key = applied[-1]["message"].split()[-1]
+        self.assertEqual(json.loads(state.read_bytes())["version"], VERSION)
+        folder = home/".ai-kit/backups"
+        prior = set(folder.iterdir())
+        again = self.kit(MANAGE, "--scope", "global", "--upgrade")
+        self.assertFalse(any(r["status"] == "PLAN" for r in again))
+        self.assertEqual(set(folder.iterdir()), prior)
+        self.kit(MANAGE, "--scope", "global", "--restore", key)
+        self.assertEqual(state.read_bytes(), before)
+
+    def test_backup_concurrent_manifest_edit(self):
+        home = self.root/"home"
+        state = self.old_install(home)
+        args = Namespace(backup=True, dry_run=False, force=False)
+        plan = Plan(home, args)
+        modified = state.read_bytes() + b" "
+        state.write_bytes(modified)
+        prior = set((home/".ai-kit/backups").iterdir())
+        with self.assertRaisesRegex(ValueError, "计划后文件变化"):
+            plan.apply(update_manifest=False)
+        self.assertEqual(state.read_bytes(), modified)
+        self.assertEqual(set((home/".ai-kit/backups").iterdir()), prior)
+
+    def check_pointer(self, version, path, *, warn):
+        home = self.root/"home"
+        state = self.old_install(home)
+        agents = home/"AGENTS.md"
+        text = f"\n## 后续项目的工程治理基线\n\n默认采用 AI Kit v{version}，套件目录为 `{path}`。保留用户内容。\n"
+        raw = agents.read_bytes() + text.encode()
+        agents.write_bytes(raw)
+        before = state.read_bytes()
+        args = ("--scope", "global", "--upgrade")
+        preview = self.kit(MANAGE, *args, "--dry-run")
+        self.assertEqual(state.read_bytes(), before)
+        applied = self.kit(MANAGE, *args)
+        self.assertEqual(preview[:-1], applied[:-1])
+        again = self.kit(MANAGE, *args)
+        for rows in (preview, applied, again):
+            warnings = [r for r in rows if r["status"] == "WARN" and "默认套件" in r["message"]]
+            self.assertEqual(len(warnings), int(warn))
+            if warn:
+                self.assertIn(VERSION, warnings[0]["message"])
+                self.assertIn("AGENTS.md", warnings[0]["message"])
+                self.assertNotIn("保留用户内容", warnings[0]["message"])
+        self.assertEqual(agents.read_bytes(), raw)
+
+    def test_global_old_pointer(self):
+        self.check_pointer("5.1", KIT.parent/"v5.1", warn=True)
+
+    def test_global_same_version_wrong_directory(self):
+        self.check_pointer(VERSION, KIT.parent/"elsewhere"/KIT.name, warn=True)
+
+    def test_global_old_version_right_directory(self):
+        self.check_pointer("5.1.0", KIT, warn=True)
+
+    def test_global_matching_pointer(self):
+        self.check_pointer(VERSION, KIT.as_posix() + "/", warn=False)
+
+    def test_project_ignores_global_pointer(self):
+        root = self.root/"project"
+        self.old_install(root, global_scope=False)
+        agents = root/"AGENTS.md"
+        text = "\n## 后续项目的工程治理基线\n默认采用 AI Kit v5.1，套件目录为 `old`。\n"
+        raw = agents.read_bytes() + text.encode()
+        agents.write_bytes(raw)
+        rows = self.kit(MANAGE, "--project-root", root, "--upgrade")
+        self.assertFalse(any("默认套件" in row["message"] for row in rows))
+        self.assertEqual(agents.read_bytes(), raw)
+
+    def test_ambiguous_global_default(self):
+        home = self.root/"home"
+        self.old_install(home)
+        agents = home/"AGENTS.md"
+        raw = agents.read_bytes()
+        header = "## 后续项目的工程治理基线\n"
+        line = f"默认采用 AI Kit v{VERSION}，套件目录为 `{KIT}`。\n"
+        for section in (header + "用户自定义说明\n", (header + line) * 2):
+            content = raw + section.encode()
+            agents.write_bytes(content)
+            rows = self.kit(MANAGE, "--scope", "global", "--upgrade", "--dry-run")
+            self.assertTrue(any(r["status"] == "WARN" and "无法唯一识别" in r["message"] for r in rows))
+            self.assertEqual(agents.read_bytes(), content)
+
+    def test_global_full_restore_guards_pointer_edit(self):
+        home = self.root/"home"
+        state = self.old_install(home)
+        original = state.read_bytes()
+        args = ("--scope", "global")
+        applied = self.kit(MANAGE, *args, "--upgrade", "--backup")
+        key = applied[-1]["message"].split()[-1]
+        updated = state.read_bytes()
+        rules = home/"AGENTS.md"
+        old = rules.read_bytes()
+        edited = old + b"\nNew user default\n"
+        rules.write_bytes(edited)
+        for flags in (("--dry-run",), ()):
+            rows = self.kit(MANAGE, *args, "--restore", key, *flags, ok=False)
+            self.assertIn("AGENTS.md", rows[-1]["message"])
+            self.assertEqual(state.read_bytes(), updated)
+            self.assertEqual(rules.read_bytes(), edited)
+        rules.write_bytes(old)
+        self.kit(MANAGE, *args, "--restore", key)
+        self.assertEqual(state.read_bytes(), original)
+        self.assertEqual(rules.read_bytes(), old)
+
+    def test_snapshot_isolation(self):
+        self.kit(INIT, *WEB)
+        before = (self.root/".ai-kit/manifest.json").read_bytes()
+        self.kit(MANAGE, "--uninstall", "--dry-run")
+        self.assertEqual((self.root/".ai-kit/manifest.json").read_bytes(), before)
+        self.assertTrue((self.root/"AGENTS.md").exists())
