@@ -55,6 +55,109 @@ class KitTest(unittest.TestCase):
         self.git("add", "base")
         self.git("commit", "-m", "feat: first commit")
 
+    def registration(self, ok=True, *extra):
+        def inventory():
+            return {p: (p.stat().st_mtime_ns, p.read_bytes() if p.is_file() else None)
+                    for p in self.root.rglob("*")}
+        before = inventory()
+        rows = self.kit(MANAGE, "--registration", *extra, ok=ok)
+        self.assertEqual(inventory(), before)
+        return rows
+
+    def test_registration_absent_and_empty(self):
+        self.assertEqual(self.registration(False)[0]["registration"], "absent")
+        self.kit(INIT, "--stack", "general", "--all")
+        state = self.root/".ai-kit/manifest.json"
+        state.unlink()
+        self.kit(INIT, "--stack", "general", "--all")
+        rows = self.registration(False)
+        self.assertEqual(rows[0]["registration"], "empty")
+        self.assertEqual(rows[0]["registered"], 0)
+        self.assertTrue(any(r.get("path") == "scripts/verify.py" and
+                            r["record"] == "unregistered" and r["template"] == "match" for r in rows))
+
+    def test_registration_partial_and_stale(self):
+        self.kit(INIT, *WEB)
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        name = ".github/workflows/ci-quality-gate.yml"
+        del saved["files"][name]
+        state.write_bytes(json.dumps(saved).encode())
+        (self.root/name).write_bytes(b"# private-marker\n")
+        rows = self.registration(False)
+        self.assertEqual(rows[0]["registration"], "partial")
+        self.assertTrue(any(r.get("path") == name and r["record"] == "unregistered"
+                            and r["template"] == "different" for r in rows))
+        self.assertNotIn("private-marker", str(rows))
+
+    def test_registration_old_managed_content(self):
+        self.kit(INIT, "--stack", "general")
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        name = "scripts/ci_check.py"
+        (self.root/name).write_bytes(b"# older installer\n")
+        saved["files"][name]["sha"] = hashlib.sha256((self.root/name).read_bytes()).hexdigest()
+        state.write_bytes(json.dumps(saved).encode())
+        rows = self.registration(False)
+        self.assertEqual(rows[0]["registration"], "covered")
+        self.assertTrue(any(r.get("path") == name and r["record"] == "match"
+                            and r["template"] == "different" for r in rows))
+
+    def test_registration_eol_and_hook(self):
+        self.kit(INIT, "--stack", "general")
+        self.assertEqual(self.registration()[0]["status"], "PASS")
+        for name in ("scripts/verify.py", ".githooks/pre-commit"):
+            path = self.root/name
+            path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+            rows = self.registration(not name.startswith(".githooks"))
+            self.assertTrue(any(r.get("path") == name and r["record"] == "eol" for r in rows))
+
+    def test_registration_changed_missing_and_private(self):
+        self.kit(INIT, "--stack", "android", "--profile", "robot", "--all")
+        (self.root/"deploy/quality_gate.py").unlink()
+        (self.root/"scripts/verify.py").write_bytes(b"# private-marker\n")
+        (self.root/"README.md").write_bytes(b"personal note\n")
+        rows = self.registration(False)
+        kinds = {r["path"]:r["record"] for r in rows[1:]}
+        self.assertEqual(kinds["scripts/verify.py"], "changed")
+        self.assertEqual(kinds["deploy/quality_gate.py"], "missing")
+        self.assertEqual(kinds["README.md"], "changed")
+        self.assertNotIn("private-marker", str(rows))
+        self.assertNotIn("personal note", str(rows))
+
+    def test_registration_invalid_manifest(self):
+        self.kit(INIT, "--stack", "general")
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        item = saved["files"]["scripts/verify.py"]
+        for key in ("../escape", ".git/config", ".ai-kit/backups/a.json"):
+            state.write_bytes(json.dumps(dict(saved, files={key:item})).encode())
+            self.assertEqual(self.registration(False)[0]["status"], "FAIL")
+        for invalid in (b"", b"{", b'{"files": [],"config":{}}'):
+            state.write_bytes(invalid)
+            self.assertEqual(self.registration(False)[0]["status"], "FAIL")
+
+    def test_registration_excludes_writes(self):
+        self.kit(INIT, "--stack", "general")
+        for extra in (("--scope", "both"), ("--scope", "global"), ("--backup",), ("--force",)):
+            self.assertEqual(self.registration(False, *extra)[0]["status"], "FAIL")
+        self.assertEqual(self.registration(True, "--dry-run"), self.registration())
+
+    def test_registration_governance_and_project_notes(self):
+        self.kit(INIT, "--stack", "android", "--profile", "robot", "--governance", "strict")
+        (self.root/"README.md").write_bytes(b"local notes\n")
+        rows = self.registration()
+        self.assertEqual(rows[0]["status"], "WARN")
+        self.assertEqual(rows[0]["covered"], 12)
+        name = "deploy/config/governance.json"
+        path = self.root/name
+        conf = json.loads(path.read_bytes())
+        conf["mode"] = "light"
+        path.write_bytes(json.dumps(conf).encode())
+        rows = self.registration(False)
+        self.assertTrue(any(r.get("path") == name and r["template"] == "different"
+                            and r["status"] == "FAIL" for r in rows))
+
     def test_stack_matrix(self):
         for name in STACKS:
             for theme in THEMES if name in ("web", "android") else ["zinc"]:

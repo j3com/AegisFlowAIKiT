@@ -71,6 +71,18 @@ CI 使用项目实际的依赖管理器、版本与构建参数，按需调整 .
     }
 
 
+def gate_assets(stack, keys):
+    return {
+        ".githooks/commit-msg": template("hook.sh"),
+        ".githooks/pre-commit": template("hook.sh"),
+        ".githooks/check.py": template("check.py"),
+        "scripts/install-git-hooks.py": template("install-git-hooks.py"),
+        "scripts/ci_check.py": template("ci_check.py"),
+        "scripts/verify.py": template("verify.py").replace("__STACK__", stack),
+        ".github/workflows/ci-quality-gate.yml": template("workflows/ci-quality-gate.yml").replace("__PROFILE__", " + ".join(keys or [stack])),
+    }
+
+
 def project(plan, stack, theme, profile, package, governance="standard", ui_profile="auto", skill_policy="reuse",
             roles=None, web_ui="auto"):
     if stack not in ui.STACKS or theme not in ui.THEMES or profile not in (*ui.STACKS, None):
@@ -157,15 +169,7 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
         item = plan.files.get(rel, {})
         if plan.get(rel) is None or (item.get("owner") == "seed" and digest(plan.get(rel)) == item["sha"]):
             plan.put(rel, text, "seed")
-    assets = {
-        ".githooks/commit-msg": template("hook.sh"),
-        ".githooks/pre-commit": template("hook.sh"),
-        ".githooks/check.py": template("check.py"),
-        "scripts/install-git-hooks.py": template("install-git-hooks.py"),
-        "scripts/ci_check.py": template("ci_check.py"),
-        "scripts/verify.py": template("verify.py").replace("__STACK__", stack),
-        ".github/workflows/ci-quality-gate.yml": template("workflows/ci-quality-gate.yml").replace("__PROFILE__", " + ".join(keys or [stack])),
-    }
+    assets = gate_assets(stack, keys)
     if stack in ("web", "android"):
         designer = template("vue.md") if vue else ui.generate_ui_designer_skill(stack, theme)
         skill(plan, "project", "ui-designer", designer, "project")
