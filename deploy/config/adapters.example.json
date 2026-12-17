@@ -1,0 +1,61 @@
+{
+  "android": {
+    "type": "adb",
+    "product": "pilot",
+    "serial": "",
+    "application_id": "",
+    "certificate_sha256": ""
+  },
+  "linux": {
+    "type": "systemd",
+    "product": "pilot",
+    "root": "REPLACE_WITH_ABSOLUTE_PATH",
+    "stage": "production",
+    "protected": true,
+    "attempts": 2,
+    "checks": [
+      {
+        "type": "http",
+        "url": "http://127.0.0.1:8080/health",
+        "contains": "ok"
+      }
+    ],
+    "unit": "my-product.service"
+  },
+  "web": {
+    "type": "nginx",
+    "product": "pilot",
+    "root": "REPLACE_WITH_ABSOLUTE_PATH",
+    "stage": "production",
+    "protected": true,
+    "attempts": 2,
+    "checks": [
+      {
+        "type": "tcp",
+        "host": "127.0.0.1",
+        "port": 80
+      }
+    ],
+    "unit": "nginx"
+  },
+  "containers": {
+    "type": "compose",
+    "product": "pilot",
+    "root": "REPLACE_WITH_ABSOLUTE_PATH",
+    "stage": "production",
+    "protected": true,
+    "attempts": 2,
+    "checks": [],
+    "project": "my-product",
+    "compose_file": "compose.yaml",
+    "services": []
+  },
+  "jetson": {
+    "type": "ssh",
+    "product": "pilot",
+    "host": "",
+    "script": "/opt/ai-kit/deploy.py",
+    "config": "/etc/ai-kit/site.json",
+    "environment": "linux"
+  }
+}

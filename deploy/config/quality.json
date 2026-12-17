@@ -1,0 +1,10 @@
+{
+  "mode": "standard",
+  "minimum_risk": "L0",
+  "performance_required": false,
+  "commands": {},
+  "required_tests": [
+    ".:test_contract.test_total",
+    ".:test_contract.test_async_total"
+  ]
+}

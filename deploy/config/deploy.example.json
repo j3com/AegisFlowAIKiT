@@ -1,0 +1,13 @@
+{
+  "environments": {
+    "local": {
+      "type": "files",
+      "product": "pilot",
+      "root": "REPLACE_WITH_ABSOLUTE_PATH",
+      "stage": "production",
+      "protected": true,
+      "attempts": 2,
+      "checks": []
+    }
+  }
+}

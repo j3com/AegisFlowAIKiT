@@ -1,0 +1,44 @@
+{
+  "commands": {
+    "integration": [
+      "{python}",
+      "-B",
+      "tests/check_integration.py"
+    ],
+    "compatibility": [
+      "{python}",
+      "-B",
+      "tests/check_compatibility.py"
+    ],
+    "recovery": [
+      "{python}",
+      "-B",
+      "tests/check_recovery.py"
+    ],
+    "security": [
+      "{python}",
+      "-B",
+      "tests/check_security.py"
+    ],
+    "performance": [
+      "{python}",
+      "-B",
+      "tests/check_performance.py"
+    ],
+    "review": [
+      "{python}",
+      "-B",
+      "tests/check_review.py"
+    ],
+    "authorization": [
+      "{python}",
+      "-B",
+      "tests/check_authorization.py"
+    ],
+    "simulation": [
+      "{python}",
+      "-B",
+      "tests/check_simulation.py"
+    ]
+  }
+}
