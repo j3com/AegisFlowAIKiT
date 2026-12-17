@@ -1,0 +1,171 @@
+# v5 工程治理与放行手册
+
+本文命令在生成后的项目根目录执行。治理强度、风险等级和发布环境分别控制项目文档、必要检查和制品用途。先阅读项目受控的检查和构建命令，确保有权运行。套件不自动安装依赖、不自动部署、不替人审批。
+
+## 1. 初始化与分级
+
+| 维度 | 选择方式 | 实际效果 |
+|---|---|---|
+| 项目治理 | 初始化 --governance light、standard、strict | light 在核心文档上增加需求和测试，standard 再加架构、风险、安全、性能、发版、部署和验收模板，strict 增加运维与事故复盘并要求性能、审查和安全检查 |
+| 界面场景 | --ui-profile auto、admin、consumer、industrial-control、robot-remote、dashboard、chat | 在项目规则中增加相应的布局、状态、可读性和交互验收重点，与 --theme 配色独立 |
+| 变更风险 | --risk L0 至 L4、minimum_risk | 根据路径、配置和显式参数取最高值。机器人、嵌入式默认至少 L3 |
+| 环境 | --stage development、staging、production | 构建和检查默认 production。部署从站点配置读取 stage，省略时按 production。prod、production 不允许降级 |
+
+```text
+python deploy/quality_gate.py --stage development
+python deploy/quality_gate.py --stage staging --run
+python deploy/quality_gate.py --stage production --version 1.2.3 --base v1.2.2
+```
+
+不加 --run 只输出计划。默认比较 HEAD 第一父提交及其祖先可达的语义版本标签（支持 1.2.3 和 v1.2.3，按版本号取最高），无匹配标签时检查全部已登记文件。包含未跟踪且未忽略的文件。无可识别变更时默认 L2。历史不完整时主动指定 --base，核对业务含义并用 --risk 上调。路径识别无法判断所有语义风险，尤其是单文件中的数据变更和真实设备操作。
+
+| 等级 | 常见范围 | 检查名 |
+|---|---|---|
+| L0 | 说明文档 | 开发时人工核对文档，集成和生产仍需 test |
+| L1 | 样式、资源与局部界面 | visual，实际 UI 业务代码可按 L2 以上处理 |
+| L2 | 普通逻辑 | test |
+| L3 | 接口、迁移、协议和部署代码 | test、integration、compatibility、recovery |
+| L4 | 高风险设备行为、生产配置 | L3 加 authorization、simulation |
+
+同一变更同时包含 L1 资源和更高风险代码时保留 visual 检查。正式构建总是要求 test、review、security。严格项目或启用了 performance_required 时增加 performance。实际生产操作还须确认目标、授权和回退条件。注意 --risk 是源码变更风险下限，不代表站点操作授权。
+
+## 2. 配置项目验证
+
+v5.2 项目先运行 `python scripts/verify.py --list` 查看模块与命令。参考 scripts/verification.example.json 选择专项检查，按需创建 scripts/verification.json。按 deploy/config/checks.example.json 核对项目所需的真实命令。`python deploy/quality_gate.py --stage staging --ready` 只检查配置并列出缺项。CONFIGURED 不代表测试或审批通过。
+
+TSX、JSX、Vue、典型页面文件、部分界面目录、Android 布局资源和 Kotlin 的 @Composable 变动也会要求 visual，保留逻辑测试。可用 visual_paths 增加路径模式。配置 scripts/firmware.json 后自动执行独立目标构建和固件预算检查，firmware-budget 为保留名。
+
+将 deploy/config/governance.json 一并提交。它声明技术栈、验证入口摘要与治理下限。实际值低于下限时即使文件保留，执行也会阻断。移植自定义 verify 逻辑请使用 scripts/verification.json 或独立检查脚本，保留 v5.2 生成的主入口。
+
+默认 test 使用完整模块检查。quality.json 可指定 required_tests 数组，取本次通过的 ids，例如 .:test_sample.Case.test_case。不同框架 ID 可能不同，以实际输出为准。自定义 test 和 extra 的 test 类型须能证明有真实通过用例。自定义 test 必须在标准输出独立一行输出 AI_KIT_TEST_RESULT= 后紧跟 JSON 对象，含 passed 正整数、failed 零及可选 ids 字符串数组。数量须来自本次执行的报告，失败时仍须返回非零。缺少统计、全部跳过、必测项未通过均会阻断。直接运行 pytest 或 unittest 的专项检查会核实本次统计并拒绝跳过。其余专项按命令退出码和人工证据审核。
+
+Python 项目先用 `python scripts/ci_check.py --python-plan` 查看依赖选择，再用 `python scripts/ci_check.py --check-python` 核对环境和测试索引。根 uv.lock 优先于 requirements.txt。scripts/verification.json 支持 `"python": {"groups":["dev"],"extras":["gui"]}`，须符合项目实际依赖组。主入口对未说明的跳过返回非零。如确有平台例外，在 python.allow_skipped 对象中按模块限定的用例 ID 填写非空原因。例外项仍不能满足 required_tests。
+
+CI 在安装后用本次解释器核对包依赖。uv 锁项目使用 uv pip check，普通 pip 安装使用 python -I -m pip check。预检及普通集成运行不会自动安装软件。请对实际环境另行执行 --check-python 并复核 dependency_check。未受管的系统解释器可能跳过包检查。
+
+### 可选的 Python 原生运行检查
+
+将配置合并到项目的 `scripts/verification.json`。下例使用 Python 自带的 SQLite 在内存中执行一次查询，适合先验证工具链。接入实际项目时换成该项目需要的动态库、编解码器或离线模型，保留能证明结果正确的断言。
+
+```json
+{
+  "python": {
+    "native_tests": {
+      ".:probe_sqlite.Database.test_query": 15
+    }
+  }
+}
+```
+
+在对应模块的 `native_checks/probe_sqlite.py` 中创建用例。
+
+```python
+import sqlite3
+import unittest
+from contextlib import closing
+
+
+class Database(unittest.TestCase):
+    def test_query(self):
+        with closing(sqlite3.connect(":memory:")) as db:
+            self.assertEqual(db.execute("SELECT 6 * 7").fetchone(), (42,))
+```
+
+- 每个键使用 `模块:probe_文件名.测试类.test_方法`。根模块写 `.`，子模块可写 `apps/api`。文件名省略 .py。路径固定在模块的 native_checks 下，不接受命令、任意文件路径或链接。每项超时为 1 至 300 的整数秒。用例使用 unittest.TestCase，异步用例使用 unittest.IsolatedAsyncioTestCase。把配置与用例一起提交。
+- `--list` 和集成 `--ready` 仅检查配置及文件。V0 不运行。V1 可用 `python -B scripts/verify.py --level V1 --module . --case probe_sqlite.Database.test_query`。普通用例和原生用例共存时，请按上述完整用例名精确选择，避免其他测试框架因无匹配而失败。V2 通过 `python -B scripts/verify.py --require-tests` 汇总全部选定用例。每项启动独立 Python 进程，工作目录为模块根目录。隔离模式忽略用户站点与 PYTHONPATH，依赖须在所选解释器内可用。
+- 用例须由项目审核，独立进程不具备系统沙箱功能。限离线、无硬件副作用的测试，避免派生后台进程，超时仅终止直接子进程。子进程原始输出不转发，按失败 ID 在隔离副本中单独诊断。未执行、跳过、超时、异常退出或通过 ID 不符均失败。native_tests 不接受 allow_skipped 例外。
+- 集成和生产门禁复核配置里的全部 ID，原 required_tests 继续生效。请保留默认主测试入口，显式配置时用 `["{python}", "-B", "scripts/verify.py", "--require-tests"]`。其他自定义测试可加到 extra。没有配置 native_tests 的项目不改变主入口选择。
+
+
+复制 deploy/config/quality.example.json 为 deploy/config/quality.json 并纳入版本控制。项目自定义文件优先于示例，升级不会重写。修改示例不会改变已经存在的自定义配置。以下命令仅示意，请先实现对应的项目测试。
+
+```json
+{
+  "mode": "standard",
+  "minimum_risk": "L2",
+  "performance_required": false,
+  "commands": {
+    "test": ["{python}", "-B", "scripts/verify.py", "--require-tests"],
+    "integration": ["{python}", "-m", "unittest", "tests.test_integration"],
+    "compatibility": ["{python}", "-m", "unittest", "tests.test_compatibility"],
+    "recovery": ["{python}", "-m", "unittest", "tests.test_recovery"]
+  }
+}
+```
+
+commands 的每项均执行。不要将密钥放到参数中。没有显式 test 时自动识别项目测试命令。Python 无 pytest 时可执行 unittest。自定义命令必须在无用例、关键用例跳过、断言失败或阈值超标时返回非零。退出码只能证明命令报告的结果，不能证明覆盖范围和测试质量。CI 的 staging 需要所有适用项有可运行命令，例如 L3 项目先配置集成、兼容和恢复测试，严格模式还需配置审查、安全和性能检查。无法自动验证的项目须在受控流程中形成可检查的结果，切勿把缺项替换为恒成功命令。
+
+开发阶段允许缺项并标记 INCOMPLETE，已执行的检查失败会阻断。集成阶段须有 Git 提交、干净工作区和必要自动化检查。生产阶段重新执行测试和已配置的检查，同时要求版本审批。证据与日志在 .ai-output/gates，可能含内部信息，仅分享审核过的摘要。GitHub Actions 上传检查摘要，有效期 14 天。未启用分支保护时本地脚本无法强制所有提交经过 CI。
+
+每次门禁启动时会在同一输出目录独占一个 VERIFY 编号。遇到同一时刻、时钟回拨、已有报告或孤立日志，编号从该目录已用的最大时间戳向后递增。编号反映分配顺序，不能用作精确耗时。进程中断或发布失败可能留下 .pending 占位文件，后续运行会跳过已占编号。占位文件不能用于审批。不要在门禁运行期间清理输出目录。若目标文件在执行期间出现，门禁会报错并保留已有内容。非 Windows 环境的门禁输出目录需要支持同目录硬链接。
+
+不同项目、检出目录或运行器仍可能生成相同编号。汇总证据时按来源分别保存，保留实际检出提交、VERIFY 编号及报告原始字节的 SHA-256。不要按文件名直接合并。
+
+## 3. 追溯与正式构建
+
+1. 将需求、验收条件、设计取舍、任务和测试用例分别记录到 docs/requirements、decisions、tasks、testing，更新 TASK_INDEX.md。明确本次版本范围，并核对关联编号。
+2. 确认 build.json 的 product、构建命令、签名、文件清单与受控版本一致。将构建目录加入忽略规则，避免污染提交。必要时先用 doctor_release.py release 管理版本记录。本地 --tag 在版本提交完成后、打标前对新提交执行集成检查，失败则尝试回退本次变更。版本变更会产生新提交，正式证据必须对应最终提交。
+3. 在干净的源码提交上执行下列命令，准备人工审核记录。只有实际审核完成的人才能据实填写。不要把未执行的检查标成通过。
+
+每步应单独核对退出码和状态。失败即停止。集成记录来自同一最终提交的受控检查，跨机器时把审核过的 VERIFY 对应 JSON 原样放在 .ai-output/gates/，按可信渠道核对文件 SHA256。不要改编码、换行或将控制台 JSON 另存作证据。
+
+```powershell
+python deploy/quality_gate.py --stage staging --ready
+python deploy/quality_gate.py --stage staging --version 1.2.3 --run
+python deploy/quality_gate.py --version 1.2.3 --prepare
+# 审核人核对集成报告和原始证据，填写待审表，再输入受控渠道确认的编号与摘要
+$StageId = Read-Host "集成记录 id"
+$StageHash = Read-Host "集成记录 staging_sha256"
+python deploy/quality_gate.py --version 1.2.3 --finalize --staging-id $StageId --staging-sha256 $StageHash
+# 放行方独立核对定稿结果
+$Approval = Read-Host "审批定稿 approval_sha256"
+python deploy/quality_gate.py --version 1.2.3 --run --approval-sha256 $Approval
+python deploy/release_build.py --version 1.2.3 --dry-run
+python deploy/release_build.py --version 1.2.3 --approval-sha256 $Approval
+```
+
+定稿会向审批表写入证据摘要和集成记录引用，不得替未执行的检查补签。生产门禁复核提交、基准、风险、产品、版本、配置、检查集合、通过数量和每份证据。构建归档前再核对一次。若同提交存在更新的失败集成记录，应先重新集成并归档旧审批，再重新审核。跨机器的完整检查历史、可信来源、时间同步和独立审批仍依赖受保护的 CI 与组织流程。若使用 CLI --version，集成时也要传入同一版本。旧审批不能直接沿用。
+
+审核表位于 .ai-output/approvals/提交哈希.json。保留生成的产品、版本、提交、风险、比较基准和配置摘要。若显式指定 --risk、--base、--config，所有相关调用须一致。配置或范围变化后将旧记录归档，重新生成并审核。审核人填写 reviewer，trace 是非空数组。每个适用的非测试审核项须提供 result 和项目内真实非空 evidence 文件。未执行保留 NOT_RUN。下列仅示意字段格式，不得直接作为验收结论。
+
+```json
+{
+  "trace": [
+    {"criterion":"AC-001","requirement":"REQ-001","decision":"ADR-003","task":"TASK-015","test":"TEST-028","acceptance":"断线后状态显示离线，重连后只显示新回读"}
+  ],
+  "checks": {
+    "review":{"result":"NOT_RUN","evidence":".ai-output/reviews/review.md"},
+    "security":{"result":"NOT_RUN","evidence":".ai-output/reviews/security.md"}
+  },
+  "metrics":[{"name":"latency-p95","environment":"lab A, 1000 samples","unit":"ms","direction":"max","baseline":150,"actual":112,"limit":120}]
+}
+```
+
+生产性能验收要求非空可比较指标，max 为上限，min 为下限。保留同条件的样本、仪器与方法。审核记录的风险分析、独立性、证据真实性由受控审查流程保证，工具校验格式、摘要及阈值。普通 JSON 不是数字签名。不要在 trace 中填写个人敏感信息，编号和验收条件会进入制品及客户清单。
+
+正式构建将 VERIFY 编号、Git 提交、审批及检查摘要、需求追溯和文件摘要写入 manifest.json。构建拒绝目录中未刷新的旧文件。复制保留历史时间戳的合法资源也可能被拦截，请使用独立清洁输出及明确的发布暂存步骤，避免修改历史文件的时间冒充构建。--collect 仅允许 --stage development，禁止将开发包直接改为生产包。正式 Android 需要配置 application_id、certificate_sha256。AAB 还须配置 bundletool。
+
+## 4. 部署与交付
+
+站点配置示例见 README_DEPLOY.md。开发包仅允许明确配置 development 的非生产站点。推荐正式制品先在 staging 部署验收，再将同一清单交付现场。生产站点使用受控配置中的 manifest_sha256 或 --manifest-sha256，必须由独立可信渠道得到。生产回滚仅允许 rollback_sha256 数组内的历史清单。文件安装之外至少应有一项进程、端口或 HTTP 检查，ADB、SSH 按各自适配器检查。端口通不等于业务可用。生产回滚需要同样的质量门禁与已核实的备份。
+
+| --type | 最低制品阶段 | 必需附件类别 |
+|---|---|---|
+| internal | development | 无，仅内部使用 |
+| demo | staging | manuals |
+| customer（默认） | production | manuals、evidence、changes |
+| offline | production | dependencies、examples、manuals、evidence、changes |
+| upgrade | production | manuals、examples、evidence、changes |
+
+后三种交付还要传 --report，关联该清单对应的集成或生产安装/复检 JSON。报告必须有文件以外的成功检查。只传经过脱敏的客户附件，不要将原始审批、日志和完整现场配置加入包中。清单完整不保证附件的内容满足合同，仍需人工审核和离线复验。
+
+```text
+python deploy/delivery.py --type offline --release .ai-output/releases/patrol-1.2.3 --report .ai-output/reports/实际时间戳.json --dry-run
+python deploy/acceptance.py --release .ai-output/releases/patrol-1.2.3 --report .ai-output/reports/生产报告.json --record 现场签收记录.json
+```
+
+真实签收后才执行 acceptance.py。记录中提供 deployment_id、manifest_sha256、accepted_by、date、results。同一需求有多条条件时，每行指定全表唯一的 criterion（AC- 开头），results 以各条件编号为键。单条件需求未填 criterion 时沿用 REQ 编号，值形如 `{"status":"NOT_RUN","evidence":"尚未进行现场测试"}`。FAIL 或 NOT_RUN 会保存 INCOMPLETE 并返回失败，全部通过才保存 ACCEPTED。输出位于 .ai-output/acceptance，其中包含从需求到验收的完整关联，妥善保护签收记录。验收工具不校验签名身份，不会自动触发实际设备动作。
+
+## 5. 运维与退役
+
+维护服务指标、告警阈值、值班责任人、保留期限、备份与还原演练。事故先保留现场、区分临时止损和根因修复，再将复盘结论关联到下一项需求与回归。下线前核对兼容期限、客户通知、数据迁移与验收、凭据撤销和归档。监控平台、依赖扫描、SBOM、代码托管保护规则及企业身份审批由项目实际工具链提供。
