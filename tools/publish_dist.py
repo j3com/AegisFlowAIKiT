@@ -12,7 +12,7 @@ import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from common.baseline import FILES, FOLDERS, NAME, RECORD, record
+from common.baseline import FILES, FOLDERS, NAME, RECORD, record, check_checkout
 
 
 def git(root, *args, data=b""):
@@ -111,6 +111,9 @@ def run(root, action):
     if action == "verify":
         verify(target, files)
     elif action == "publish":
+        check_checkout(root, version)
+        if git(root, "rev-parse", "HEAD").decode().strip() != commit:
+            raise ValueError("发布提交发生变化，请重新核对")
         if os.path.lexists(target):
             raise ValueError(f"已存在，拒绝覆盖 {target}")
         dist.mkdir(exist_ok=True)
@@ -137,5 +140,5 @@ if __name__ == "__main__":
         group.add_argument("--" + option, dest="action", action="store_const", const=option)
     try:
         run(ROOT, parser.parse_args().action or "dry-run")
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"失败，{error}")

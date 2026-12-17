@@ -1,0 +1,77 @@
+name: Kit regression
+
+on:
+  push:
+    branches: ['**']
+  pull_request:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: kit-regression-${{ github.event_name }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  regression:
+    if: github.event_name != 'push' || github.event.deleted == false
+    name: kit-regression (${{ matrix.os }})
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest]
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 30
+    env:
+      PYTHONUTF8: '1'
+      PYTHONDONTWRITEBYTECODE: '1'
+    steps:
+      - uses: actions/checkout@v4
+        env:
+          GIT_CONFIG_COUNT: '1'
+          GIT_CONFIG_KEY_0: core.autocrlf
+          GIT_CONFIG_VALUE_0: 'false'
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.11'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Prepare browser fixture outside the checkout
+        shell: python
+        run: |
+          import os, pathlib, shutil, subprocess
+          prefix = pathlib.Path(os.environ["RUNNER_TEMP"]) / "kit-browser"
+          npm = shutil.which("npm.cmd" if os.name == "nt" else "npm")
+          subprocess.run([npm, "install", "--prefix", str(prefix), "--no-save", "--no-audit",
+                          "--no-fund", "--ignore-scripts", "playwright@1.56.1"], check=True)
+          modules = prefix / "node_modules"
+          chrome = (pathlib.Path(os.environ["ProgramFiles"]) / "Google/Chrome/Application/chrome.exe"
+                    if os.name == "nt" else shutil.which("google-chrome"))
+          with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as env:
+              print(f"NODE_PATH={modules}", file=env)
+              if chrome and pathlib.Path(chrome).is_file():
+                  print(f"AI_KIT_CHROMIUM={chrome}", file=env)
+              else:
+                  subprocess.run(["node", str(modules / "playwright/cli.js"), "install",
+                                  "chromium", "--only-shell"], check=True)
+      - name: Check release file list
+        run: python -B -X utf8 tools/publish_dist.py --dry-run
+      - name: Verify source guards and distribution
+        run: python -B -X utf8 tools/test_publish_dist.py
+      - name: Run non-archive suite including hooks and browser
+        env:
+          AI_KIT_HOOK_TEST: '1'
+          AI_KIT_BROWSER_TEST: '1'
+          GIT_ALLOW_PROTOCOL: file
+          GIT_TERMINAL_PROMPT: '0'
+          GIT_AUTHOR_NAME: Kit CI
+          GIT_COMMITTER_NAME: Kit CI
+          GIT_AUTHOR_EMAIL: ci@example.invalid
+          GIT_COMMITTER_EMAIL: ci@example.invalid
+          PIP_NO_INDEX: '1'
+          npm_config_offline: 'true'
+        run: python -B -X utf8 tests/run_without_archives.py

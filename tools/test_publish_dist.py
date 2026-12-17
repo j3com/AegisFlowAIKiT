@@ -28,6 +28,7 @@ class Distribution(unittest.TestCase):
         subprocess.run(["git", "-c", "core.hooksPath=NUL", "clone", "--local", "--no-hardlinks",
                         "--quiet", "-c", "core.autocrlf=false", str(pub.ROOT), str(self.root)], check=True)
         self.dist = self.root.parent / "dist"
+        self.approved()
 
     def invoke(self, script="init_ai_kit", *args, kit=None, blocked=False):
         root = self.root.parent
@@ -83,6 +84,12 @@ class Distribution(unittest.TestCase):
         pub.git(self.root, "update-ref", "-d", "refs/remotes/origin/main")
         self.invoke(blocked=True)
 
+    def test_branch_cannot_publish(self):
+        pub.git(self.root, "checkout", "-qb", "candidate")
+        with self.assertRaisesRegex(ValueError, "main"):
+            pub.run(self.root, "publish")
+        self.assertFalse(self.dist.exists())
+
     def test_distribution_source(self):
         kit = pub.run(self.root, "publish")
         version = (kit / "VERSION").read_bytes()
@@ -133,6 +140,7 @@ class Distribution(unittest.TestCase):
         for version in ("0.0.1", "0.0.2"):
             (self.root / "VERSION").write_bytes(version.encode("ascii"))
             pub.git(self.root, "commit", "-qm", "test: fixture " + version, "--", "VERSION")
+            self.approved()
             target = pub.run(self.root, "publish")
             self.assertEqual(target, self.dist / ("AegisFlowAIKiT-v" + version))
             pub.run(self.root, "verify")
