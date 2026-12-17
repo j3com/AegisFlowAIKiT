@@ -1,0 +1,6 @@
+.ai-kit/
+.ai-output/
+deploy/config/deploy.json
+deploy/__pycache__/
+deploy/offline/
+.ui-audit/
