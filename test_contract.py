@@ -3,7 +3,7 @@ from demo_input import VALUE
 
 
 def test_total():
-    assert VALUE <= 3
+    assert VALUE + 1 <= 3
     assert sum([2, 3]) == 5
 
 
