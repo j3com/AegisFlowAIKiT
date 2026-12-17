@@ -1,14 +1,16 @@
 from common.environment import VERSION, options, run
-from common.file_ops import Plan
 from common.governance import installed
-from common.kit import component, distribute, project, roots, warn_global_default
+from common.kit import component, distribute, project, scoped_plans, warn_global_default
 from common.git_ops import git
 
 
 def main(args):
+    if args.registration:
+        from common.registration import registration
+        return registration(args)
     rows = []
-    for scope, root in roots(args):
-        plan = Plan(root, args)
+    for scope, plan in scoped_plans(args, writing=args.upgrade or args.uninstall):
+        root = plan.root
         if args.skills:
             catalog = installed(root/(".agents/skills" if scope == "project" else "skills"))
             for name, paths in catalog.items():
@@ -45,11 +47,12 @@ def main(args):
 if __name__ == "__main__":
     parser = options("按清单维护已安装的 AI Kit", "project")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--registration", action="store_true", help="只读核对项目登记与关键门禁模板")
     group.add_argument("--skills", action="store_true")
     group.add_argument("--upgrade", action="store_true")
     group.add_argument("--uninstall", action="store_true")
     group.add_argument("--restore", metavar="ID")
     args = parser.parse_args()
-    if not any((args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
-        parser.error("请选择 --skills、--backup、--restore ID、--upgrade 或 --uninstall")
+    if not any((args.registration, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
+        parser.error("请选择 --registration、--skills、--backup、--restore ID、--upgrade 或 --uninstall")
     raise SystemExit(run(parser, main))

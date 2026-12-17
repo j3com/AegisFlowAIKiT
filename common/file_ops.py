@@ -89,6 +89,22 @@ class Plan:
         self.files = self.state["files"]
         self.config = self.state["config"]
 
+    def check_write_version(self):
+        """Refuse implicit downgrades before changing files or taking a write snapshot."""
+        if self.initial is None:
+            return
+
+        def parts(value):
+            if not isinstance(value, str) or not re.fullmatch(r"[0-9]+(?:[.][0-9]+){1,2}", value):
+                raise ValueError(f"{self.root} 清单版本或工具版本无效，请核对来源及快照")
+            numbers = tuple(map(int, value.split(".")))
+            return numbers if len(numbers) == 3 else (*numbers, 0)
+
+        previous = self.state.get("version")
+        if parts(previous) > parts(VERSION):
+            raise ValueError(f"{self.root} 清单版本 {previous} 高于工具版本 {VERSION}，"
+                             "请使用匹配或更高版本的工具。回退请核对原快照")
+
     def log(self, status, message):
         self.rows.append({"status": status, "message": f"{self.root} | {message}"})
 
@@ -195,6 +211,7 @@ class Plan:
         # Restore replays original bytes. A standalone backup has no manifest write.
         previous = self.state.get("version")
         if update_manifest and not restore:
+            self.check_write_version()
             self.state["version"] = VERSION
             data = serialize(self.state)
             if data != self.initial and (self.initial or self.files or self.config):
