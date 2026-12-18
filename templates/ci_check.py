@@ -275,7 +275,10 @@ if __name__ == "__main__":
     action.add_argument("--python-plan", action="store_true")
     action.add_argument("--check-python", action="store_true")
     action.add_argument("--github-event", action="store_true", help="从 GitHub 事件文件校验提交和代码范围")
+    parser.add_argument("--export-risk", action="store_true", help="将已校验的事件范围传给后续门禁")
     args = parser.parse_args()
+    if args.export_risk and not args.github_event:
+        parser.error("--export-risk 需要 --github-event")
     if args.github_event and (args.base is not None or args.head is not None):
         parser.error("--github-event 不接受手工范围")
     try:
@@ -289,6 +292,11 @@ if __name__ == "__main__":
             summary = validate_event(Path.cwd()) if args.github_event else None
             validate_tracked(Path.cwd())
             if summary:
+                if args.export_risk:
+                    # Only fixed mode names and validated object IDs enter the Actions environment.
+                    scope = {k: summary[k] for k in ("mode", "base", "head", "checkout")}
+                    with open(os.environ["GITHUB_ENV"], "a", encoding="utf-8") as out:
+                        print("AI_KIT_RISK_EVENT=" + json.dumps(scope, separators=(",", ":")), file=out)
                 print(json.dumps(summary, ensure_ascii=False))
             if args.install:
                 install(Path.cwd())

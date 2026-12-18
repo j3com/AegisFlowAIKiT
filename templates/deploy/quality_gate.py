@@ -82,7 +82,7 @@ def draft(info):
     path = approval_path(info)
     require(not path.exists(), "审批文件已存在，未覆盖")
     record = {k: info[k] for k in ("commit", "product", "version", "risk", "base", "policy_sha256", "build_sha256")}
-    record.update(format=52, reviewer="", trace=[{"criterion":"", "requirement": "", "decision": "", "task": "", "test": "", "acceptance": ""}],
+    record.update(format=54, scope=info["scope"], reviewer="", trace=[{"criterion":"", "requirement": "", "decision": "", "task": "", "test": "", "acceptance": ""}],
                   checks={k: {"result": "NOT_RUN", "evidence": ""} for k in info["required"] if k not in ("test", "firmware-budget")},
                   metrics=[])
     save(path, record)
@@ -100,6 +100,7 @@ def validate_staging(info, link):
             "集成记录未通过")
     for key in ("product", "version", "commit", "base", "risk", "mode", "policy_sha256", "build_sha256"):
         require(report[key] == info[key], "集成记录不匹配 " + key)
+    require(report.get("scope") == info["scope"], "集成记录缺少或不匹配风险范围，请重新集成")
     expected = set(info["required"])
     if info["mode"] != "strict":
         expected -= {"review", "security"}
@@ -126,7 +127,8 @@ def approve(info, pin=None, finalize=None):
     require(path.is_file(), "缺少审核记录，请先用 quality_gate.py --prepare 生成并完成审核")
     before = sha(path)
     review = read_json(path)
-    require(review.get("format") == 52, "旧审核记录请先归档再重新审批")
+    require(review.get("format") == 54, "旧审核记录请先归档再重新集成和审批")
+    require(review.get("scope") == info["scope"], "审核风险范围不匹配，请重新集成和审批")
     for k in ("commit", "product", "version", "risk", "base", "policy_sha256", "build_sha256"):
         require(review[k] == info[k], "审核记录与当前版本不符 " + k)
     require(review["reviewer"].strip(), "缺少审核人")
@@ -158,11 +160,21 @@ def approve(info, pin=None, finalize=None):
     require(run_command(["git","rev-parse","HEAD"]) == info["commit"]
             and not run_command(["git","status","--porcelain"]), "审批期间源码发生变化")
     if finalize is not None:
+        recheck_scope(info)
         save(path, review)
         return {"status": "FINALIZED", "approval_sha256": sha(path), "staging": link}
     info["trace"] = [{k: row[k] for k in ("requirement","decision","task","test","criterion","acceptance") if k in row}
                      for row in review["trace"]]
     info.update(approval_sha256=before, staging=link, assurance=52)
+
+
+def recheck_scope(info):
+    # Tags and shallow boundaries can change without altering HEAD or the worktree.
+    explicit = info["base"] if info["scope"]["source"] == "explicit" else None
+    current = plan(info["stage"], info["risk"], explicit)
+    require(not current["issues"] and all(current[k] == info[k] for k in
+            ("commit", "scope", "policy_sha256", "required", "risk")),
+            "验证期间风险范围或策略发生变化，请重新集成和审批")
 
 
 def reserve_gate():
@@ -271,6 +283,7 @@ def evaluate(info, tag=False, pin=None):
         if info["commit"] and info["stage"] != "development":
             require(run_command(["git", "rev-parse", "HEAD"]) == info["commit"]
                     and not run_command(["git", "status", "--porcelain"]), "检查期间代码发生变化")
+            recheck_scope(info)
         return info
     except Exception as exc:
         info.update(status="FAIL", reason=str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
@@ -356,6 +369,7 @@ def cli():
     parser.add_argument("--stage", choices=STAGES, default="production")
     parser.add_argument("--risk", choices=LEVELS)
     parser.add_argument("--base")
+    parser.add_argument("--require-event", action="store_true", help="要求已验证的 CI 事件范围")
     parser.add_argument("--version")
     parser.add_argument("--config")
     parser.add_argument("--approval-sha256")
@@ -369,6 +383,8 @@ def cli():
     group.add_argument("--tag-preflight", action="store_true")
     args = parser.parse_args()
     info = plan(args.stage, args.risk, args.base)
+    if args.require_event:
+        require(info.get("scope", {}).get("event"), "缺少 CI 事件范围，请配套升级工作流与门禁")
     if args.ready:
         require(args.stage == "staging", "--ready 请指定 --stage staging")
         require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))

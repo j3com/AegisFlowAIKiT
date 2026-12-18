@@ -92,6 +92,42 @@ class Profiles(unittest.TestCase):
         self.save("scripts/verification.json", {"modules":["missing"]})
         self.py("scripts/verify.py","--list", ok=False)
 
+    def test_untagged_deleted_ui_and_motor(self):
+        self.kit("--stack", "backend")
+        self.save("src/Badge.kt", "@Composable fun Badge() = Unit")
+        self.save("motor_control/state.py", "ACTIVE = False")
+        first = self.commit()
+        gate = ["deploy/quality_gate.py", "--stage", "staging"]
+        self.assertIn("visual", json.loads(self.py(*gate))["required"])
+        for path in ("src/Badge.kt", "motor_control/state.py"):
+            (self.root/path).unlink()
+        self.commit("feat: remove legacy paths")
+        plan = json.loads(self.py(*gate))
+        self.assertEqual(plan["risk"], "L4")
+        self.assertIn("visual", plan["required"])
+        self.assertIn("visual", json.loads(self.py(*gate, "--base", first))["required"])
+        self.save("production/site.py", "FLAG = True")
+        self.commit("feat: introduce production config")
+        mixed = json.loads(self.py(*gate))
+        self.assertEqual(mixed["risk"], "L4")
+        self.assertIn("visual", mixed["required"])
+        self.cmd("git", "tag", "v1.0.0")
+        self.cmd("git", "commit", "--allow-empty", "-m", "docs: empty")
+        clean = json.loads(self.py(*gate))
+        self.assertEqual(clean["changed_count"], 0)
+        self.assertNotIn("visual", clean["required"])
+        self.save("production/untracked.py", "FLAG = True")
+        self.assertEqual(json.loads(self.py(*gate))["risk"], "L4")
+
+    def test_shallow_scope(self):
+        self.kit("--stack", "backend")
+        self.commit()
+        self.save("notes.md", "tip")
+        head = self.commit()
+        (self.root/".git/shallow").write_bytes((head+"\n").encode())
+        result = self.py("deploy/quality_gate.py", "--stage", "staging", "--ready", ok=False)
+        self.assertIn("浅克隆", result)
+
     def test_visual_mixed(self):
         self.kit("--stack", "web")
         self.commit()

@@ -136,6 +136,59 @@ class Governance(unittest.TestCase):
         evidence = self.out/"reviews/integration.md"
         self.assertEqual(check["review_sha256"], hashlib.sha256(evidence.read_bytes()).hexdigest())
 
+    def test_scope_bound_to_approval(self):
+        first = self.integration()
+        head = first["commit"]
+        event = dict(mode="push", base=self.exec("git", "rev-parse", "HEAD^").strip(),
+                     head=head, checkout=head)
+        self.env["AI_KIT_RISK_EVENT"] = json.dumps(event)
+        approval = self.approve(finalize=False)
+        error = self.tool("quality_gate", "--finalize", "--staging-id", first["id"],
+                          "--staging-sha256", first["staging_sha256"], ok=False)
+        self.assertIn("范围", error["reason"])
+        stage = self.tool("quality_gate", "--stage", "staging", "--require-event", "--run")
+        self.assertEqual(stage["scope"]["event"], event)
+        ready = self.tool("quality_gate", "--stage", "staging", "--require-event", "--ready")
+        self.assertEqual(ready["scope"], stage["scope"])
+        doctor = json.loads(self.exec(sys.executable, KIT/"doctor_release.py", "doctor", "--json", ok=False))
+        self.assertIn(stage["scope"], [row.get("scope") for row in doctor])
+        self.assertEqual(json.loads(approval.read_bytes())["scope"], stage["scope"])
+        self.seal(stage)
+        del self.env["AI_KIT_RISK_EVENT"]
+        self.assertIn("范围", self.tool("release_build", ok=False)["reason"])
+        self.assertFalse(self.dest.exists())
+        self.env["AI_KIT_RISK_EVENT"] = json.dumps(event)
+        self.tool("release_build")
+        manifest = json.loads((self.dest/"manifest.json").read_bytes())
+        self.assertEqual(manifest["gate"]["scope"], stage["scope"])
+
+    def test_legacy_scope_evidence_rejected(self):
+        stage = self.integration()
+        path = self.approve(finalize=False)
+        review = json.loads(path.read_bytes())
+        legacy = dict(review, format=52)
+        del legacy["scope"]
+        save(path, legacy)
+        args = ["--finalize", "--staging-id", stage["id"], "--staging-sha256"]
+        result = self.tool("quality_gate", *args, stage["staging_sha256"], ok=False)
+        self.assertIn("旧审核", result["reason"])
+        save(path, review)
+        report = self.out/"gates"/(stage["id"]+".json")
+        old = json.loads(report.read_bytes())
+        del old["scope"]
+        save(report, old)
+        pin = hashlib.sha256(report.read_bytes()).hexdigest()
+        self.assertIn("范围", self.tool("quality_gate", *args, pin, ok=False)["reason"])
+        self.assertEqual(review, json.loads(path.read_bytes()))
+
+    def test_scope_changed_during_build(self):
+        with (self.root/"make.py").open("a") as out:
+            out.write("\nimport subprocess\nsubprocess.run(['git','tag','v0.9.0','HEAD^'],check=True)\n")
+        self.commit()
+        self.approve()
+        self.assertIn("范围", self.tool("release_build", ok=False)["reason"])
+        self.assertFalse(self.dest.exists())
+
     def test_bad_approval(self):
         path = self.approve()
         record = json.loads(path.read_bytes())
@@ -144,6 +197,24 @@ class Governance(unittest.TestCase):
         r = self.tool("release_build", ok=False)
         self.assertIn("commit", r["reason"])
         self.assertFalse(self.dest.exists())
+
+    def test_untagged_motor_move(self):
+        self.assertEqual(self.integration()["status"], "PASS")
+        self.file("motor_control/state.py", "ACTIVE = False")
+        self.commit()
+        base = self.exec("git", "rev-parse", "HEAD").strip()
+        (self.root/"motor_control/state.py").rename(self.root/"state.py")
+        self.commit()
+        self.file("notes.md", "after move")
+        self.commit()
+        for args in (("--base", base), ()):
+            with self.subTest(args=args):
+                plan = self.tool("quality_gate", "--stage", "staging", *args)
+                result = self.tool("quality_gate", "--stage", "staging", *args, "--run", ok=False)
+                self.assertEqual(plan["risk"], "L4")
+                for name in ("authorization", "simulation"):
+                    self.assertIn(name, plan["required"])
+                    self.assertIn(name, result["reason"])
 
     def test_risk_cannot_be_lowered(self):
         self.file("src/protocols/version.py", "VERSION = 2")
