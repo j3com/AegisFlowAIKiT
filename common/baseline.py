@@ -2,6 +2,7 @@
 import hashlib
 import importlib.util
 import json
+import marshal
 import os
 from pathlib import Path
 import re
@@ -69,33 +70,56 @@ def check_name(name):
         raise ValueError(f"发布范围含不支持的路径或类型，{name}")
 
 
+def cache_payload_matches(actual, expected):
+    if actual == expected:
+        return True
+    # CPython may intern a single ASCII character in one process but not another.
+    # Marshal v4 then writes SHORT_ASCII_INTERNED ('Z') instead of SHORT_ASCII ('z').
+    if len(actual) != len(expected):
+        return False
+    for i, (left, right) in enumerate(zip(actual, expected)):
+        if left == right:
+            continue
+        if (left ^ right != 0x20 or left & 0x5f != ord("Z")
+                or actual[i+1:i+2] != b"\x01" or i+2 >= len(actual) or actual[i+2] >= 128):
+            return False
+    return True
+
+
 def check_cache(folder, sources):
-    # Check layout and header only. Never import or unmarshal untrusted bytecode.
+    # Recompile managed source in memory. Never import or unmarshal the cache.
     for entry in folder.iterdir():
         check_path(entry)
-        match = re.fullmatch(r"(.+)\.([a-zA-Z0-9_-]+)(?:\.opt-[12])?\.pyc", entry.name)
+        match = re.fullmatch(r"(.+)\.([a-zA-Z0-9_-]+)(?:\.opt-([12]))?\.pyc", entry.name)
         if (not entry.is_file() or not match or match[2] != sys.implementation.cache_tag
                 or match[1] + ".py" not in sources):
             raise ValueError(f"额外缓存文件或目录，{entry.name}")
         with entry.open("rb") as stream:
-            # Require the code marker and at least the fixed integer fields of a code object.
-            header = stream.read(37)
-        if (len(header) != 37 or header[:4] != importlib.util.MAGIC_NUMBER
-                or int.from_bytes(header[4:8], "little") not in (0, 1, 3)
-                or header[16] & 127 != ord("c")):
+            header = stream.read(16)
+        if (len(header) != 16 or header[:4] != importlib.util.MAGIC_NUMBER
+                or int.from_bytes(header[4:8], "little") not in (0, 1, 3)):
             raise ValueError(f"缓存格式或解释器版本不符，{entry.name}")
         source = folder.parent / (match[1] + ".py")
         check_path(source)
         if not source.is_file():
             raise ValueError(f"缓存缺少对应源码，{entry.name}")
+        raw = source.read_bytes()
         if header[4] & 1:
-            signature = importlib.util.source_hash(source.read_bytes())
+            signature = importlib.util.source_hash(raw)
         else:
             info = source.stat()
             signature = b"".join((n & 0xffffffff).to_bytes(4, "little")
                                  for n in (int(info.st_mtime), info.st_size))
         if header[8:16] != signature:
             raise ValueError(f"缓存与源码不符，{entry.name}")
+        try:
+            code = compile(raw, str(source), "exec", dont_inherit=True, optimize=int(match[3] or 0))
+        except (ValueError, SyntaxError) as error:
+            raise ValueError(f"无法核对缓存源码，{entry.name}") from error
+        reference = marshal.dumps(code)
+        if (entry.stat().st_size != len(reference) + 16
+                or not cache_payload_matches(entry.read_bytes()[16:], reference)):
+            raise ValueError(f"缓存内容与重新编译结果不符，{entry.name}")
 
 
 def verify_tree(root, expected):

@@ -426,6 +426,7 @@ class Case(unittest.TestCase):
         for date, evidence in [("2026-02-29", "LAB-1"), ("20261216", "LAB-1"),
                                ("2026-12-16", " NOT_RUN "), ("2026-12-16", "现场未执行"),
                                ("2026-12-16", "现场NOT_RUN"), ("2026-12-16", "尚未实测"),
+                               ("2026-12-16", "失败0.5%"), ("2026-12-16", "尚未运行"),
                                ("2026-12-16", "FAIL"), ("2026-12-16", "  ")]:
             with self.subTest(date=date, evidence=evidence):
                 note["date"] = date
@@ -436,7 +437,7 @@ class Case(unittest.TestCase):
         single.update(status="FAIL", evidence="failed in lab")
         save(record, note)
         self.assertIn("已记录", self.g.tool("acceptance", *args, ok=False)["reason"])
-        single.update(status="PASS", evidence="LAB-1 失败次数为零")
+        single.update(status="PASS", evidence="LAB-1 失败次数为零，0 次失败")
         save(record, note)
         self.assertEqual("ACCEPTED", self.g.tool("acceptance", *args)["status"])
 

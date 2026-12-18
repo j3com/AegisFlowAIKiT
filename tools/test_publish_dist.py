@@ -124,13 +124,27 @@ class Distribution(unittest.TestCase):
         cache = Path(py_compile.compile(str(kit / "common" / "baseline.py"), doraise=True))
         pub.run(self.root, "verify")
         self.invoke("init_ai_kit", "--dry-run", kit=kit)
-        cache.write_bytes(cache.read_bytes()[:17])
-        with self.assertRaises(ValueError):
-            pub.run(self.root, "verify")
+        raw = cache.read_bytes()
+        for damaged in (raw[:17], raw[:37], raw[:-1], raw[:-1] + bytes([raw[-1] ^ 1])):
+            with self.subTest(length=len(damaged)):
+                cache.write_bytes(damaged)
+                with self.assertRaises(ValueError):
+                    pub.run(self.root, "verify")
         cache.write_bytes(b"unexpected")
         self.invoke(kit=kit, blocked=True)
         with self.assertRaises(ValueError):
             pub.run(self.root, "verify")
+
+    def test_import_generated_cache(self):
+        kit = pub.run(self.root, "publish")
+        subprocess.run([sys.executable, "-E", "-c", "import common.baseline, common.kit"],
+                       cwd=kit, check=True, timeout=30)
+        self.assertTrue(list((kit / "common" / "__pycache__").glob("*.pyc")))
+        # An interned punctuation literal can have a different marshal tag in the parent.
+        punctuation = sys.intern("[")
+        self.assertEqual(punctuation, "[")
+        pub.run(self.root, "verify")
+        self.invoke(kit=kit)
 
     def test_links_and_reparse_points(self):
         kit = pub.run(self.root, "publish")
