@@ -135,6 +135,21 @@ class Distribution(unittest.TestCase):
         with self.assertRaises(ValueError):
             pub.run(self.root, "verify")
 
+    def test_cache_marker_in_constant(self):
+        import py_compile
+        source = self.root / "common" / "baseline.py"
+        source.write_bytes(source.read_bytes() + b'\nBLOB = b"prefixZ\\x01[suffix"\n')
+        pub.git(self.root, "commit", "-qm", "test: literal marker fixture", "--", "common/baseline.py")
+        self.approved()
+        kit = pub.run(self.root, "publish")
+        cache = Path(py_compile.compile(str(kit / "common" / "baseline.py"), doraise=True))
+        pub.run(self.root, "verify")
+        raw = cache.read_bytes()
+        self.assertIn(b"prefixZ\x01[suffix", raw)
+        cache.write_bytes(raw.replace(b"prefixZ\x01[suffix", b"prefixz\x01[suffix"))
+        with self.assertRaises(ValueError):
+            pub.run(self.root, "verify")
+
     def test_import_generated_cache(self):
         kit = pub.run(self.root, "publish")
         subprocess.run([sys.executable, "-E", "-c", "import common.baseline, common.kit"],

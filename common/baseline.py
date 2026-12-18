@@ -7,6 +7,7 @@ import os
 from pathlib import Path
 import re
 import stat
+import subprocess
 import sys
 import tempfile
 
@@ -70,20 +71,28 @@ def check_name(name):
         raise ValueError(f"发布范围含不支持的路径或类型，{name}")
 
 
-def cache_payload_matches(actual, expected):
+def cache_payload_matches(actual, raw, source, optimize):
+    try:
+        code = compile(raw, str(source), "exec", dont_inherit=True, optimize=optimize)
+    except (ValueError, SyntaxError) as error:
+        raise ValueError(f"无法核对缓存源码，{source.name}") from error
+    expected = marshal.dumps(code)
     if actual == expected:
         return True
-    # CPython may intern a single ASCII character in one process but not another.
-    # Marshal v4 then writes SHORT_ASCII_INTERNED ('Z') instead of SHORT_ASCII ('z').
     if len(actual) != len(expected):
         return False
-    for i, (left, right) in enumerate(zip(actual, expected)):
-        if left == right:
-            continue
-        if (left ^ right != 0x20 or left & 0x5f != ord("Z")
-                or actual[i+1:i+2] != b"\x01" or i+2 >= len(actual) or actual[i+2] >= 128):
-            return False
-    return True
+    # String interning can change marshal tags. Retry from a clean interpreter,
+    # requiring an exact match without interpreting any bytes from the cache.
+    program = ("import marshal, sys; "
+               "code = compile(sys.stdin.buffer.read(), sys.argv[1], 'exec', "
+               "dont_inherit=True, optimize=int(sys.argv[2])); "
+               "sys.stdout.buffer.write(marshal.dumps(code))")
+    try:
+        result = subprocess.run([sys.executable, "-I", "-S", "-B", "-c", program, str(source), str(optimize)],
+                                input=raw, capture_output=True, timeout=30)
+    except subprocess.TimeoutExpired as error:
+        raise ValueError("复核缓存超时") from error
+    return result.returncode == 0 and result.stdout == actual
 
 
 def check_cache(folder, sources):
@@ -112,13 +121,7 @@ def check_cache(folder, sources):
                                  for n in (int(info.st_mtime), info.st_size))
         if header[8:16] != signature:
             raise ValueError(f"缓存与源码不符，{entry.name}")
-        try:
-            code = compile(raw, str(source), "exec", dont_inherit=True, optimize=int(match[3] or 0))
-        except (ValueError, SyntaxError) as error:
-            raise ValueError(f"无法核对缓存源码，{entry.name}") from error
-        reference = marshal.dumps(code)
-        if (entry.stat().st_size != len(reference) + 16
-                or not cache_payload_matches(entry.read_bytes()[16:], reference)):
+        if not cache_payload_matches(entry.read_bytes()[16:], raw, source, int(match[3] or 0)):
             raise ValueError(f"缓存内容与重新编译结果不符，{entry.name}")
 
 
@@ -139,6 +142,7 @@ def verify_tree(root, expected):
         if key.endswith(".py"):
             sources.setdefault(path.parent, set()).add(path.name)
     found = set()
+    caches = []
 
     def visit(folder):
         for path in folder.iterdir():
@@ -147,7 +151,7 @@ def verify_tree(root, expected):
             key = relative.as_posix()
             if path.is_dir():
                 if path.name == "__pycache__" and folder in sources:
-                    check_cache(path, sources[folder])
+                    caches.append((path, sources[folder]))
                 elif relative in allowed_dirs:
                     visit(path)
                 else:
@@ -162,6 +166,8 @@ def verify_tree(root, expected):
     visit(root)
     if found != set(expected):
         raise ValueError(f"缺少发布文件，{sorted(set(expected) - found)[0]}")
+    for path, managed in caches:
+        check_cache(path, managed)
 
 
 def check_distribution(root, version):
