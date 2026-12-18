@@ -13,7 +13,8 @@
 ├── dist/                     独立版本目录
 │   ├── AegisFlowAIKiT-v5.3.0/  已归档的历史源码
 │   ├── AegisFlowAIKiT-v5.3.1/  历史版本
-│   ├── AegisFlowAIKiT-v5.4.0/  已发布的正式基线
+│   ├── AegisFlowAIKiT-v5.4.0/  历史发布目录
+│   ├── AegisFlowAIKiT-v5.4.1/  本版发布目标
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
