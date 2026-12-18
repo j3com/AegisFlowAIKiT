@@ -13,6 +13,14 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_handoff.Handoff.test_conflicting_focus",
+    "test_handoff.Handoff.test_strict_and_legacy",
+    "test_handoff.Handoff.test_phase_and_version",
+    "test_handoff.Handoff.test_release_evidence",
+    "test_handoff.Handoff.test_invalid_claims",
+    "test_handoff.Handoff.test_workflow_and_read_only",
+    "test_handoff.Handoff.test_marker_and_focus_boundaries",
+    "test_handoff.Handoff.test_empty_and_fenced_evidence",
     "test_governance_tools.GovernanceTools.test_risk_paths",
     "test_governance_tools.GovernanceTools.test_context",
     "test_governance_tools.GovernanceTools.test_visual_risk_overlap",

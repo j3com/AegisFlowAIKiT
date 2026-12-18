@@ -62,11 +62,12 @@ class KitTest(unittest.TestCase):
         self.assertEqual(inventory(), before)
         return rows
 
-    def newer_manifest(self, version="5.10.0"):
+    def newer_manifest(self, version=None):
         self.kit(INIT, "--stack", "general", "--all")
         path = self.root/".ai-kit/manifest.json"
         state = json.loads(path.read_bytes())
-        state["version"] = version
+        major, minor, _ = map(int, VERSION.split("."))
+        state["version"] = version if version is not None else f"{major}.{minor + 10}.0"
         path.write_text(json.dumps(state), encoding="utf-8")
         return path
 
@@ -114,14 +115,14 @@ class KitTest(unittest.TestCase):
         path = self.newer_manifest(f"{major}.{minor}.{patch_number + 1}")
         self.assert_version_blocked(MANAGE, "--upgrade")
         state = json.loads(path.read_bytes())
-        for version in ("6.0", "broken", 530, None):
+        for version in (f"{major + 1}.0", "broken", 530, None):
             state["version"] = version
             path.write_text(json.dumps(state), encoding="utf-8")
             self.assert_version_blocked(MANAGE, "--upgrade")
         del state["version"]
         path.write_text(json.dumps(state), encoding="utf-8")
         self.assert_version_blocked(MANAGE, "--upgrade")
-        for version in ("5.2.99", "5.3", VERSION):
+        for version in ("5.2.99", "5.3", "5.10.0", "6.0", VERSION):
             state["version"] = version
             path.write_text(json.dumps(state), encoding="utf-8")
             self.kit(MANAGE, "--upgrade")

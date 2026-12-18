@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-550J 交接状态检查边界 | 待执行 | [检查脚本](templates/context_check.py) · [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
+| KIT-600F 发布依据复核 | 待执行 | [核对范围](docs/archive/KIT-600.md) |
+| KIT-600 可核验交接 | 已完成 | [验收条件](docs/archive/KIT-600.md) · [验证记录](docs/verification/KIT-600.md) |
+| KIT-550J 交接状态检查边界 | 已完成 | [复核](docs/archive/KIT-550J.md) |
 | KIT-550I 共享交接更新 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
 | KIT-550H 共享交接复核 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
 | KIT-550G 正式晋级 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |

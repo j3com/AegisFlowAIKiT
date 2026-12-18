@@ -28,7 +28,7 @@ description: 跨会话交接与记忆同步技能。在完成阶段性功能、�
 
 ## 第三步：清理临时痕迹与状态确认
 
-若已接入 $context-check，在可信项目中运行 python -B scripts/context_check.py --json，保留阻塞条件及唯一下一步。
+若已接入 $context-check，先查看 --help。v6 在可信项目中运行 python -B scripts/context_check.py --strict --json，旧版保留 --json 并人工复核。维护仓库使用 templates/context_check.py。焦点以未关闭的索引任务编号开头，已完成行不重复该编号。保留阻塞条件。CONTEXT.md 只保留一个 handoff-phase 声明，区分 source、candidate 与 released。仅在发布后凭实际记录填写 release-evidence。按独立来源核验版本、提交和报告摘要。
 1. 检查是否遗留临时调试文件（如 `temp_*.py`、`debug.log`），仅清理本轮自己生成且确认无用的文件，保留用户文件。
 2. 确认所有文档更新均已保存，且未破坏现有代码的编译状态。
 

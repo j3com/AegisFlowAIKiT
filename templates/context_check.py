@@ -1,5 +1,6 @@
 """Read-only checks for the project's Markdown task index and current handoff."""
 import argparse
+import hashlib
 from datetime import date
 import json
 from pathlib import Path
@@ -37,21 +38,120 @@ def local_path(root, source, value):
 
 
 def markdown(path):
+    return outside_fences(path.read_text(encoding="utf-8-sig"))
+
+
+def outside_fences(text):
     # Ignore code examples, including example handoff cards.
     lines = []
     fence = None
-    for line in path.read_text(encoding="utf-8-sig").splitlines():
-        marker = line.lstrip()[:3]
-        if fence is not None and marker == fence:
-            fence = None
-        elif marker in ("~~~", "```") and fence is None:
-            fence = marker
-        elif fence is None:
+    for line in text.splitlines():
+        stripped = line.lstrip()
+        if fence is not None:
+            marker = stripped.rstrip()
+            if len(marker) >= len(fence) and not marker.strip(fence[0]):
+                fence = None
+            continue
+        opening = re.match(r"`{3,}|~{3,}", stripped)
+        if opening:
+            fence = opening[0]
+        else:
             lines.append(line)
     return "\n".join(lines)
 
 
-def inspect(root):
+PHASES = ("source", "candidate", "released")
+MARKER = re.compile(r"<!--\s*(handoff-phase|project-version|release-evidence|release-commit)\b")
+
+
+def declarations(text, path, permitted, issue):
+    fields = {}
+    for line in text.splitlines():
+        if not MARKER.search(line):
+            continue
+        match = re.fullmatch(r"\s*<!--\s*([\w-]+)\s*:\s*([^<>]*?)\s*-->\s*", line)
+        if not match:
+            issue("invalid_marker", path)
+            continue
+        key, value = match.groups()
+        if key not in permitted:
+            issue("misplaced_marker", path)
+        elif key in fields:
+            issue("duplicate_marker", path)
+        else:
+            fields[key] = value.strip()
+    return fields
+
+
+def evidence_file(root, source, name):
+    # No URL decoding, query fragments, hidden directories or alternate data streams.
+    if not re.fullmatch(r"docs/verification/(?:[\w-]+/)*[\w-][\w.-]*\.md", name):
+        raise ValueError("unsafe evidence")
+    path = local_path(root, source, name)
+    if path.name.casefold() == "template.md" or any(Path(part).is_reserved() for part in name.split("/")):
+        raise ValueError("unsafe evidence")
+    return path
+
+
+def verify_handoff(root, documents, issue, strict, expected_phase, expected_version,
+                    expected_commit, expected_digest):
+    context = root/"CONTEXT.md"
+    current = root/"TASK_CONTEXT.md"
+    fields = declarations(documents.get(context, ""), context,
+                          {"project-version", "handoff-phase", "release-evidence"}, issue)
+    declarations(documents.get(current, ""), current, {"project-version"}, issue)
+    phase = fields.get("handoff-phase")
+    version = fields.get("project-version")
+    if phase is None:
+        if strict:
+            issue("missing_phase", context)
+    elif phase not in PHASES:
+        issue("invalid_phase", context)
+    if ((expected_phase is not None and phase != expected_phase)
+            or ((expected_commit is not None or expected_digest is not None) and phase != "released")):
+        issue("phase_mismatch", context)
+    if (phase in ("candidate", "released") or expected_version is not None) and not version:
+        issue("missing_version", context)
+    if expected_version is not None and (not expected_version or version != expected_version):
+        issue("version_mismatch", context)
+
+    name = fields.get("release-evidence")
+    if phase != "released":
+        if name is not None:
+            issue("unexpected_evidence", context)
+        return phase if phase in PHASES else None
+    if not name:
+        issue("missing_evidence", context)
+        return phase
+    try:
+        path = evidence_file(root, context, name)
+    except ValueError:
+        issue("unsafe_evidence", context)
+        return phase
+    if not path.is_file():
+        issue("missing_evidence", context)
+        return phase
+    raw = path.read_bytes()
+    if expected_digest is not None and hashlib.sha256(raw).hexdigest() != expected_digest:
+        issue("evidence_mismatch", context)
+    text = outside_fences(raw.decode("utf-8-sig"))
+    report = declarations(text, path, {"project-version", "release-commit"}, issue)
+    if not version or report.get("project-version") != version:
+        issue("version_mismatch", path)
+    commit = report.get("release-commit", "")
+    if not re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", commit) or not commit.strip("0"):
+        issue("invalid_commit", path)
+    elif expected_commit is not None and commit != expected_commit:
+        issue("commit_mismatch", path)
+    if not any(line.strip() and not line.lstrip().startswith(("#", "<!--")) for line in text.splitlines()):
+        issue("empty_evidence", path)
+    return phase
+
+
+def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
+            expect_commit=None, expect_evidence_sha256=None):
+    strict = strict or any(value is not None for value in
+                           (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
     issues = []
     documents = {}
     tasks = {}
@@ -127,15 +227,24 @@ def inspect(root):
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", documents.get(current, ""))
     if len(focus) != 1:
         issue("focus_count", current)
+    completed = set()
+    for entry in re.findall(r"(?m)^[ \t]*[-*] \[[xX]\][ \t]+(.+)$", documents.get(current, "")):
+        # Only the leading ID identifies a completed task. Prose may cite other tasks.
+        done = TASK.match(entry.lstrip("[`* "))
+        if done:
+            completed.add(done[1])
     for line in focus:
-        match = TASK.search(line)
+        match = TASK.match(line.lstrip("[`* ")) if strict else TASK.search(line)
         if not match:
-            if tasks:
+            if strict or tasks:
                 issue("missing_focus_id", current)
         elif match[1] not in tasks:
             issue("unknown_focus", current, match[1])
         elif tasks[match[1]][0] in CLOSED:
             issue("closed_focus", current, match[1])
+
+        if match and match[1] in completed:
+            issue("completed_focus", current, match[1])
 
     for path in (root/"CONTEXT.md", current):
         for key, value in re.findall(r"<!--\s*(project-version|authorization-until)\s*:\s*([^\n]*?)\s*-->",
@@ -151,22 +260,32 @@ def inspect(root):
                         issue("expired_authorization", path)
                 except ValueError:
                     issue("invalid_authorization_date", path)
-    return dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus), issues=issues)
+    phase = verify_handoff(root, documents, issue, strict, expect_phase, expect_version,
+                            expect_commit, expect_evidence_sha256)
+    return dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus),
+                phase=phase, strict=strict, issues=issues)
 
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--project-root", type=Path, default=Path.cwd())
     parser.add_argument("--json", action="store_true")
+    parser.add_argument("--strict", action="store_true", help="Require a declared phase and indexed task")
+    parser.add_argument("--expect-phase", choices=PHASES, help="Require the expected phase (implies strict)")
+    parser.add_argument("--expect-version", help="Compare project version with an independent value")
+    parser.add_argument("--expect-commit", help="Require released evidence for this full commit ID")
+    parser.add_argument("--expect-evidence-sha256", help="Pin the original report bytes (SHA-256)")
     args = parser.parse_args()
     try:
-        result = inspect(args.project_root.resolve(strict=True))
+        result = inspect(args.project_root.resolve(strict=True), strict=args.strict,
+                         expect_phase=args.expect_phase, expect_version=args.expect_version,
+                         expect_commit=args.expect_commit, expect_evidence_sha256=args.expect_evidence_sha256)
     except (OSError, ValueError, RuntimeError):
         result = dict(status="FAIL", issues=[{"code":"unreadable_or_unsafe_document"}])
     if args.json:
         print(json.dumps(result, ensure_ascii=False))
     else:
-        print(result["status"], "issues", len(result["issues"]))
+        print(result["status"], "issues", len(result["issues"]), "phase", result.get("phase") or "undeclared")
         for row in result["issues"]:
             print(row["code"], row.get("file", ""), row.get("task", ""))
     return int(result["status"] != "PASS")
