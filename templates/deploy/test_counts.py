@@ -71,7 +71,8 @@ def junit(paths):
             if case.find("failure") is not None or case.find("error") is not None:
                 failed += 1
             else:
-                omit = case.find("skipped") is not None or case.get("status") in ("notrun", "disabled")
+                omit = case.find("skipped") is not None or case.get("status", "").strip().lower() in (
+                    "notrun", "disabled", "skipped")
                 target = skipped if omit else passed
                 target.append(".".join(filter(None, [case.get("classname"), case.get("name")])))
     return validate({"passed":len(passed), "failed":failed, "ids":passed, "skipped_ids":skipped})

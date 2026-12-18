@@ -20,7 +20,8 @@ from acceptance import validate_results
 def check(status, evidence):
     return validate_results(dict(accepted_by="lab", date="2026-12-18",
         results={"AC-1":dict(status=status, evidence=evidence)}), {"AC-1"})
-for word in ("BLOCKED","SKIPPED","NOT_APPLICABLE","待执行","阻塞，未登录","未完成","不适用"):
+for word in ("BLOCKED","SKIPPED","NOT_APPLICABLE","待执行","阻塞，未登录","未完成","不适用",
+             "无阻塞，未执行","无阻塞，阻塞","无阻塞，BLOCKED","10 次阻塞","阻塞0.5%"):
     try:
         check("PASS", word)
     except ValueError:
@@ -28,7 +29,8 @@ for word in ("BLOCKED","SKIPPED","NOT_APPLICABLE","待执行","阻塞，未登�
     raise AssertionError(word)
 for status in ("BLOCKED","SKIPPED","NOT_APPLICABLE","NOT_RUN","FAIL"):
     assert not check(status,"test only")
-assert check("PASS","LAB-1 0 次失败")
+for proof in ("LAB-1 0 次失败","LAB-1 全部通过，无阻塞","阻塞次数为零，0 次阻塞","LAB-1 无阻塞项。"):
+    assert check("PASS",proof)
 """)
 
     def test_junit_skips(self):
@@ -44,14 +46,14 @@ def fake(cmd, **kwargs):
     else:
         f = root/("test-results" if "gradle" in cmd[0] else "surefire-reports")/"TEST-lab.xml"
         f.parent.mkdir(exist_ok=True)
-    f.write_text('<testsuite><testcase name="a"/><testcase name="b" status="disabled"/><testcase name="c"><skipped/></testcase></testsuite>')
+    f.write_text('<testsuite><testcase name="a"/><testcase name="b" status="disabled"/><testcase name="c"><skipped/></testcase><testcase name="d" status="skipped"/></testsuite>')
     import os,time
     os.utime(f,(time.time()+1,)*2)
     return subprocess.CompletedProcess(cmd,0,"","")
 with patch.object(subprocess,"run",fake):
     for tool in ("ctest","./gradlew","mvn"):
         data=run_test(root,[tool],tool)
-        assert data["passed"]==1 and data["skipped_ids"]==["b","c"], data
+        assert data["passed"]==1 and data["skipped_ids"]==["b","c","d"], data
         try:
             validate(data,["b"])
         except ValueError:
