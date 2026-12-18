@@ -13,6 +13,8 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_validation.Validation.test_junit_skips",
+    "test_validation.Validation.test_conflicting_signoff",
     "test_assurance.Assurance.test_unregistered_trace_cannot_finalize",
     "test_assurance.Assurance.test_signoff_date_and_evidence",
     "test_assurance.Assurance.test_retention_review",

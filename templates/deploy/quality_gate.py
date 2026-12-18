@@ -473,14 +473,6 @@ def cli():
     info = plan(args.stage, args.risk, args.base)
     if args.require_event:
         require(info.get("scope", {}).get("event"), "缺少 CI 事件范围，请配套升级工作流与门禁")
-    if args.ready:
-        require(args.stage == "staging", "--ready 请指定 --stage staging")
-        require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))
-        verify = verifier()
-        result = readiness(ROOT, config("quality"), info, verify, verify.STACK)
-        if result["issues"]:
-            raise ValueError("NOT_READY " + " | ".join(result["issues"]))
-        return result
     build = config("build", args.config)
     info["product"] = token(build["product"])
     info["build_sha256"] = digest(build)
@@ -489,6 +481,18 @@ def cli():
                                         if version_file.is_file() else None)
     if not info["version"] and (ROOT/"package.json").is_file():
         info["version"] = read_json(ROOT/"package.json").get("version")
+    if args.ready:
+        require(args.stage == "staging", "--ready 请指定 --stage staging")
+        require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))
+        try:
+            trace_plan(info, optional=True)
+        except (ValueError, KeyError, TypeError, OSError, AttributeError) as error:
+            raise ValueError(f"NOT_READY 追溯清单检查失败 {error}") from error
+        verify = verifier()
+        result = readiness(ROOT, config("quality"), info, verify, verify.STACK)
+        if result["issues"]:
+            raise ValueError("NOT_READY " + " | ".join(result["issues"]))
+        return result
     if args.prepare or args.finalize or (args.run and args.stage == "production"):
         require(re.fullmatch(VERSION, info["version"] or ""), "请指定正式版本 --version X.Y.Z")
     if args.finalize:

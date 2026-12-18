@@ -189,8 +189,8 @@ def modules(root):
     cfg = local(root, "scripts/verification.json")
     settings = data(cfg) if cfg.exists() else {}
     names = settings.get("modules")
-    if set(settings) - {"modules", "features", "extra", "python"}:
-        raise ValueError("verification.json 仅支持 modules、features、extra、python")
+    if set(settings) - {"modules", "features", "extra", "python", "cmake_config"}:
+        raise ValueError("verification.json 仅支持 modules、features、extra、python、cmake_config")
     if names is not None:
         if not isinstance(names, list) or not names:
             raise ValueError("modules 需要非空路径数组")
@@ -252,11 +252,15 @@ def entries(p, root, stack):
         yield "build", ["colcon", "build"]
         yield "test", ["colcon", "test", "--return-code-on-test-failure"]
     elif has("CMakeLists.txt"):
+        config_path = local(root, "scripts/verification.json")
+        config = data(config_path).get("cmake_config", "Debug") if config_path.is_file() else "Debug"
+        if not isinstance(config, str) or not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.+-]*", config):
+            raise ValueError("cmake_config 需要有效的构建配置名")
         build = "build-host" if stack == "embedded" else "build"
         opts = ["-DBUILD_HOST_TESTS=ON"] if stack == "embedded" else []
         yield "prepare", ["cmake", "-S", ".", "-B", build, *opts]
-        yield "build", ["cmake", "--build", build]
-        yield "test", ["ctest", "--test-dir", build, "--output-on-failure", "--no-tests=error"]
+        yield "build", ["cmake", "--build", build, "--config", config]
+        yield "test", ["ctest", "--test-dir", build, "--output-on-failure", "--no-tests=error", "-C", config]
     files = set(python_files(p))
     roots = []
     if any(f.parent == p for f in files):
@@ -482,9 +486,11 @@ def main():
         if "timeout_seconds" in job or (job["kind"] == "test" and (args.require_tests or args.level == "V1")):
             counts = run_native(cwd, job) if "timeout_seconds" in job else run_test(cwd, cmd, program)
             skipped = [job["module"] + ":" + case for case in counts.get("skipped_ids", [])]
-            unexpected = sorted(set(skipped) - set(allowed))
+            python_job = (cmd[:4] == [sys.executable, "-B", "-m", "pytest"]
+                          or cmd[:4] == [sys.executable, "-B", str(Path(__file__).resolve()), "--unittest"])
+            unexpected = sorted(set(skipped) - (set(allowed) if python_job else set()))
             if unexpected:
-                raise ValueError("存在未经确认的 Python 跳过用例 " + ", ".join(unexpected))
+                raise ValueError("存在未经确认的跳过或禁用用例 " + ", ".join(unexpected))
             total["skipped_ids"].extend(skipped)
             total["passed"] += counts["passed"]
             total["ids"].extend(job["module"] + ":" + case for case in counts["ids"])

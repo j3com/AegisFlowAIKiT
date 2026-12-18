@@ -58,7 +58,7 @@ def summary(text):
     return validate(json.loads(lines[0]))
 
 
-def junit(paths, *, report_skips=True):
+def junit(paths):
     passed = []
     skipped = []
     failed = 0
@@ -74,7 +74,7 @@ def junit(paths, *, report_skips=True):
                 omit = case.find("skipped") is not None or case.get("status") in ("notrun", "disabled")
                 target = skipped if omit else passed
                 target.append(".".join(filter(None, [case.get("classname"), case.get("name")])))
-    return validate({"passed":len(passed), "failed":failed, "ids":passed, "skipped_ids":skipped if report_skips else []})
+    return validate({"passed":len(passed), "failed":failed, "ids":passed, "skipped_ids":skipped})
 
 
 def console(text):
@@ -128,14 +128,14 @@ def run_test(cwd, cmd, program):
                 raise ValueError("pytest 未生成本次 JUnit 报告")
             return junit([xml])
         if xml.exists():
-            return junit([xml], report_skips=False)
+            return junit([xml])
         if cmd[:2] == ["go","test"]:
             rows = [json.loads(s) for s in result.stdout.splitlines() if s.startswith("{")]
             ids = [r["Package"]+"."+r["Test"] for r in rows if r.get("Action") == "pass" and r.get("Test")]
-            return validate({"passed":len(ids), "failed":0, "ids":ids})
+            skipped = [r["Package"]+"."+r["Test"] for r in rows if r.get("Action") == "skip" and r.get("Test")]
+            return validate({"passed":len(ids), "failed":0, "ids":ids, "skipped_ids":skipped})
         if cmd[0].startswith(("./gradlew", "./mvnw")) or cmd[0] == "mvn":
             folder = "test-results" if cmd[0].startswith("./gradlew") else "surefire-reports"
-            return junit((p for p in cwd.rglob("TEST-*.xml") if folder in p.parts
-                         and p.stat().st_mtime_ns >= start and not p.is_symlink() and p.resolve().is_relative_to(cwd)),
-                         report_skips=False)
+            return junit(p for p in cwd.rglob("TEST-*.xml") if folder in p.parts
+                         and p.stat().st_mtime_ns >= start and not p.is_symlink() and p.resolve().is_relative_to(cwd))
         return console(result.stdout + "\n" + result.stderr)

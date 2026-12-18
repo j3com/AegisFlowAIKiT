@@ -173,8 +173,17 @@ def prepare(args):
 def release(args):
     root = args.project_root
     head, tag, section, changes = prepare(args)
+    trace = safe(root, "deploy/config/trace.json")
+    notice = []
+    if trace.is_file():
+        plan = json.loads(trace.read_text(encoding="utf-8-sig"))
+        if not isinstance(plan, dict) or plan.get("version") != tag[1:]:
+            message = f"请同步 deploy/config/trace.json 到 {tag[1:]}，在最终提交重新集成与审批"
+            if args.tag:
+                raise ValueError(message + "，本次未写入或打标")
+            notice.append({"status": "WARN", "message": message})
     if args.dry_run:
-        return [{"status": "PLAN", "message": section, "files": list(changes), "tag": args.tag}]
+        return [{"status": "PLAN", "message": section, "files": list(changes), "tag": args.tag}, *notice]
     gate = safe(root, "deploy/quality_gate.py") if args.tag else None
     if gate and not gate.is_file() and (root/".ai-kit/manifest.json").exists():
         raise ValueError("已接入项目缺少质量门禁，拒绝打标")
@@ -214,7 +223,7 @@ def release(args):
         if changed:
             raise RuntimeError(f"发版失败，以下文件被外部修改，已保留，请核对 {changed}。{error}") from error
         raise RuntimeError(f"发版失败，已回退本次变更。{error}") from error
-    return [{"status": "PASS", "message": f"{tag} " + ("本地提交和标签已创建" if args.tag else "已写入文件，未提交或打标签")}]
+    return [{"status": "PASS", "message": f"{tag} " + ("本地提交和标签已创建" if args.tag else "已写入文件，未提交或打标签")}, *notice]
 
 
 if __name__ == "__main__":
