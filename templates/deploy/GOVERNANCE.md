@@ -109,7 +109,9 @@ commands 的每项均执行。不要将密钥放到参数中。没有显式 test
 
 1. 将需求、验收条件、设计取舍、任务和测试用例分别记录到 docs/requirements、decisions、tasks、testing，更新 TASK_INDEX.md。明确本次版本范围，并核对关联编号。
 2. 确认 build.json 的 product、构建命令、签名、文件清单与受控版本一致。将构建目录加入忽略规则，避免污染提交。必要时先用 doctor_release.py release 管理版本记录。本地 --tag 在版本提交完成后、打标前对新提交执行集成检查，失败则尝试回退本次变更。版本变更会产生新提交，正式证据必须对应最终提交。
-3. 在干净的源码提交上执行下列命令，准备人工审核记录。只有实际审核完成的人才能据实填写。不要把未执行的检查标成通过。
+3. 按 deploy/config/trace.example.json 建立受控的 deploy/config/trace.json，提交后再集成。示例不会自动启用。format 为 1，product 和 version 必须与本次门禁一致，trace 填写下方示例中的完整范围。每个条件列出 REQ、TASK、TEST、验收标准及可选 ADR。同一需求有多条条件时，每条都填全表唯一的 AC。由审核人逐项核对需求原文，工具只能检查已登记范围。版本变动时先完成版本提交，再同步登记并对最终提交重新集成，勿对仍携带旧版本登记的提交直接使用 --tag。
+4. 清单 tests 的键须与 trace 中的 TEST 集合完全相同。自动项如 `"TEST-028":{"ids":[".:test_sample.Case.test_case"]}`，以本次完整运行输出为准。所有映射 ID 均追加为必测，计数或跳过不能替代。人工项改为 `"TEST-028":{"manual":true}`，在审批表 manual 对应条目据实填写 reviewer、result 和项目内 evidence 文件。未审保留 NOT_RUN。人工项不能免除项目自动化测试。定稿锁定证据摘要，构建复核。门禁仅保存映射摘要与数量，按同一提交的登记定位实测 ID。
+5. 无登记可执行普通 staging，但不能作为生产审批依据。此前无追溯证明的审批和报告保留原件，重新登记、集成与审批。历史制品验证和回滚仍按原契约执行。在干净的源码提交上执行下列命令，准备人工审核记录。
 
 每步应单独核对退出码和状态。失败即停止。集成记录来自同一最终提交的受控检查，跨机器时把审核过的 VERIFY 对应 JSON 原样放在 .ai-output/gates/，按可信渠道核对文件 SHA256。不要改编码、换行或将控制台 JSON 另存作证据。
 
@@ -168,8 +170,23 @@ python deploy/delivery.py --type offline --release .ai-output/releases/patrol-1.
 python deploy/acceptance.py --release .ai-output/releases/patrol-1.2.3 --report .ai-output/reports/生产报告.json --record 现场签收记录.json
 ```
 
-真实签收后才执行 acceptance.py。记录中提供 deployment_id、manifest_sha256、accepted_by、date、results。同一需求有多条条件时，每行指定全表唯一的 criterion（AC- 开头），results 以各条件编号为键。单条件需求未填 criterion 时沿用 REQ 编号，值形如 `{"status":"NOT_RUN","evidence":"尚未进行现场测试"}`。FAIL 或 NOT_RUN 会保存 INCOMPLETE 并返回失败，全部通过才保存 ACCEPTED。输出位于 .ai-output/acceptance，其中包含从需求到验收的完整关联，妥善保护签收记录。验收工具不校验签名身份，不会自动触发实际设备动作。
+真实签收后才执行 acceptance.py。date 按 YYYY-MM-DD 填写有效日期。PASS 须提供可复核的正向证据引用，避免填写历史失败说明。明显矛盾的状态词如 NOT_RUN、FAIL 或未执行会被拒绝。工具无法鉴别自由文本的真实性。记录中提供 deployment_id、manifest_sha256、accepted_by、date、results。同一需求有多条条件时，每行指定全表唯一的 criterion（AC- 开头），results 以各条件编号为键。单条件需求未填 criterion 时沿用 REQ 编号，值形如 `{"status":"NOT_RUN","evidence":"尚未进行现场测试"}`。FAIL 或 NOT_RUN 会保存 INCOMPLETE 并返回失败，全部通过才保存 ACCEPTED。输出位于 .ai-output/acceptance，其中包含从需求到验收的完整关联，妥善保护签收记录。验收工具不校验签名身份，不会自动触发实际设备动作。
 
 ## 5. 运维与退役
 
 维护服务指标、告警阈值、值班责任人、保留期限、备份与还原演练。事故先保留现场、区分临时止损和根因修复，再将复盘结论关联到下一项需求与回归。下线前核对兼容期限、客户通知、数据迁移与验收、凭据撤销和归档。监控平台、依赖扫描、SBOM、代码托管保护规则及企业身份审批由项目实际工具链提供。
+
+### 证据保管与事故复核
+
+GitHub 的 14 天仅为集成报告取回窗口。项目自行确定长期保管人、授权读者、脱敏办法和留存期限。到期前由保管人按仓库、运行编号和提交核实来源，保留原始 VERIFY 报告字节、生产清单及独立渠道确认的摘要。原始日志、审批、现场配置和私人索引留在受控存储中。每次恢复演练记录隔离环境、实际恢复时间、数据损失及结论。复盘负责人核实纠正任务和回归证据再决定是否关闭。
+
+在生成项目根目录执行 `python -B deploy/evidence_review.py --manifest <生产清单> --staging <原始集成报告> --record <私有索引>`。索引为 JSON 对象，字段如下。
+
+| 字段 | 内容 |
+| --- | --- |
+| commit、manifest_sha256 | 清单中的完整提交和清单原始文件 SHA-256。工具同时比较生产门禁关联的集成编号与原件摘要。 |
+| owner、task、regression_ids | 责任人、TASK- 开头的纠正任务和非空的回归 ID 字符串数组。 |
+| evidence_ref、recovery_ref | 组织内可解析的证据和演练引用，如 vault:team/incident-17 和 vault:team/drill-23。限英文字母或数字开头，可含点、下划线、冒号、斜线、短横线。切勿填写密钥或带令牌的链接。 |
+| retain_until、recovery_date、recovery_result | 按本机日期核对 YYYY-MM-DD，留存含截止日。演练日期不能在未来，结果须为 PASS。 |
+
+INDEX_MATCH 只表示所提供的索引与两个文件相符。程序不联网、不读取引用目标、不复验产物内容或回归执行结果。缺字段、过期、演练未通过或摘要漂移时返回非零并提示待复核。保留失败记录，先向保管人取回原件或补做演练。旧项目可由保管人从现有台账导出索引，无需迁移平台。

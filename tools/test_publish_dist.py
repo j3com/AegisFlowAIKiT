@@ -103,6 +103,55 @@ class Distribution(unittest.TestCase):
         file.write_bytes(original)
         self.invoke(kit=kit)
 
+    def test_runtime_rejects_extras(self):
+        kit = pub.run(self.root, "publish")
+        for extra in ("note.txt", "common/__pycache__/note", "common/__pycache__/ghost.cpython-311.pyc"):
+            path = kit / extra
+            path.parent.mkdir(exist_ok=True)
+            path.write_bytes(b"unexpected")
+            with self.subTest(extra=extra):
+                self.invoke(kit=kit, blocked=True)
+                with self.assertRaises(ValueError):
+                    pub.run(self.root, "verify")
+                self.assertEqual(path.read_bytes(), b"unexpected")
+            path.unlink()
+        (kit / "empty").mkdir()
+        self.invoke(kit=kit, blocked=True)
+
+    def test_valid_cache(self):
+        import py_compile
+        kit = pub.run(self.root, "publish")
+        cache = Path(py_compile.compile(str(kit / "common" / "baseline.py"), doraise=True))
+        pub.run(self.root, "verify")
+        self.invoke("init_ai_kit", "--dry-run", kit=kit)
+        cache.write_bytes(b"unexpected")
+        self.invoke(kit=kit, blocked=True)
+        with self.assertRaises(ValueError):
+            pub.run(self.root, "verify")
+
+    def test_links_and_reparse_points(self):
+        kit = pub.run(self.root, "publish")
+        cache = kit / "common" / "__pycache__"
+        target = self.root.parent / "outside"
+        target.mkdir()
+        if os.name == "nt":
+            subprocess.run(["cmd.exe", "/d", "/c", "mklink", "/J", str(cache), str(target)],
+                           check=True, stdout=subprocess.DEVNULL)
+        else:
+            cache.symlink_to(target, target_is_directory=True)
+        self.invoke(kit=kit, blocked=True)
+        with self.assertRaisesRegex(ValueError, "链接"):
+            pub.run(self.root, "verify")
+        if os.name != "nt":
+            cache.unlink()
+            record = kit / pub.RECORD
+            saved = target / "original.json"
+            record.rename(saved)
+            record.symlink_to(saved)
+            self.invoke(kit=kit, blocked=True)
+            with self.assertRaisesRegex(ValueError, "链接"):
+                pub.run(self.root, "verify")
+
     def test_sandbox_cannot_write_outside(self):
         self.approved()
         pub.git(self.root, "checkout", "-qb", "development")

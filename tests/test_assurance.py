@@ -148,8 +148,11 @@ class Assurance(unittest.TestCase):
         import hashlib
         from concurrent.futures import ThreadPoolExecutor
 
-        self.g.exec("git", "tag", "v0.9.0")
         # Neither gate can finish until both have started their test command.
+        self.g.registration["tests"]["TEST-4"]["ids"] = [".:test_sample.Case.test_overlap"]
+        save(self.g.cfg/"trace.json", self.g.registration)
+        self.g.commit()
+        self.g.exec("git", "tag", "v0.9.0")
         self.g.file("test_sample.py", """import os, time, unittest
 from pathlib import Path
 
@@ -188,6 +191,9 @@ class Case(unittest.TestCase):
         self.assertGreater(report["id"], "VERIFY-" + stamp)
 
     def check_late_collision(self, suffix):
+        self.g.registration["tests"]["TEST-4"]["ids"] = [".:test_sample.Case.test_write_evidence"]
+        save(self.g.cfg/"trace.json", self.g.registration)
+        self.g.commit()
         self.g.exec("git", "tag", "v0.9.0")
         stamp = "20261216T010203456789Z"
         name = "VERIFY-" + stamp + suffix
@@ -264,20 +270,115 @@ class Case(unittest.TestCase):
         self.g.commit()
         self.assertGreater(self.g.integration()["checks"]["test"]["passed"],0)
 
-    def test_multiple_criteria(self):
+    def test_unregistered_trace_cannot_finalize(self):
+        stage = self.g.integration()
+        path = self.g.approve(finalize=False)
+        review = json.loads(path.read_bytes())
+        review["trace"][0]["test"] = "TEST-absent"
+        save(path, review)
+        result = self.g.tool("quality_gate", "--finalize", "--staging-id", stage["id"],
+                             "--staging-sha256", stage["staging_sha256"], ok=False)
+        self.assertIn("追溯", result["reason"])
+        self.assertEqual(review, json.loads(path.read_bytes()))
+
+    def test_registration_required_for_production(self):
+        path = self.g.cfg/"trace.json"
+        path.unlink()
+        self.g.commit()
+        self.assertNotIn("mapping", self.g.integration()["checks"]["test"])
+        self.assertIn("追溯清单", self.g.tool("quality_gate", "--prepare", ok=False)["reason"])
+        self.assertIn("追溯清单", self.g.tool("release_build", ok=False)["reason"])
+        save(path, dict(self.g.registration, version="1.0.1"))
+        self.g.commit()
+        self.assertIn("版本", self.g.tool("quality_gate", "--prepare", ok=False)["reason"])
+
+    def test_mapped_test_must_pass(self):
+        for skipped in (False, True):
+            stats = {"passed": 1, "failed": 0, "ids": ["real"], "skipped_ids": ["real"] if skipped else []}
+            self.g.registration["tests"]["TEST-4"]["ids"] = ["real" if skipped else "absent"]
+            save(self.g.cfg/"trace.json", self.g.registration)
+            command = ["{python}", "-c", "print('AI_KIT_TEST_RESULT=" + json.dumps(stats) + "')"]
+            save(self.g.cfg/"quality.json", {"mode":"standard","minimum_risk":"L0","commands":{"test":command}})
+            self.g.commit()
+            failure = self.g.tool("quality_gate", "--stage", "staging", "--run", ok=False)
+            self.assertIn("缺少必测", failure["reason"])
+
+    def test_mapping_proof_required(self):
         import hashlib
+        stage = self.g.integration()
+        path = self.g.out/"gates"/(stage["id"]+".json")
+        self.g.approve(finalize=False)
+        gate = json.loads(path.read_bytes())
+        gate["checks"]["test"]["mapping"]["mapped_count"] = 0
+        save(path, gate)
+        failure = self.g.tool("quality_gate", "--finalize", "--staging-id", stage["id"],
+                              "--staging-sha256", hashlib.sha256(path.read_bytes()).hexdigest(), ok=False)
+        self.assertIn("追溯证明", failure["reason"])
+
+    def test_manual_evidence_bound_to_build(self):
+        self.g.registration["tests"]["TEST-4"] = {"manual": True}
+        save(self.g.cfg/"trace.json", self.g.registration)
+        self.g.commit()
+        stage = self.g.integration()
+        path = self.g.approve(finalize=False)
+        form = json.loads(path.read_bytes())
+        failure = self.g.tool("quality_gate", "--finalize", "--staging-id", stage["id"],
+                              "--staging-sha256", stage["staging_sha256"], ok=False)
+        self.assertIn("人工", failure["reason"])
+        evidence = ".ai-output/reviews/private-proof.txt"
+        self.g.file(evidence, "lab report")
+        form["manual"]["TEST-4"].update(result="PASS", reviewer="lab", evidence=evidence)
+        save(path, form)
+        self.g.seal(stage)
+        self.g.file(evidence, "changed")
+        self.assertIn("人工测试证据发生变化", self.g.tool("release_build", ok=False)["reason"])
+        self.assertFalse(self.g.dest.exists())
+        self.g.file(evidence, "lab report")
+        self.g.tool("release_build")
+        manifest = (self.g.dest/"manifest.json").read_bytes()
+        self.assertNotIn(b"private-proof", manifest)
+        self.assertEqual(json.loads(manifest)["gate"]["manual_sha256"]["TEST-4"],
+                         json.loads(path.read_bytes())["manual"]["TEST-4"]["sha256"])
+
+    def test_multiple_criteria(self):
+        registration = self.g.registration
+        row = registration["trace"][0]
+        row["criterion"] = "AC-0"
+        registration["trace"].append(dict(row, criterion="AC-1", test="TEST-2", acceptance="Response includes version"))
+        registration["tests"]["TEST-2"] = {"ids": [".:test_sample.Case.test_case"]}
+        save(self.g.cfg/"trace.json", registration)
+        self.g.commit()
         first = self.g.integration()
         path = self.g.approve(finalize=False)
         form = json.loads(path.read_bytes())
-        form["trace"].append(dict(form["trace"][0],test="TEST-2",acceptance="Response includes version"))
+        for item in form["trace"]:
+            del item["criterion"]
         save(path,form)
         args = ["--finalize","--staging-id",first["id"],"--staging-sha256",first["staging_sha256"]]
         self.assertIn("criterion",self.g.tool("quality_gate",*args,ok=False)["reason"])
         for i,row in enumerate(form["trace"]):
             row["criterion"]="AC-"+str(i)
         save(path,form)
+        omitted = dict(form, trace=form["trace"][:1])
+        save(path, omitted)
+        self.assertIn("登记范围", self.g.tool("quality_gate", *args, ok=False)["reason"])
+        save(path, form)
         self.g.seal(first)
         self.g.tool("release_build")
+        args, record, note, single = self.signoff_fixture()
+        save(record,note)
+        self.assertIn("验收条件",self.g.tool("acceptance",*args,ok=False)["reason"])
+        note["results"] = {"AC-0":single,"AC-1":dict(single,status="NOT_RUN")}
+        save(record,note)
+        self.g.tool("acceptance",*args,ok=False)
+        saved = next((self.g.out/"acceptance").glob("*.json"))
+        self.assertEqual(json.loads(saved.read_bytes())["status"], "INCOMPLETE")
+        note["results"]["AC-1"]["status"]="PASS"
+        save(record,note)
+        self.assertEqual("ACCEPTED",self.g.tool("acceptance",*args)["status"])
+
+    def signoff_fixture(self):
+        import hashlib
         manifest = self.g.dest/"manifest.json"
         metadata = json.loads(manifest.read_bytes())
         report = self.g.work/"simulated-report.json"
@@ -290,15 +391,61 @@ class Case(unittest.TestCase):
         note = dict(accepted_by="lab",date="2026-12-16",deployment_id="DEPLOY-LAB",
                     manifest_sha256=checksum,results={"REQ-1":single})
         args = ["--release",self.g.dest,"--report",report,"--record",record]
-        save(record,note)
-        self.assertIn("验收条件",self.g.tool("acceptance",*args,ok=False)["reason"])
-        note["results"] = {"AC-0":single,"AC-1":dict(single,status="NOT_RUN")}
-        save(record,note)
-        self.g.tool("acceptance",*args,ok=False)
-        note["results"]["AC-1"]["status"]="PASS"
-        save(record,note)
-        self.assertEqual("ACCEPTED",self.g.tool("acceptance",*args)["status"])
+        return args, record, note, single
 
+    def test_signoff_date_and_evidence(self):
+        self.g.approve()
+        self.g.tool("release_build")
+        args, record, note, single = self.signoff_fixture()
+        for date, evidence in [("2026-02-29", "LAB-1"), ("20261216", "LAB-1"),
+                               ("2026-12-16", " NOT_RUN "), ("2026-12-16", "现场未执行"),
+                               ("2026-12-16", "FAIL"), ("2026-12-16", "  ")]:
+            with self.subTest(date=date, evidence=evidence):
+                note["date"] = date
+                single["evidence"] = evidence
+                save(record, note)
+                self.g.tool("acceptance", *args, ok=False)
+        self.assertFalse((self.g.out/"acceptance").exists())
+        single.update(status="FAIL", evidence="failed in lab")
+        save(record, note)
+        self.assertIn("已记录", self.g.tool("acceptance", *args, ok=False)["reason"])
+        single.update(status="PASS", evidence="LAB-1")
+        save(record, note)
+        self.assertEqual("ACCEPTED", self.g.tool("acceptance", *args)["status"])
+
+
+    def test_retention_review(self):
+        import hashlib
+        from datetime import date, timedelta
+        self.g.approve()
+        self.g.tool("release_build")
+        manifest = self.g.dest/"manifest.json"
+        report = self.g.out/"gates"/(self.g.staging["id"]+".json")
+        record = self.g.work/"index.json"
+        args = ["--manifest", manifest, "--staging", report, "--record", record]
+        today = date.today()
+        valid = dict(commit=self.g.staging["commit"], manifest_sha256=hashlib.sha256(manifest.read_bytes()).hexdigest(),
+                     owner="lab-owner", evidence_ref="vault:lab/incident-1",
+                     retain_until=str(today + timedelta(days=30)), recovery_date=str(today),
+                     recovery_ref="vault:lab/recovery-2", recovery_result="PASS",
+                     task="TASK-3", regression_ids=[".:test_sample.Case.test_case"])
+        save(record, valid)
+        result = self.g.tool("evidence_review", *args)
+        self.assertEqual(result["status"], "INDEX_MATCH")
+        self.assertNotIn("vault", str(result))
+        for key in valid:
+            with self.subTest(missing=key):
+                save(record, {k:v for k,v in valid.items() if k != key})
+                self.assertIn("待复核", self.g.tool("evidence_review", *args, ok=False)["reason"])
+        for change in (dict(commit="0"*40), dict(manifest_sha256="0"*64), dict(owner=" "),
+                       dict(recovery_result="NOT_RUN"), dict(retain_until=str(today-timedelta(days=1))),
+                       dict(recovery_date=str(today+timedelta(days=1))), dict(regression_ids=[]),
+                       dict(evidence_ref="https://foo.invalid/?token=test")):
+            save(record, dict(valid, **change))
+            self.assertIn("待复核", self.g.tool("evidence_review", *args, ok=False)["reason"])
+        save(record, valid)
+        report.write_bytes(report.read_bytes() + b" ")
+        self.assertIn("待复核", self.g.tool("evidence_review", *args, ok=False)["reason"])
 
     def test_partial_and_unknown_result(self):
         for command in (["{python}", "scripts/verify.py", "--level", "V1", "--case", "test_case",

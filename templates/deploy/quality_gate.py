@@ -48,6 +48,7 @@ def validate_trace(trace):
     require(isinstance(trace, list) and trace and all(isinstance(t,dict) for t in trace), "需要至少一条需求追溯记录")
     seen = set()
     for row in trace:
+        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
         criterion = row.get("criterion")
         if criterion:
             require(re.fullmatch(r"AC-[A-Za-z0-9._-]+", criterion), "验收条件编号须为 AC-...")
@@ -60,6 +61,63 @@ def validate_trace(trace):
         key = criterion or row["requirement"]
         require(key not in seen and row["acceptance"].strip(), "追溯重复或验收标准为空")
         seen.add(key)
+
+
+def trace_plan(info, *, optional=False):
+    """The committed plan, never the editable approval, defines the complete release scope."""
+    name = "deploy/config/trace.json"
+    path = child(ROOT, name)
+    if optional and not path.exists():
+        return None
+    require(path.is_file() and info["commit"], "请先登记并提交追溯清单 " + name)
+    plan = read_json(path)
+    committed = execute(["git", "show", info["commit"] + ":" + name])
+    require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == path.read_text("utf-8-sig"),
+            "追溯清单未提交或与提交不符")
+    require(set(plan) == {"format", "product", "version", "trace", "tests"} and
+            type(plan["format"]) is int and plan["format"] == 1, "追溯清单格式无效")
+    require(plan["version"] == info["version"] and plan["product"] == info["product"],
+            "追溯清单产品或版本不一致")
+    validate_trace(plan["trace"])
+    for row in plan["trace"]:
+        require(set(row) <= {"requirement", "decision", "task", "test", "criterion", "acceptance"},
+                "追溯清单含未知字段")
+    tests = plan["tests"]
+    require(isinstance(tests, dict) and set(tests) == {row["test"] for row in plan["trace"]},
+            "追溯清单与 TEST 登记不一致")
+    for key, rule in tests.items():
+        require(isinstance(rule, dict), "追溯映射格式无效 " + key)
+        if set(rule) == {"manual"} and rule["manual"] is True:
+            continue
+        ids = rule.get("ids")
+        require(set(rule) == {"ids"} and isinstance(ids, list) and ids
+                and all(isinstance(s, str) and s.strip() == s and s for s in ids)
+                and len(set(ids)) == len(ids), "追溯映射需要实际用例 ID 或人工审核 " + key)
+    return plan
+
+
+def trace_proof(plan):
+    ids = sorted({case for rule in plan["tests"].values() for case in rule.get("ids", [])})
+    return {"trace_sha256": digest(plan), "mapped_ids_sha256": digest(ids), "mapped_count": len(ids)}
+
+
+def check_trace(info, review, finalize):
+    plan = trace_plan(info)
+    require(review.get("trace_sha256") == digest(plan) and review["trace"] == plan["trace"],
+            "审批追溯与已登记范围不一致，请核对全部验收条件")
+    manual = review.get("manual")
+    expected = {key for key, rule in plan["tests"].items() if rule.get("manual")}
+    require(isinstance(manual, dict) and set(manual) == expected, "人工测试审核项与追溯清单不一致")
+    for key, item in manual.items():
+        require(item["result"] == "PASS" and item["reviewer"].strip(), "人工测试未审核通过 " + key)
+        evidence_hash = reference(item["evidence"])
+        if finalize:
+            item["sha256"] = evidence_hash
+        require(item.get("sha256") == evidence_hash, "人工测试证据发生变化 " + key)
+    if not finalize:
+        require(info["checks"]["test"].get("mapping") == trace_proof(plan), "生产测试与追溯清单不匹配")
+        info["manual_sha256"] = {key: item["sha256"] for key, item in manual.items()}
+    return plan
 
 
 def performance(metrics):
@@ -82,14 +140,17 @@ def draft(info):
     path = approval_path(info)
     require(not path.exists(), "审批文件已存在，未覆盖")
     record = {k: info[k] for k in ("commit", "product", "version", "risk", "base", "policy_sha256", "build_sha256")}
-    record.update(format=54, scope=info["scope"], reviewer="", trace=[{"criterion":"", "requirement": "", "decision": "", "task": "", "test": "", "acceptance": ""}],
+    plan = trace_plan(info)
+    record.update(format=54, scope=info["scope"], reviewer="", trace=plan["trace"], trace_sha256=digest(plan),
+                  manual={key: {"result": "NOT_RUN", "evidence": "", "reviewer": ""}
+                          for key, rule in plan["tests"].items() if rule.get("manual")},
                   checks={k: {"result": "NOT_RUN", "evidence": ""} for k in info["required"] if k not in ("test", "firmware-budget")},
                   metrics=[])
     save(path, record)
     return {"status": "DRAFT", "path": str(path), "required": info["required"]}
 
 
-def validate_staging(info, link):
+def validate_staging(info, link, registration):
     ident = link.get("id", "")
     require(re.fullmatch(r"VERIFY-\d{8}T\d{12}Z", ident or ""), "请指定集成记录 --staging-id")
     path = child(OUTPUT, f"gates/{ident}.json")
@@ -110,6 +171,8 @@ def validate_staging(info, link):
         require(item.get("status") == "PASS" and item.get("command_sha256") and item.get("sha256"),
                 "集成检查缺项 " + key)
     require(report["checks"]["test"].get("passed", 0) > 0, "集成记录缺少测试统计")
+    require(report["checks"]["test"].get("mapping") == trace_proof(registration),
+            "集成测试缺少对应的追溯证明，请重新集成")
     for candidate in path.parent.glob("VERIFY-*.json"):
         if candidate.name <= path.name:
             continue
@@ -141,7 +204,8 @@ def approve(info, pin=None, finalize=None):
     else:
         require(pin and before == pin, "需要独立确认的审批摘要 --approval-sha256，或审批文件已变化")
     link = review.get("staging", {})
-    validate_staging(info, link)
+    registration = check_trace(info, review, finalize is not None)
+    validate_staging(info, link, registration)
     for name in info["required"]:
         if name in ("test", "firmware-budget"):
             continue
@@ -224,6 +288,9 @@ def evaluate(info, tag=False, pin=None):
             tasks["test"] = ["{python}", "-B", "scripts/verify.py", "--require-tests"]
         if info["stage"] != "development":
             require("test" in tasks, "缺少测试命令")
+        registration = None
+        if info["stage"] != "development":
+            registration = trace_plan(info, optional=info["stage"] == "staging")
         for key, command in tasks.items():
             if key == "test" and key not in commands and info["stage"] == "development":
                 command.append("--allow-missing")
@@ -257,7 +324,12 @@ def evaluate(info, tag=False, pin=None):
             if key == "test":
                 from test_counts import summary, validate
                 try:
-                    counts = validate(summary(result.stdout), policy.get("required_tests", []) + native)
+                    required = policy.get("required_tests", []) + native
+                    if registration:
+                        required += [case for rule in registration["tests"].values() for case in rule.get("ids", [])]
+                    counts = validate(summary(result.stdout), required)
+                    if registration:
+                        info["checks"][key]["mapping"] = trace_proof(registration)
                 except (ValueError, TypeError):
                     info["checks"][key]["status"] = "FAIL"
                     raise

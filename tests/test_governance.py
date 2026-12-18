@@ -35,6 +35,12 @@ class Governance(unittest.TestCase):
                                      "artifacts":[{"pattern":"dist"}]})
         with (self.root/".gitignore").open("a") as fp:
             fp.write("dist/\n")
+        self.registration = {
+            "format": 1, "product": "demo", "version": "1.0.0",
+            "trace": [{"requirement": "REQ-1", "decision": "ADR-2", "task": "TASK-3",
+                       "test": "TEST-4", "acceptance": "Smoke request returns HTTP 200"}],
+            "tests": {"TEST-4": {"ids": [".:test_sample.Case.test_case"]}}}
+        save(self.cfg/"trace.json", self.registration)
         self.exec("git", "init", "-q")
         self.commit()
 
@@ -108,9 +114,7 @@ class Governance(unittest.TestCase):
         draft = self.tool("quality_gate", "--prepare")
         path = Path(draft["path"])
         record = json.loads(path.read_bytes())
-        record.update(reviewer="independent-test-reviewer",
-                      trace=[{"requirement": "REQ-1", "decision": "ADR-2", "task": "TASK-3",
-                              "test": "TEST-4", "acceptance": "Smoke request returns HTTP 200"}])
+        record["reviewer"] = "independent-test-reviewer"
         for key in record["checks"]:
             name = ".ai-output/reviews/" + key + ".md"
             self.file(name, f"Sample fixture for {key} {record['commit']}")
@@ -335,6 +339,9 @@ class Governance(unittest.TestCase):
         self.assertEqual(report["changed_count"], 2)
 
     def test_recheck_new_version_before_tag(self):
+        # Exercise the actual failing test at the new version, independent of production registration.
+        (self.cfg/"trace.json").unlink()
+        self.commit()
         self.exec("git", "tag", "1.0.0")
         self.file("test_sample.py", "import unittest\nfrom pathlib import Path\nclass Case(unittest.TestCase):\n def test_ver(self): self.assertEqual(Path('VERSION').read_text().strip(),'1.0.0')\n")
         self.commit()

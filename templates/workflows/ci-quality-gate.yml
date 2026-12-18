@@ -80,7 +80,8 @@ jobs:
         if: always()
         with:
           name: quality-results
-          path: .ai-output/gates/*.json
+          # Retain only gate reports. Keep private evidence and logs outside this artifact.
+          path: .ai-output/gates/VERIFY-*.json
           include-hidden-files: true
           retention-days: 14
   pr-required:

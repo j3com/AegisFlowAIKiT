@@ -1,10 +1,12 @@
 """Prevent accidental writes from development checkouts. No network or checkout."""
 import hashlib
+import importlib.util
 import json
 import os
 from pathlib import Path
 import re
 import stat
+import sys
 import tempfile
 
 from common.git_ops import git, is_root
@@ -53,33 +55,95 @@ def check_checkout(root, version):
         raise ValueError("发布范围存在未提交的变更")
 
 
+def check_path(path):
+    if os.path.lexists(path):
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError(f"拒绝链接或重解析点，{path}")
+
+
+def check_name(name):
+    parts = name.split("/")
+    if (any(p in ("", ".", "..", "__pycache__") or p.lower() == ".git" or p.endswith((" ", "."))
+            or ":" in p or "\\" in p for p in parts) or name.lower().endswith((".zip", ".pyc"))):
+        raise ValueError(f"发布范围含不支持的路径或类型，{name}")
+
+
+def check_cache(folder, sources):
+    # Check layout and header only. Never import or unmarshal untrusted bytecode.
+    for entry in folder.iterdir():
+        check_path(entry)
+        match = re.fullmatch(r"(.+)\.([a-zA-Z0-9_-]+)(?:\.opt-[12])?\.pyc", entry.name)
+        if (not entry.is_file() or not match or match[2] != sys.implementation.cache_tag
+                or match[1] + ".py" not in sources):
+            raise ValueError(f"额外缓存文件或目录，{entry.name}")
+        with entry.open("rb") as stream:
+            header = stream.read(17)
+        if (len(header) != 17 or header[:4] != importlib.util.MAGIC_NUMBER
+                or int.from_bytes(header[4:8], "little") not in (0, 1, 3)
+                or header[16] & 127 != ord("c")):
+            raise ValueError(f"缓存格式或解释器版本不符，{entry.name}")
+
+
+def verify_tree(root, expected):
+    check_path(root)
+    if not root.is_dir():
+        raise ValueError(f"缺少发布目录，{root}")
+    allowed_dirs = set()
+    sources = {}
+    seen = set()
+    for key in expected:
+        check_name(key)
+        if key.casefold() in seen:
+            raise ValueError(f"发布路径重复，{key}")
+        seen.add(key.casefold())
+        path = root / key
+        allowed_dirs.update(path.relative_to(root).parents)
+        if key.endswith(".py"):
+            sources.setdefault(path.parent, set()).add(path.name)
+    found = set()
+
+    def visit(folder):
+        for path in folder.iterdir():
+            check_path(path)
+            relative = path.relative_to(root)
+            key = relative.as_posix()
+            if path.is_dir():
+                if path.name == "__pycache__" and folder in sources:
+                    check_cache(path, sources[folder])
+                elif relative in allowed_dirs:
+                    visit(path)
+                else:
+                    raise ValueError(f"出现额外目录，{key}")
+            elif key not in expected or not path.is_file():
+                raise ValueError(f"出现额外文件，{key}")
+            elif hashlib.sha256(path.read_bytes()).hexdigest() != expected[key]:
+                raise ValueError(f"文件摘要不一致，{key}")
+            else:
+                found.add(key)
+
+    visit(root)
+    if found != set(expected):
+        raise ValueError(f"缺少发布文件，{sorted(set(expected) - found)[0]}")
+
+
 def check_distribution(root, version):
-    data = json.loads((root / RECORD).read_bytes())
+    check_path(root)
+    path = root / RECORD
+    check_path(path)
+    if not path.is_file():
+        raise ValueError("缺少发布记录")
+    raw = path.read_bytes()
+    data = json.loads(raw)
     if (not isinstance(data, dict) or data.get("version") != version
             or not re.fullmatch(r"(?:[a-f0-9]{40}|[a-f0-9]{64})", str(data.get("commit", "")))
             or not isinstance(data.get("sha256"), dict)):
         raise ValueError("发布记录缺失或版本不一致")
     expected = data["sha256"]
-    found = set()
-
-    def visit(path):
-        info = path.lstat()
-        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
-            raise ValueError("发布范围出现链接")
-        if path.is_dir():
-            for child in path.iterdir():
-                if child.name != "__pycache__":
-                    visit(child)
-            return
-        key = path.relative_to(root).as_posix()
-        if not path.is_file() or hashlib.sha256(path.read_bytes()).hexdigest() != expected.get(key):
-            raise ValueError(f"发布文件校验失败，{key}")
-        found.add(key)
-
-    for name in sorted(FILES | FOLDERS):
-        visit(root / name)
-    if found != set(expected):
-        raise ValueError("发布文件不完整")
+    if ({key.partition("/")[0] for key in expected} != FILES | FOLDERS
+            or not FILES <= expected.keys() or FOLDERS & expected.keys()):
+        raise ValueError("发布清单范围错误")
+    verify_tree(root, {**expected, RECORD: hashlib.sha256(raw).hexdigest()})
 
 
 def check_source(args, root, version):

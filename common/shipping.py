@@ -79,6 +79,10 @@ def scaffold(plan, stack, mode, profile):
             plan.log("WARN", issue + "。已保留 quality.json，请合并后再验证")
     examples = {
         "build": settings,
+        "trace": {"format": 1, "product": product, "version": "1.2.3",
+                  "trace": [{"criterion": "AC-001", "requirement": "REQ-001", "decision": "ADR-003",
+                             "task": "TASK-015", "test": "TEST-028", "acceptance": "重连后只显示新回读"}],
+                  "tests": {"TEST-028": {"ids": [".:test_sample.Case.test_case"]}}},
         "quality": {"mode": mode, "minimum_risk": minimum,
                     "performance_required": False, "commands": {}},
         "deploy": {"environments": {"local": env}},
