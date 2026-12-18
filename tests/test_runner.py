@@ -7,6 +7,7 @@ import unittest
 from unittest.mock import patch
 
 import run_without_archives as runner
+from kit_sandbox import workspace
 
 
 class Runner(unittest.TestCase):
@@ -28,6 +29,19 @@ class Runner(unittest.TestCase):
             os.environ.pop("GITHUB_STEP_SUMMARY", None)
             code = runner.main()
         return code, stream.getvalue()
+
+    def test_nested_project_does_not_inherit_actions_event(self):
+        outer = dict(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="pull_request",
+                     GITHUB_EVENT_PATH="outer-event.json", GITHUB_ENV="outer-env",
+                     GITHUB_PATH="outer-path", AI_KIT_RISK_EVENT="outer-risk")
+        with patch.dict(os.environ, outer):
+            child = unittest.TestCase()
+            try:
+                workspace(child)
+                self.assertFalse(outer.keys() & os.environ.keys())
+            finally:
+                child.doCleanups()
+            self.assertEqual({key: os.environ[key] for key in outer}, outer)
 
     def test_empty_after_exclusion(self):
         self.assertNotEqual(self.simulate(runner.EXCLUDED)[0], 0)
