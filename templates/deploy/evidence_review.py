@@ -8,6 +8,7 @@ import re
 
 from kit_core import checked_path, main, read_json
 from quality_gate import promote
+from risk import digest
 
 
 class ReviewError(ValueError):
@@ -47,6 +48,10 @@ def check_index(index, manifest, staging):
     ids = index["regression_ids"]
     require(isinstance(ids, list) and ids and all(isinstance(s, str) and s.strip() for s in ids)
             and len(ids) == len(set(ids)), "缺少回归编号或编号重复")
+    mapping = gate["checks"]["test"]["mapping"]
+    require(report["checks"]["test"]["mapping"] == mapping
+            and {digest(case) for case in ids} <= set(mapping["case_hashes"]),
+            "回归编号缺少同版本集成和生产实测证明")
     return {"status": "INDEX_MATCH", "manifest_sha256": checksum, "staging_sha256": report_hash,
             "regression_count": len(ids), "external_records_checked": False}
 

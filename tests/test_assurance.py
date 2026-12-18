@@ -292,6 +292,13 @@ class Case(unittest.TestCase):
         self.g.commit()
         self.assertIn("版本", self.g.tool("quality_gate", "--prepare", ok=False)["reason"])
 
+    def test_duplicate_registration_field(self):
+        path = self.g.cfg/"trace.json"
+        raw = path.read_text("utf-8")
+        self.g.file("deploy/config/trace.json", '{"tests": {},' + raw[1:])
+        self.g.commit()
+        self.assertIn("重复字段", self.g.tool("quality_gate", "--prepare", ok=False)["reason"])
+
     def test_mapped_test_must_pass(self):
         for skipped in (False, True):
             stats = {"passed": 1, "failed": 0, "ids": ["real"], "skipped_ids": ["real"] if skipped else []}
@@ -302,6 +309,25 @@ class Case(unittest.TestCase):
             self.g.commit()
             failure = self.g.tool("quality_gate", "--stage", "staging", "--run", ok=False)
             self.assertIn("缺少必测", failure["reason"])
+            gate = max((self.g.out/"gates").glob("VERIFY-*.json"))
+            self.assertNotIn("real" if skipped else "absent", json.loads(gate.read_bytes())["reason"])
+
+    def test_mapped_count_bound_to_staging(self):
+        import hashlib
+        self.g.file("test_extra.py", "import unittest\nclass Case(unittest.TestCase):\n def test_two(self): pass\n")
+        self.g.registration["tests"]["TEST-4"]["ids"].append(".:test_extra.Case.test_two")
+        save(self.g.cfg/"trace.json", self.g.registration)
+        self.g.commit()
+        stage = self.g.integration()
+        path = self.g.out/"gates"/(stage["id"]+".json")
+        self.g.approve(finalize=False)
+        gate = json.loads(path.read_bytes())
+        self.assertEqual(gate["checks"]["test"]["passed"], 2)
+        gate["checks"]["test"]["passed"] = 1
+        save(path, gate)
+        failure = self.g.tool("quality_gate", "--finalize", "--staging-id", stage["id"],
+                              "--staging-sha256", hashlib.sha256(path.read_bytes()).hexdigest(), ok=False)
+        self.assertIn("追溯证明", failure["reason"])
 
     def test_mapping_proof_required(self):
         import hashlib
@@ -399,6 +425,7 @@ class Case(unittest.TestCase):
         args, record, note, single = self.signoff_fixture()
         for date, evidence in [("2026-02-29", "LAB-1"), ("20261216", "LAB-1"),
                                ("2026-12-16", " NOT_RUN "), ("2026-12-16", "现场未执行"),
+                               ("2026-12-16", "现场NOT_RUN"), ("2026-12-16", "尚未实测"),
                                ("2026-12-16", "FAIL"), ("2026-12-16", "  ")]:
             with self.subTest(date=date, evidence=evidence):
                 note["date"] = date
@@ -409,7 +436,7 @@ class Case(unittest.TestCase):
         single.update(status="FAIL", evidence="failed in lab")
         save(record, note)
         self.assertIn("已记录", self.g.tool("acceptance", *args, ok=False)["reason"])
-        single.update(status="PASS", evidence="LAB-1")
+        single.update(status="PASS", evidence="LAB-1 失败次数为零")
         save(record, note)
         self.assertEqual("ACCEPTED", self.g.tool("acceptance", *args)["status"])
 
@@ -440,6 +467,7 @@ class Case(unittest.TestCase):
         for change in (dict(commit="0"*40), dict(manifest_sha256="0"*64), dict(owner=" "),
                        dict(recovery_result="NOT_RUN"), dict(retain_until=str(today-timedelta(days=1))),
                        dict(recovery_date=str(today+timedelta(days=1))), dict(regression_ids=[]),
+                       dict(regression_ids=["wrong.case"]),
                        dict(evidence_ref="https://foo.invalid/?token=test")):
             save(record, dict(valid, **change))
             self.assertIn("待复核", self.g.tool("evidence_review", *args, ok=False)["reason"])

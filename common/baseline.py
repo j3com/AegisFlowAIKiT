@@ -78,11 +78,24 @@ def check_cache(folder, sources):
                 or match[1] + ".py" not in sources):
             raise ValueError(f"额外缓存文件或目录，{entry.name}")
         with entry.open("rb") as stream:
-            header = stream.read(17)
-        if (len(header) != 17 or header[:4] != importlib.util.MAGIC_NUMBER
+            # Require the code marker and at least the fixed integer fields of a code object.
+            header = stream.read(37)
+        if (len(header) != 37 or header[:4] != importlib.util.MAGIC_NUMBER
                 or int.from_bytes(header[4:8], "little") not in (0, 1, 3)
                 or header[16] & 127 != ord("c")):
             raise ValueError(f"缓存格式或解释器版本不符，{entry.name}")
+        source = folder.parent / (match[1] + ".py")
+        check_path(source)
+        if not source.is_file():
+            raise ValueError(f"缓存缺少对应源码，{entry.name}")
+        if header[4] & 1:
+            signature = importlib.util.source_hash(source.read_bytes())
+        else:
+            info = source.stat()
+            signature = b"".join((n & 0xffffffff).to_bytes(4, "little")
+                                 for n in (int(info.st_mtime), info.st_size))
+        if header[8:16] != signature:
+            raise ValueError(f"缓存与源码不符，{entry.name}")
 
 
 def verify_tree(root, expected):

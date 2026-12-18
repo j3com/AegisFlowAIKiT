@@ -11,7 +11,7 @@ import xml.etree.ElementTree as ET
 PREFIX = "AI_KIT_TEST_RESULT="
 
 
-def validate(result, required=()):
+def validate(result, required=(), *, show_missing=True):
     if not isinstance(result, dict) or type(result.get("passed")) is not int or result["passed"] < 1:
         raise ValueError("测试无实际通过用例，零用例或全跳过不可放行")
     if type(result.get("failed")) is not int or result["failed"] != 0:
@@ -26,7 +26,8 @@ def validate(result, required=()):
         raise ValueError("skipped_ids 须为非空字符串数组")
     missing = set(required) - (set(ids) - set(skipped))
     if missing:
-        raise ValueError("缺少必测用例 " + ", ".join(sorted(missing)))
+        detail = ", ".join(sorted(missing)) if show_missing else f"{len(missing)} 项，请在受控环境核对登记与测试日志"
+        raise ValueError("缺少必测用例 " + detail)
     return {"passed": result["passed"], "failed": 0, "ids": ids, "skipped_ids": skipped}
 
 

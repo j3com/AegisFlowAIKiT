@@ -48,7 +48,6 @@ def validate_trace(trace):
     require(isinstance(trace, list) and trace and all(isinstance(t,dict) for t in trace), "需要至少一条需求追溯记录")
     seen = set()
     for row in trace:
-        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
         criterion = row.get("criterion")
         if criterion:
             require(re.fullmatch(r"AC-[A-Za-z0-9._-]+", criterion), "验收条件编号须为 AC-...")
@@ -70,16 +69,23 @@ def trace_plan(info, *, optional=False):
     if optional and not path.exists():
         return None
     require(path.is_file() and info["commit"], "请先登记并提交追溯清单 " + name)
-    plan = read_json(path)
+    raw = path.read_text("utf-8-sig")
     committed = execute(["git", "show", info["commit"] + ":" + name])
-    require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == path.read_text("utf-8-sig"),
+    require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == raw,
             "追溯清单未提交或与提交不符")
-    require(set(plan) == {"format", "product", "version", "trace", "tests"} and
+    def unique_fields(items):
+        fields = dict(items)
+        require(len(fields) == len(items), "追溯清单存在重复字段")
+        return fields
+
+    plan = json.loads(raw, object_pairs_hook=unique_fields)
+    require(isinstance(plan, dict) and set(plan) == {"format", "product", "version", "trace", "tests"} and
             type(plan["format"]) is int and plan["format"] == 1, "追溯清单格式无效")
     require(plan["version"] == info["version"] and plan["product"] == info["product"],
             "追溯清单产品或版本不一致")
     validate_trace(plan["trace"])
     for row in plan["trace"]:
+        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
         require(set(row) <= {"requirement", "decision", "task", "test", "criterion", "acceptance"},
                 "追溯清单含未知字段")
     tests = plan["tests"]
@@ -96,9 +102,19 @@ def trace_plan(info, *, optional=False):
     return plan
 
 
-def trace_proof(plan):
-    ids = sorted({case for rule in plan["tests"].values() for case in rule.get("ids", [])})
-    return {"trace_sha256": digest(plan), "mapped_ids_sha256": digest(ids), "mapped_count": len(ids)}
+def mapped_ids(plan):
+    return sorted({case for rule in plan["tests"].values() for case in rule.get("ids", [])})
+
+
+def trace_proof(plan, ids):
+    return {"trace_sha256": digest(plan), "mapped_count": len(ids),
+            "mapped_ids_sha256": digest(ids), "case_hashes": [digest(case) for case in ids]}
+
+
+def verify_mapping(check, plan):
+    ids = mapped_ids(plan)
+    require(type(check.get("passed")) is int and check["passed"] >= max(1, len(ids))
+            and check.get("mapping") == trace_proof(plan, ids), "测试计数或追溯证明不匹配，请重新集成")
 
 
 def check_trace(info, review, finalize):
@@ -115,7 +131,7 @@ def check_trace(info, review, finalize):
             item["sha256"] = evidence_hash
         require(item.get("sha256") == evidence_hash, "人工测试证据发生变化 " + key)
     if not finalize:
-        require(info["checks"]["test"].get("mapping") == trace_proof(plan), "生产测试与追溯清单不匹配")
+        verify_mapping(info["checks"]["test"], plan)
         info["manual_sha256"] = {key: item["sha256"] for key, item in manual.items()}
     return plan
 
@@ -171,8 +187,7 @@ def validate_staging(info, link, registration):
         require(item.get("status") == "PASS" and item.get("command_sha256") and item.get("sha256"),
                 "集成检查缺项 " + key)
     require(report["checks"]["test"].get("passed", 0) > 0, "集成记录缺少测试统计")
-    require(report["checks"]["test"].get("mapping") == trace_proof(registration),
-            "集成测试缺少对应的追溯证明，请重新集成")
+    verify_mapping(report["checks"]["test"], registration)
     for candidate in path.parent.glob("VERIFY-*.json"):
         if candidate.name <= path.name:
             continue
@@ -325,11 +340,12 @@ def evaluate(info, tag=False, pin=None):
                 from test_counts import summary, validate
                 try:
                     required = policy.get("required_tests", []) + native
+                    mapped = mapped_ids(registration) if registration else []
+                    counts = validate(summary(result.stdout), required + mapped, show_missing=False)
                     if registration:
-                        required += [case for rule in registration["tests"].values() for case in rule.get("ids", [])]
-                    counts = validate(summary(result.stdout), required)
-                    if registration:
-                        info["checks"][key]["mapping"] = trace_proof(registration)
+                        passed = set(counts["ids"]) - set(counts["skipped_ids"])
+                        matched = [case for case in mapped if case in passed]
+                        info["checks"][key]["mapping"] = trace_proof(registration, matched)
                 except (ValueError, TypeError):
                     info["checks"][key]["status"] = "FAIL"
                     raise

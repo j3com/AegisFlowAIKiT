@@ -124,6 +124,9 @@ class Distribution(unittest.TestCase):
         cache = Path(py_compile.compile(str(kit / "common" / "baseline.py"), doraise=True))
         pub.run(self.root, "verify")
         self.invoke("init_ai_kit", "--dry-run", kit=kit)
+        cache.write_bytes(cache.read_bytes()[:17])
+        with self.assertRaises(ValueError):
+            pub.run(self.root, "verify")
         cache.write_bytes(b"unexpected")
         self.invoke(kit=kit, blocked=True)
         with self.assertRaises(ValueError):

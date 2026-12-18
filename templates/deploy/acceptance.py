@@ -22,9 +22,12 @@ def validate_results(record, ids):
         evidence = row["evidence"].strip()
         require(row["status"] in ("PASS", "FAIL", "NOT_RUN") and evidence, "每项需明确结论和证据")
         if row["status"] == "PASS":
-            require(not re.search(r"\b(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|skipped|pending|n/a)\b"
-                                  r"|未(?:执行|测试|通过|开展|进行|验证|验收)|失败|跳过|待验证",
-                                  evidence, re.I), "通过结论与证据冲突 " + key)
+            # English status tokens may touch Chinese words. Ignore explicit zero-failure counts.
+            text = re.sub(r"失败(?:次数|数)?\s*(?:为|[:：=])?\s*(?:零|0(?!\d))", "", evidence)
+            conflict = re.search(r"(?<![a-z0-9])(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|skipped|pending|n/a)"
+                                 r"(?![a-z0-9])|未(?:执行|测试|实测|通过|开展|进行|验证|验收)|失败|跳过|待验证",
+                                 text, re.I)
+            require(not conflict, "通过结论与证据冲突 " + key)
     return all(row["status"] == "PASS" for row in results.values())
 
 
