@@ -22,9 +22,15 @@
 
 本机从 AegisFlowAIKiT 接入新项目，实际版本取决于当前检出。默认入口必须与已确认的 main 基准版及用户全局声明一致。开发或候选分支上的改动可能直接影响本机初始化工具。接入前核对分支、提交、工作区和 VERSION。若有差异，使用已验证的对应正式版本目录。历史源码和旧 Git 元数据的保留位置见 [ADR-530B](docs/decisions/ADR-530B.md)。
 
+## v5.3.1 候选的保护范围
+
+命令行先执行 [来源检查](common/baseline.py)。Git 入口使用本地 origin/main 作为正式提交记录。独立发布目录另附 BASELINE.json。使用前核实来源和远端新鲜度，见 [ADR-530C](docs/decisions/ADR-530C.md)。发布预览可以在干净的候选提交上运行，正式导出要求 main 与本地 origin/main 已对齐。
+
+[套件自身 CI](.github/workflows/kit-regression.yml) 独立于 templates/workflows 中面向生成项目的模板。CI 只读检出，在系统临时目录准备 Playwright，先运行发布预览与专项，再运行非归档回归。任何一端失败都需要核对对应作业日志。
+
 ## 在 AegisFlowAIKiT 根目录操作
 
-1. 确认新版范围后在独立分支维护代码、版本说明和 `VERSION`。核对 [发布清单](tools/publish_dist.py) 中的 `FILES` 和 `FOLDERS`。新增根文件或目录要明确是否交付。综合回归按 [AGENTS.md](AGENTS.md) 执行。
+1. 确认新版范围后在独立分支维护代码、版本说明和 `VERSION`。核对 [发布清单](common/baseline.py) 中的 `FILES` 和 `FOLDERS`。新增根文件或目录要明确是否交付。综合回归按 [AGENTS.md](AGENTS.md) 执行。
 2. 审核并提交待发布内容后执行以下命令。工具测试会创建和清理本目录 `build` 下的临时仓库。预览只输出提交、数量和目标路径。
 
 ```powershell

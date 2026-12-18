@@ -1,4 +1,5 @@
 """Use a disposable local clone under the maintenance workspace for release tests."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -27,6 +28,93 @@ class Distribution(unittest.TestCase):
         subprocess.run(["git", "-c", "core.hooksPath=NUL", "clone", "--local", "--no-hardlinks",
                         "--quiet", "-c", "core.autocrlf=false", str(pub.ROOT), str(self.root)], check=True)
         self.dist = self.root.parent / "dist"
+        self.approved()
+
+    def invoke(self, script="init_ai_kit", *args, kit=None, blocked=False):
+        root = self.root.parent
+        target, home = root / "sample", root / "home"
+        cmd = [sys.executable, "-B", (kit or self.root) / (script + ".py"),
+               "--project-root", target, "--codex-home", home, "--json", *args]
+        result = subprocess.run(cmd, capture_output=True, timeout=45)
+        self.assertEqual(result.returncode, int(blocked), (result.stdout, result.stderr))
+        rows = json.loads(result.stdout)
+        if blocked:
+            self.assertEqual([r["status"] for r in rows], ["FAIL"])
+            self.assertIn("dist/AegisFlowAIKiT-", rows[0]["message"])
+            self.assertFalse(target.exists() or home.exists())
+        return rows
+
+    def approved(self):
+        pub.git(self.root, "checkout", "-q", "-B", "main")
+        pub.git(self.root, "update-ref", "refs/remotes/origin/main", "HEAD")
+
+    def test_approved_and_read_only(self):
+        self.approved()
+        (self.root / "TASK_CONTEXT.md").write_text("maintenance only")
+        self.invoke()
+        pub.git(self.root, "checkout", "-q", "--detach")
+        rows = self.invoke("manage_ai_kit", "--registration")
+        self.assertEqual(rows[0]["status"], "PASS")
+        self.invoke("manage_ai_kit", "--skills")
+
+    def test_branch_blocks_all_writers(self):
+        self.approved()
+        pub.git(self.root, "checkout", "-qb", "development")
+        for cmd in (("init_ai_kit", "--force"), ("manage_ai_kit", "--upgrade", "--scope", "both"),
+                    ("manage_ai_kit", "--uninstall"), ("manage_ai_kit", "--restore", "x"),
+                    ("manage_ai_kit", "--backup"), ("install_global_codex",),
+                    ("install_ui_verify_skill",), ("install_handover_skill",), ("sync_ai_rules",)):
+            with self.subTest(cmd=cmd):
+                self.invoke(*cmd, blocked=True)
+        pub.git(self.root, "checkout", "-q", "--detach")
+        self.invoke(blocked=True)
+
+    def test_drift(self):
+        self.approved()
+        extra = self.root / "templates" / "new.txt"
+        extra.write_text("test")
+        self.invoke(blocked=True)
+        pub.git(self.root, "add", "templates/new.txt")
+        self.invoke(blocked=True)
+        pub.git(self.root, "commit", "-qm", "test: unapproved local commit")
+        self.invoke(blocked=True)
+        self.approved()
+        (self.root / "VERSION").write_text("0.0.2")
+        self.invoke(blocked=True)
+        pub.git(self.root, "update-ref", "-d", "refs/remotes/origin/main")
+        self.invoke(blocked=True)
+
+    def test_branch_cannot_publish(self):
+        pub.git(self.root, "checkout", "-qb", "candidate")
+        with self.assertRaisesRegex(ValueError, "main"):
+            pub.run(self.root, "publish")
+        self.assertFalse(self.dist.exists())
+
+    def test_distribution_source(self):
+        kit = pub.run(self.root, "publish")
+        version = (kit / "VERSION").read_bytes()
+        (kit / "VERSION").write_bytes(b"0.0.1")
+        self.invoke(kit=kit, blocked=True)
+        (kit / "VERSION").write_bytes(version)
+        file = kit / "README.md"
+        original = file.read_bytes()
+        file.write_bytes(b"modified")
+        self.invoke(kit=kit, blocked=True)
+        file.write_bytes(original)
+        self.invoke(kit=kit)
+
+    def test_sandbox_cannot_write_outside(self):
+        self.approved()
+        pub.git(self.root, "checkout", "-qb", "development")
+        with tempfile.TemporaryDirectory(prefix="aegis-test-") as tmp:
+            with patch.dict(os.environ, AI_KIT_TEST_ROOT=tmp):
+                self.invoke(blocked=True)
+                result = subprocess.run([sys.executable, "-B", self.root / "install_handover_skill.py",
+                                         "--project-root", tmp, "--codex-home", self.root.parent / "home",
+                                         "--scope", "both", "--json"], capture_output=True, timeout=45)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(list(Path(tmp).iterdir()), [])
+                self.assertFalse((self.root.parent / "home").exists())
 
     def test_preview_publish_verify_and_protect(self):
         version = (self.root / "VERSION").read_text().strip()
@@ -52,6 +140,7 @@ class Distribution(unittest.TestCase):
         for version in ("0.0.1", "0.0.2"):
             (self.root / "VERSION").write_bytes(version.encode("ascii"))
             pub.git(self.root, "commit", "-qm", "test: fixture " + version, "--", "VERSION")
+            self.approved()
             target = pub.run(self.root, "publish")
             self.assertEqual(target, self.dist / ("AegisFlowAIKiT-v" + version))
             pub.run(self.root, "verify")

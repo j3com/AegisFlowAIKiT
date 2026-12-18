@@ -1,6 +1,7 @@
 """Export a committed AegisFlowAIKiT source tree to a versioned sibling directory."""
 import argparse
 import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -10,14 +11,8 @@ import sys
 import tempfile
 
 ROOT = Path(__file__).resolve().parents[1]
-NAME = "AegisFlowAIKiT"
-FILES = {
-    ".gitignore", "LICENSE", "README.md", "README_AI_KIT.md", "REGISTRATION.md",
-    "VERSION", "专项验证配置.md", "版本说明.md", "doctor_release.py", "init_ai_kit.py",
-    "install_global_codex.py", "install_handover_skill.py", "install_ui_verify_skill.py",
-    "manage_ai_kit.py", "sync_ai_rules.py",
-}
-FOLDERS = {"common", "templates", "tests"}
+sys.path.insert(0, str(ROOT))
+from common.baseline import FILES, FOLDERS, NAME, RECORD, record, check_checkout
 
 
 def git(root, *args, data=b""):
@@ -66,6 +61,8 @@ def snapshot(root):
     version = files["VERSION"][0].decode("ascii").strip()
     if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
         raise ValueError("VERSION 须为 X.Y.Z")
+    manifest = json.dumps(record(commit, version, files), sort_keys=True, ensure_ascii=False, indent=2)
+    files[RECORD] = ((manifest + "\n").encode(), False)
     return commit, version, files
 
 
@@ -114,6 +111,9 @@ def run(root, action):
     if action == "verify":
         verify(target, files)
     elif action == "publish":
+        check_checkout(root, version)
+        if git(root, "rev-parse", "HEAD").decode().strip() != commit:
+            raise ValueError("发布提交发生变化，请重新核对")
         if os.path.lexists(target):
             raise ValueError(f"已存在，拒绝覆盖 {target}")
         dist.mkdir(exist_ok=True)
@@ -140,5 +140,5 @@ if __name__ == "__main__":
         group.add_argument("--" + option, dest="action", action="store_const", const=option)
     try:
         run(ROOT, parser.parse_args().action or "dry-run")
-    except (ValueError, OSError, subprocess.SubprocessError) as error:
+    except (ValueError, OSError, RuntimeError, subprocess.SubprocessError) as error:
         sys.exit(f"失败，{error}")
