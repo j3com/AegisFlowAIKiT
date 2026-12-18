@@ -62,7 +62,7 @@ jobs:
         run: python -B -X utf8 tools/publish_dist.py --dry-run
       - name: Verify source guards and distribution
         run: python -B -X utf8 tools/test_publish_dist.py
-      - name: Run non-archive suite including hooks and browser
+      - name: Verify critical IDs, hooks and browser and report non-archive totals
         env:
           AI_KIT_HOOK_TEST: '1'
           AI_KIT_BROWSER_TEST: '1'

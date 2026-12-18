@@ -2,9 +2,34 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
+from datetime import date
+import re
 from pathlib import Path
 from kit_core import OUTPUT, child, main, moment, read_json, release_dir, require, save, sha, verify_release
 from quality_gate import deployment_proof, promote
+
+
+def validate_results(record, ids):
+    try:
+        valid_date = date.fromisoformat(record["date"]).isoformat() == record["date"]
+    except (ValueError, TypeError):
+        valid_date = False
+    require(valid_date and record["accepted_by"].strip(), "请填写验收人和有效日期 YYYY-MM-DD")
+    results = record["results"]
+    require(isinstance(results, dict) and results and set(results) == ids,
+            "验收单与验收条件不一致，请逐个核对 criterion 或单项需求编号")
+    for key, row in results.items():
+        evidence = row["evidence"].strip()
+        require(row["status"] in ("PASS", "FAIL", "NOT_RUN") and evidence, "每项需明确结论和证据")
+        if row["status"] == "PASS":
+            # English status tokens may touch Chinese words. Ignore explicit zero-failure counts.
+            text = re.sub(r"失败(?:次数|数)?\s*(?:为|[:：=])?\s*(?:零|0(?![\d.]))"
+                          r"|(?<![\d.])(?:零|0)\s*次失败", "", evidence)
+            conflict = re.search(r"(?<![a-z0-9])(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|skipped|pending|n/a)"
+                                 r"(?![a-z0-9])|未(?:执行|运行|测试|实测|通过|开展|进行|验证|验收)|失败|跳过|待验证",
+                                 text, re.I)
+            require(not conflict, "通过结论与证据冲突 " + key)
+    return all(row["status"] == "PASS" for row in results.values())
 
 
 def entry():
@@ -22,12 +47,8 @@ def entry():
     record = read_json(args.record)
     require(record["deployment_id"] == report["deployment_id"] and
             record["manifest_sha256"] == report["manifest_sha256"], "验收单与实际部署不匹配")
-    require(record["accepted_by"].strip() and record["date"].strip(), "缺少验收人或日期")
     ids = {x.get("criterion") or x["requirement"] for x in gate["trace"]}
-    require(set(record["results"]) == ids, "验收单与验收条件不一致，请逐个核对 criterion 或单项需求编号")
-    require(all(x["status"] in ("PASS", "FAIL", "NOT_RUN") and x["evidence"].strip()
-                for x in record["results"].values()), "每项需明确结论和证据")
-    passed = all(x["status"] == "PASS" for x in record["results"].values())
+    passed = validate_results(record, ids)
     output = {"id": "ACCEPT-" + moment(), "status": "ACCEPTED" if passed else "INCOMPLETE",
               "release": "REL-" + data["version"], "product": data["product"], "commit": data["commit"],
               "trace": gate["trace"], "verification": gate["id"], "deployment": report["deployment_id"],

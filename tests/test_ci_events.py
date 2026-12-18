@@ -37,6 +37,63 @@ class CIEvents(unittest.TestCase):
         payload = dict(ref="refs/heads/main", before=self.base, after=head, created=False, deleted=False)
         return self.event("push", payload | kwargs, ok)
 
+    def risk_plan(self, event, payload):
+        lab = self.lab
+        self.event(event, payload)
+        output = lab.root.parent/"risk.env"
+        output.write_bytes(b"")
+        lab.env["GITHUB_ENV"] = str(output)
+        lab.py("scripts/ci_check.py", "--github-event", "--export-risk")
+        name, value = output.read_text(encoding="utf-8").strip().split("=", 1)
+        self.assertEqual(name, "AI_KIT_RISK_EVENT")
+        lab.env[name] = value
+        return json.loads(lab.py("deploy/quality_gate.py", "--stage", "staging"))
+
+    def test_event_extends_release_risk(self):
+        lab = self.lab
+        lab.save("motor_control/state.py", "ACTIVE = False")
+        lab.save("src/Badge.kt", "@Composable fun Badge() = Unit")
+        before = self.commit("feat: state and badge")
+        (lab.root/"motor_control/state.py").rename(lab.root/"state.py")
+        (lab.root/"src/Badge.kt").unlink()
+        moved = self.commit("feat: relocate state")
+        self.git("tag", "v2.0.0")
+        lab.save("note.md", "after migration")
+        tip = self.commit("docs: note")
+        gate = ["deploy/quality_gate.py", "--stage", "staging"]
+        self.assertNotEqual(json.loads(lab.py(*gate))["risk"], "L4")
+        push = dict(ref="refs/heads/main", before=before, after=tip, created=False, deleted=False)
+        pr = dict(pull_request=dict(base=dict(sha=before), head=dict(sha=tip)))
+        for event, payload in (("push", push), ("pull_request", pr)):
+            plan = self.risk_plan(event, payload)
+            self.assertEqual(plan["base"], moved)
+            self.assertEqual(plan["risk"], "L4")
+            self.assertIn("visual", plan["required"])
+            self.assertIn("simulation", lab.py(*gate, "--ready", ok=False))
+        lab.env["AI_KIT_RISK_EVENT"] = ""
+        self.assertIn("事件", lab.py(*gate, ok=False))
+        workflow = (lab.root/".github/workflows/ci-quality-gate.yml").read_text(encoding="utf-8")
+        self.assertIn("ci_check.py --github-event --export-risk", workflow)
+
+    def test_merge_event_and_rewind_risk(self):
+        lab = self.lab
+        self.git("tag", "v1.0.0")
+        lab.save("motor_control/driver.py", "ACTIVE = False")
+        target = self.commit("feat: driver")
+        self.git("checkout", "-q", "--detach", self.base)
+        lab.save("page.vue", "<template/>")
+        source = self.commit("feat: page")
+        merge = self.git("commit-tree", "HEAD^{tree}", "-p", target, "-p", source, "-m", "Merge proposal")
+        self.git("checkout", "-q", "--detach", merge)
+        pr = dict(pull_request=dict(base=dict(sha=target), head=dict(sha=source)))
+        plan = self.risk_plan("pull_request", pr)
+        self.assertEqual(plan["risk"], "L4")
+        self.assertIn("visual", plan["required"])
+        self.git("checkout", "-q", "--detach", self.base)
+        self.assertIn("事件", lab.py("deploy/quality_gate.py", ok=False))
+        push = dict(ref="refs/heads/main", before=target, after=self.base, created=False, deleted=False)
+        self.assertEqual(self.risk_plan("push", push)["risk"], "L4")
+
     def test_push_checks_intermediate_subject_and_changed_file(self):
         self.lab.save("src/demo.py", "value = 1")
         good = self.commit("feat: working change")
@@ -183,6 +240,32 @@ class CIEvents(unittest.TestCase):
             for extra in ({}, {"after":self.base}, {"before":self.zero}, {"created":True}, {"ref":"refs/bad"}):
                 Path(self.lab.env["GITHUB_EVENT_PATH"]).write_text(json.dumps(payload | {"ref":ref} | extra))
                 self.lab.cmd(sys.executable, "-B", "-c", code, ok=not extra)
+
+    def test_actions_rechecks_event_payload(self):
+        lab = self.lab
+        lab.env["GITHUB_ACTIONS"] = "true"
+        tip = self.commit("feat: introduce topic")
+        push = dict(ref="refs/heads/main", before=self.base, after=tip, created=False, deleted=False)
+        plan = self.risk_plan("push", push)
+        event = plan["scope"]["event"]
+        for replacement in (dict(event, base=tip), dict(event, mode="tag", base=None)):
+            with self.subTest(replacement=replacement):
+                lab.env["AI_KIT_RISK_EVENT"] = json.dumps(replacement)
+                result = lab.py("deploy/quality_gate.py", "--stage", "staging", "--require-event", ok=False)
+                self.assertIn("事件", result)
+
+    def test_missing_event_in_actions(self):
+        lab = self.lab
+        lab.env.update(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="push")
+        gate = ["deploy/quality_gate.py", "--stage", "staging"]
+        self.assertIn("事件", lab.py(*gate, ok=False))
+        lab.env.pop("GITHUB_ACTIONS")
+        self.assertIn("事件", lab.py(*gate, "--require-event", ok=False))
+        self.assertEqual(self.risk_plan("push", dict(ref="refs/heads/topic", created=True,
+                         deleted=False, before=self.zero, after=self.base))["scope"]["event"]["mode"], "create")
+        self.git("tag", "v1.0.0")
+        self.assertEqual(self.risk_plan("push", dict(ref="refs/tags/v1.0.0", created=True,
+                         deleted=False, before=self.zero, after=self.base))["scope"]["event"]["mode"], "tag")
 
     def test_old_workflow_cannot_silently_skip_new_checks(self):
         self.lab.env["GITHUB_ACTIONS"] = "true"

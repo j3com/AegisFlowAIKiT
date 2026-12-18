@@ -62,6 +62,80 @@ def validate_trace(trace):
         seen.add(key)
 
 
+def trace_plan(info, *, optional=False):
+    """The committed plan, never the editable approval, defines the complete release scope."""
+    name = "deploy/config/trace.json"
+    path = child(ROOT, name)
+    if optional and not path.exists():
+        return None
+    require(path.is_file() and info["commit"], "请先登记并提交追溯清单 " + name)
+    raw = path.read_text("utf-8-sig")
+    committed = execute(["git", "show", info["commit"] + ":" + name])
+    require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == raw,
+            "追溯清单未提交或与提交不符")
+    def unique_fields(items):
+        fields = dict(items)
+        require(len(fields) == len(items), "追溯清单存在重复字段")
+        return fields
+
+    plan = json.loads(raw, object_pairs_hook=unique_fields)
+    require(isinstance(plan, dict) and set(plan) == {"format", "product", "version", "trace", "tests"} and
+            type(plan["format"]) is int and plan["format"] == 1, "追溯清单格式无效")
+    require(plan["version"] == info["version"] and plan["product"] == info["product"],
+            "追溯清单产品或版本不一致")
+    validate_trace(plan["trace"])
+    for row in plan["trace"]:
+        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
+        require(set(row) <= {"requirement", "decision", "task", "test", "criterion", "acceptance"},
+                "追溯清单含未知字段")
+    tests = plan["tests"]
+    require(isinstance(tests, dict) and set(tests) == {row["test"] for row in plan["trace"]},
+            "追溯清单与 TEST 登记不一致")
+    for key, rule in tests.items():
+        require(isinstance(rule, dict), "追溯映射格式无效 " + key)
+        if set(rule) == {"manual"} and rule["manual"] is True:
+            continue
+        ids = rule.get("ids")
+        require(set(rule) == {"ids"} and isinstance(ids, list) and ids
+                and all(isinstance(s, str) and s.strip() == s and s for s in ids)
+                and len(set(ids)) == len(ids), "追溯映射需要实际用例 ID 或人工审核 " + key)
+    return plan
+
+
+def mapped_ids(plan):
+    return sorted({case for rule in plan["tests"].values() for case in rule.get("ids", [])})
+
+
+def trace_proof(plan, ids):
+    return {"trace_sha256": digest(plan), "mapped_count": len(ids),
+            "mapped_ids_sha256": digest(ids), "case_hashes": [digest(case) for case in ids]}
+
+
+def verify_mapping(check, plan):
+    ids = mapped_ids(plan)
+    require(type(check.get("passed")) is int and check["passed"] >= max(1, len(ids))
+            and check.get("mapping") == trace_proof(plan, ids), "测试计数或追溯证明不匹配，请重新集成")
+
+
+def check_trace(info, review, finalize):
+    plan = trace_plan(info)
+    require(review.get("trace_sha256") == digest(plan) and review["trace"] == plan["trace"],
+            "审批追溯与已登记范围不一致，请核对全部验收条件")
+    manual = review.get("manual")
+    expected = {key for key, rule in plan["tests"].items() if rule.get("manual")}
+    require(isinstance(manual, dict) and set(manual) == expected, "人工测试审核项与追溯清单不一致")
+    for key, item in manual.items():
+        require(item["result"] == "PASS" and item["reviewer"].strip(), "人工测试未审核通过 " + key)
+        evidence_hash = reference(item["evidence"])
+        if finalize:
+            item["sha256"] = evidence_hash
+        require(item.get("sha256") == evidence_hash, "人工测试证据发生变化 " + key)
+    if not finalize:
+        verify_mapping(info["checks"]["test"], plan)
+        info["manual_sha256"] = {key: item["sha256"] for key, item in manual.items()}
+    return plan
+
+
 def performance(metrics):
     require(isinstance(metrics, list) and metrics, "缺少性能基线")
     for item in metrics:
@@ -82,14 +156,17 @@ def draft(info):
     path = approval_path(info)
     require(not path.exists(), "审批文件已存在，未覆盖")
     record = {k: info[k] for k in ("commit", "product", "version", "risk", "base", "policy_sha256", "build_sha256")}
-    record.update(format=52, reviewer="", trace=[{"criterion":"", "requirement": "", "decision": "", "task": "", "test": "", "acceptance": ""}],
+    plan = trace_plan(info)
+    record.update(format=54, scope=info["scope"], reviewer="", trace=plan["trace"], trace_sha256=digest(plan),
+                  manual={key: {"result": "NOT_RUN", "evidence": "", "reviewer": ""}
+                          for key, rule in plan["tests"].items() if rule.get("manual")},
                   checks={k: {"result": "NOT_RUN", "evidence": ""} for k in info["required"] if k not in ("test", "firmware-budget")},
                   metrics=[])
     save(path, record)
     return {"status": "DRAFT", "path": str(path), "required": info["required"]}
 
 
-def validate_staging(info, link):
+def validate_staging(info, link, registration):
     ident = link.get("id", "")
     require(re.fullmatch(r"VERIFY-\d{8}T\d{12}Z", ident or ""), "请指定集成记录 --staging-id")
     path = child(OUTPUT, f"gates/{ident}.json")
@@ -100,6 +177,7 @@ def validate_staging(info, link):
             "集成记录未通过")
     for key in ("product", "version", "commit", "base", "risk", "mode", "policy_sha256", "build_sha256"):
         require(report[key] == info[key], "集成记录不匹配 " + key)
+    require(report.get("scope") == info["scope"], "集成记录缺少或不匹配风险范围，请重新集成")
     expected = set(info["required"])
     if info["mode"] != "strict":
         expected -= {"review", "security"}
@@ -109,6 +187,7 @@ def validate_staging(info, link):
         require(item.get("status") == "PASS" and item.get("command_sha256") and item.get("sha256"),
                 "集成检查缺项 " + key)
     require(report["checks"]["test"].get("passed", 0) > 0, "集成记录缺少测试统计")
+    verify_mapping(report["checks"]["test"], registration)
     for candidate in path.parent.glob("VERIFY-*.json"):
         if candidate.name <= path.name:
             continue
@@ -126,7 +205,8 @@ def approve(info, pin=None, finalize=None):
     require(path.is_file(), "缺少审核记录，请先用 quality_gate.py --prepare 生成并完成审核")
     before = sha(path)
     review = read_json(path)
-    require(review.get("format") == 52, "旧审核记录请先归档再重新审批")
+    require(review.get("format") == 54, "旧审核记录请先归档再重新集成和审批")
+    require(review.get("scope") == info["scope"], "审核风险范围不匹配，请重新集成和审批")
     for k in ("commit", "product", "version", "risk", "base", "policy_sha256", "build_sha256"):
         require(review[k] == info[k], "审核记录与当前版本不符 " + k)
     require(review["reviewer"].strip(), "缺少审核人")
@@ -139,7 +219,8 @@ def approve(info, pin=None, finalize=None):
     else:
         require(pin and before == pin, "需要独立确认的审批摘要 --approval-sha256，或审批文件已变化")
     link = review.get("staging", {})
-    validate_staging(info, link)
+    registration = check_trace(info, review, finalize is not None)
+    validate_staging(info, link, registration)
     for name in info["required"]:
         if name in ("test", "firmware-budget"):
             continue
@@ -158,11 +239,21 @@ def approve(info, pin=None, finalize=None):
     require(run_command(["git","rev-parse","HEAD"]) == info["commit"]
             and not run_command(["git","status","--porcelain"]), "审批期间源码发生变化")
     if finalize is not None:
+        recheck_scope(info)
         save(path, review)
         return {"status": "FINALIZED", "approval_sha256": sha(path), "staging": link}
     info["trace"] = [{k: row[k] for k in ("requirement","decision","task","test","criterion","acceptance") if k in row}
                      for row in review["trace"]]
     info.update(approval_sha256=before, staging=link, assurance=52)
+
+
+def recheck_scope(info):
+    # Tags and shallow boundaries can change without altering HEAD or the worktree.
+    explicit = info["base"] if info["scope"]["source"] == "explicit" else None
+    current = plan(info["stage"], info["risk"], explicit)
+    require(not current["issues"] and all(current[k] == info[k] for k in
+            ("commit", "scope", "policy_sha256", "required", "risk")),
+            "验证期间风险范围或策略发生变化，请重新集成和审批")
 
 
 def reserve_gate():
@@ -212,6 +303,9 @@ def evaluate(info, tag=False, pin=None):
             tasks["test"] = ["{python}", "-B", "scripts/verify.py", "--require-tests"]
         if info["stage"] != "development":
             require("test" in tasks, "缺少测试命令")
+        registration = None
+        if info["stage"] != "development":
+            registration = trace_plan(info, optional=info["stage"] == "staging")
         for key, command in tasks.items():
             if key == "test" and key not in commands and info["stage"] == "development":
                 command.append("--allow-missing")
@@ -245,7 +339,13 @@ def evaluate(info, tag=False, pin=None):
             if key == "test":
                 from test_counts import summary, validate
                 try:
-                    counts = validate(summary(result.stdout), policy.get("required_tests", []) + native)
+                    required = policy.get("required_tests", []) + native
+                    mapped = mapped_ids(registration) if registration else []
+                    counts = validate(summary(result.stdout), required + mapped, show_missing=False)
+                    if registration:
+                        passed = set(counts["ids"]) - set(counts["skipped_ids"])
+                        matched = [case for case in mapped if case in passed]
+                        info["checks"][key]["mapping"] = trace_proof(registration, matched)
                 except (ValueError, TypeError):
                     info["checks"][key]["status"] = "FAIL"
                     raise
@@ -271,6 +371,7 @@ def evaluate(info, tag=False, pin=None):
         if info["commit"] and info["stage"] != "development":
             require(run_command(["git", "rev-parse", "HEAD"]) == info["commit"]
                     and not run_command(["git", "status", "--porcelain"]), "检查期间代码发生变化")
+            recheck_scope(info)
         return info
     except Exception as exc:
         info.update(status="FAIL", reason=str(exc) if isinstance(exc, ValueError) else type(exc).__name__)
@@ -356,6 +457,7 @@ def cli():
     parser.add_argument("--stage", choices=STAGES, default="production")
     parser.add_argument("--risk", choices=LEVELS)
     parser.add_argument("--base")
+    parser.add_argument("--require-event", action="store_true", help="要求已验证的 CI 事件范围")
     parser.add_argument("--version")
     parser.add_argument("--config")
     parser.add_argument("--approval-sha256")
@@ -369,6 +471,8 @@ def cli():
     group.add_argument("--tag-preflight", action="store_true")
     args = parser.parse_args()
     info = plan(args.stage, args.risk, args.base)
+    if args.require_event:
+        require(info.get("scope", {}).get("event"), "缺少 CI 事件范围，请配套升级工作流与门禁")
     if args.ready:
         require(args.stage == "staging", "--ready 请指定 --stage staging")
         require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))

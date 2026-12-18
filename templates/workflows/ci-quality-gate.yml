@@ -36,7 +36,7 @@ jobs:
           python-version-file: ${{ hashFiles('.python-version') != '' && '.python-version' || '' }}
           python-version: ${{ hashFiles('.python-version') == '' && '3.11' || '' }}
       - name: Governance and event range
-        run: python -B scripts/ci_check.py --github-event
+        run: python -B scripts/ci_check.py --github-event --export-risk
       - uses: actions/setup-node@v4
         if: hashFiles('**/package.json') != ''
         with:
@@ -74,13 +74,14 @@ jobs:
             fi
           done
       - run: python -B scripts/verify.py --list
-      - run: python -B deploy/quality_gate.py --stage staging --ready
-      - run: python -B deploy/quality_gate.py --stage staging --run
+      - run: python -B deploy/quality_gate.py --stage staging --require-event --ready
+      - run: python -B deploy/quality_gate.py --stage staging --require-event --run
       - uses: actions/upload-artifact@v4
         if: always()
         with:
           name: quality-results
-          path: .ai-output/gates/*.json
+          # Retain only gate reports. Keep private evidence and logs outside this artifact.
+          path: .ai-output/gates/VERIFY-*.json
           include-hidden-files: true
           retention-days: 14
   pr-required:

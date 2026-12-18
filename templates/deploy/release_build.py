@@ -10,7 +10,7 @@ import tempfile
 import time
 import zipfile
 
-from quality_gate import STAGES, LEVELS, plan, evaluate, digest, approve
+from quality_gate import STAGES, LEVELS, plan, evaluate, digest, approve, recheck_scope
 from kit_core import (ROOT, OUTPUT, VERSION, checked_path, child, config, execute, files, main,
                       moment, payload_info, read_json, require, run_command, save, sha, sums,
                       token, verify_release, write)
@@ -204,6 +204,8 @@ def build():
                         "正式 AAB 构建须配置 bundletool 验证")
             collected = payload_info(payload)
             final_budget(gate, payload, collected)
+            if args.stage != "development":
+                recheck_scope(gate)
             if args.stage == "production":
                 approve(gate, args.approval_sha256)
             gate["payload_sha256"] = digest(collected)

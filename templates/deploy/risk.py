@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from pathlib import Path
 
 VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 STAGES = ("development", "staging", "production")
@@ -94,6 +95,98 @@ def declaration(root, policy):
     return declared, issues
 
 
+def event_range(root):
+    """Resolve the runner payload identically before CI checks and at the gate."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, encoding="utf-8", timeout=120).strip()
+
+    name = os.getenv("GITHUB_EVENT_NAME")
+    if name not in ("push", "pull_request"):
+        raise ValueError("未知 GitHub 事件")
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    if not isinstance(payload, dict):
+        raise ValueError("事件数据必须是对象")
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("浅克隆无法验证提交范围，请提供完整历史")
+    checkout = git("rev-parse", "--verify", "HEAD")
+    zero = "0" * len(checkout)
+
+    def oid(value, field):
+        if not isinstance(value, str) or len(value) != len(zero) or not re.fullmatch("[0-9a-fA-F]+", value):
+            raise ValueError(f"{field} 缺少完整对象 ID")
+        return value.lower()
+
+    def commit(value, field, *, peel=False):
+        try:
+            resolved = git("rev-parse", "--verify", "--quiet", value + "^{commit}")
+        except subprocess.CalledProcessError:
+            raise ValueError(f"{field} 提交不存在或历史缺失 {value}") from None
+        if not peel and resolved != value:
+            raise ValueError(f"{field} 必须是提交")
+        return resolved
+
+    if name == "pull_request":
+        pr = payload.get("pull_request")
+        if not isinstance(pr, dict) or not all(isinstance(pr.get(k), dict) for k in ("base", "head")):
+            raise ValueError("缺少 PR 基准与头提交")
+        base = commit(oid(pr["base"].get("sha"), "base"), "base")
+        head = commit(oid(pr["head"].get("sha"), "head"), "head")
+        # Actions normally checks out the synthetic merge, not the source tip.
+        if checkout != head and git("show", "-s", "--format=%P", checkout).split() != [base, head]:
+            raise ValueError("PR 与检出提交的父提交不一致")
+        return "pr", base, head, checkout
+
+    before = oid(payload.get("before"), "before")
+    after = oid(payload.get("after"), "after")
+    if payload.get("deleted") is not False or after == zero or payload.get("created") is not (before == zero):
+        raise ValueError("推送标志与端点冲突或缺失")
+    ref = payload.get("ref")
+    if not isinstance(ref, str) or not ref.startswith(("refs/heads/", "refs/tags/")):
+        raise ValueError("无效 push ref")
+    git("check-ref-format", ref)
+    tag = ref.startswith("refs/tags/")
+    head = commit(after, "after", peel=tag)
+    if head != checkout or (tag and commit(ref, "tag", peel=True) != checkout):
+        raise ValueError("after、目标引用与检出提交不一致")
+    if tag:
+        return "tag", None, head, checkout
+    if before == zero:
+        return "create", None, head, checkout
+    return "push", commit(before, "before"), head, checkout
+
+
+def risk_event(root, commit, run_command):
+    raw = os.getenv("AI_KIT_RISK_EVENT")
+    if raw is None:
+        require(os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("GITHUB_EVENT_NAME") not in
+                ("push", "pull_request"), "缺少 CI 事件范围，请配套升级工作流并使用 --export-risk")
+        return None
+    try:
+        event = json.loads(raw)
+    except ValueError as exc:
+        raise ValueError("CI 事件范围不是有效 JSON") from exc
+    require(commit and isinstance(event, dict) and set(event) == {"mode", "base", "head", "checkout"}
+            and event["checkout"] == commit, "CI 事件范围与检出提交不一致")
+    mode, base, head = event["mode"], event["base"], event["head"]
+    require(mode in ("pr", "push", "create", "tag"), "未知 CI 事件")
+    if os.getenv("GITHUB_ACTIONS") == "true":
+        require(event_range(root) == (mode, base, head, commit), "CI 事件范围与原始 GitHub 事件不一致")
+        return event
+    endpoints = [head]
+    if mode in ("create", "tag"):
+        require(base is None, "初推或标签事件基准无效")
+    else:
+        endpoints.append(base)
+    for value in endpoints:
+        require(isinstance(value, str) and len(value) == len(commit) and re.fullmatch("[0-9a-f]+", value)
+                and run_command(["git", "rev-parse", "--verify", value + "^{commit}"]) == value,
+                "CI 事件提交无效")
+    if head != commit:
+        require(mode == "pr" and run_command(["git", "show", "-s", "--format=%P", commit]).split()
+                == [base, head], "CI 事件与检出提交的父提交不一致")
+    return event
+
+
 def assess(root, policy, stage, risk=None, base=None):
     def execute(command):
         return subprocess.run(command, cwd=root, capture_output=True, timeout=120,
@@ -108,11 +201,17 @@ def assess(root, policy, stage, risk=None, base=None):
     require(stage in STAGES, "未知环境")
     declared, issues = declaration(root, policy)
     changed = []
+    historical_ui = False
+    source = "explicit" if base else "full-history"
+    event = None
+    event_ui = False
     commit = None
     if (root/".git").exists():
         head = execute(["git", "rev-parse", "--verify", "HEAD"])
         if head.returncode == 0:
             commit = head.stdout.strip()
+        if run_command(["git", "rev-parse", "--is-shallow-repository"]) != "false":
+            issues.append("浅克隆无法确认完整风险范围，请补齐历史")
         if base:
             require(re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9./_~-]*", base), "比较基准无效")
             base = run_command(["git", "rev-parse", "--verify", base + "^{commit}"])
@@ -124,6 +223,7 @@ def assess(root, policy, stage, risk=None, base=None):
                 tags = run_command(["git", "tag", "--merged", parent.stdout.strip()]).splitlines()
                 versions = [t for t in tags if re.fullmatch("v?" + VERSION, t)]
                 if versions:
+                    source = "tag"
                     latest = max(versions, key=lambda t: tuple(map(int, t.removeprefix("v").split("."))))
                     base = run_command(["git", "rev-parse", "--verify", latest + "^{commit}"])
         def names(*args):
@@ -132,16 +232,52 @@ def assess(root, policy, stage, risk=None, base=None):
             return [x for x in result.stdout.split("\0") if x]
         changed = (names("diff", "--no-renames", "--name-only", "-z", base, "--") if base
                    else names("ls-files", "-z"))
+        if commit and not base:
+            # Until the first release, keep deleted paths from every reachable parent.
+            changed += names("log", "--full-history", "-m", "--format=", "--no-renames",
+                             "--diff-filter=D", "--name-only", "-z", commit, "--")
+            changed += names("diff", "--no-renames", "--name-only", "-z", commit, "--")
+            # A removed composable may have lived in an otherwise ordinary Kotlin file.
+            if any(name.lower().endswith(".kt") for name in changed):
+                historical_ui = bool(run_command(["git", "log", "--full-history", "-m", "-1",
+                                                  "--format=%H", "-G@Composable", commit,
+                                                  "--", ":(icase)*.kt"]))
         changed += names("ls-files", "-z", "--others", "--exclude-standard")
+        event = risk_event(root, commit, run_command)
+        if event:
+            comparisons = []
+            if event["mode"] == "pr":
+                ancestors = run_command(["git", "merge-base", "--all", event["base"], event["head"]])
+                require(ancestors, "PR 事件缺少共同祖先")
+                comparisons.extend((ancestor, event["head"]) for ancestor in ancestors.splitlines())
+                if event["head"] != commit:
+                    comparisons.append((event["base"], commit))
+            elif event["mode"] == "push":
+                comparisons.append((event["base"], commit))
+            elif event["mode"] == "create":
+                changed += names("ls-tree", "-r", "--name-only", "-z", commit, "--")
+            for old, new in comparisons:
+                paths = names("diff", "--no-renames", "--name-only", "-z", old, new, "--")
+                changed += paths
+                # The PR source may differ from both the merge result and its merge base.
+                if not event_ui and any(path.lower().endswith(".kt") for path in paths):
+                    event_ui = bool(names("diff", "--no-renames", "--name-only", "-z", "-G@Composable",
+                                          old, new, "--", ":(icase)*.kt"))
     else:
+        require(not base and "AI_KIT_RISK_EVENT" not in os.environ, "无 Git 仓库，无法校验基准或事件范围")
+        source = "no-repository"
         changed = [p.relative_to(root).as_posix() for p in (root/"deploy").glob("*.py")]
+    if not commit and stage != "development":
+        issues.append("缺少 Git 提交，无法确认风险范围")
+    changed = sorted(set(changed))
     detected = {classify(p) for p in changed}
     level = max(risk or "L0", declared["minimum_risk"], policy["minimum_risk"], max(detected, default="L2"))
     mode = max(declared["mode"], policy["mode"], key=MODES.index)
     needs = []
     if stage != "development" or level >= "L2":
         needs.append("test")
-    if level == "L1" or "L1" in detected or any(visual(root, name, policy, base) for name in changed):
+    if event_ui or historical_ui or level == "L1" or "L1" in detected or any(
+            visual(root, name, policy, base) for name in changed):
         needs.append("visual")
     if (root/"scripts/firmware.json").is_file():
         needs.append("firmware-budget")
@@ -156,7 +292,8 @@ def assess(root, policy, stage, risk=None, base=None):
     return {"stage": stage, "risk": level, "mode": mode, "commit": commit, "issues": issues,
             "declared": declared, "configured": {k:policy[k] for k in ("mode","minimum_risk")},
             "policy_source": "quality.json" if (root/"deploy/config/quality.json").is_file() else "quality.example.json",
-            "base": base, "changed_count": len(set(changed)), "required": sorted(set(needs)),
+            "scope": {"source": source, "base": base, "event": event, "paths_sha256": digest(changed)},
+            "base": base, "changed_count": len(changed), "required": sorted(set(needs)),
             "policy_sha256": digest([declared, policy])}
 
 
@@ -264,7 +401,7 @@ def readiness(root, policy, info, verify, stack):
                 findings.append(f"脚本不存在 {job['module']} {missing_entry}")
             if not verify.binary(exe, cwd):
                 findings.append(f"缺少工具 {job['module']} {exe}")
-    return {"stage": info["stage"], "risk": info["risk"], "modules": modules,
+    return {"stage": info["stage"], "risk": info["risk"], "modules": modules, "scope": info["scope"],
             "required": info["required"], "issues": sorted(set(findings)),
             "mode":info["mode"], "configured":info["configured"], "policy_source":info["policy_source"],
             "status": "NOT_READY" if findings else "CONFIGURED", "executed": False}
