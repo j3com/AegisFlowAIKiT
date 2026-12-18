@@ -17,6 +17,70 @@ SEMVER = re.compile(r"(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)\.(?:0|[1-9][0-9]*)")
 SKILLS = ("strict-engineering", "ui-designer", "handover", "ui-verify", *EXTRA)
 
 
+def inspect_kit(report):
+    from common.baseline import FILES, FOLDERS, check_distribution
+    from common.environment import KIT, VERSION
+    report(bool(SEMVER.fullmatch(VERSION)), "套件版本 " + VERSION)
+    missing = [n for n in FILES if not safe(KIT, n).is_file()]
+    missing += [n for n in FOLDERS if not safe(KIT, n).is_dir()]
+    for skill in SKILLS:
+        name = f"templates/skills/{skill}.md"
+        if not safe(KIT, name).is_file():
+            missing.append(name)
+    report(not missing, "套件入口、目录和技能模板" + (" 缺失 " + ", ".join(sorted(missing)) if missing else ""))
+    if is_root(KIT):
+        changes = git(KIT, "--no-optional-locks", "status", "--porcelain", "--untracked-files=all",
+                      "--", *sorted(FILES | FOLDERS))
+        report(not changes, f"交付范围变更 {len(changes.splitlines())} 项，未判断发布授权", "WARN")
+    else:
+        check_distribution(KIT, VERSION)
+        report(True, "发布目录与本地清单一致")
+
+
+def inspect_registration(root, info, required):
+    """Check committed trace data without importing code from the inspected repository."""
+    from templates.deploy.risk import parse_trace
+    name = "deploy/config/trace.json"
+    path = safe(root, name)
+    if not required and not path.exists():
+        return
+    if not path.is_file() or not info["commit"]:
+        raise ValueError("缺少已提交的追溯清单")
+    raw = path.read_text(encoding="utf-8-sig")
+    committed = execute(["git", "show", info["commit"] + ":" + name], root)
+    if committed.returncode or committed.stdout.lstrip("\ufeff") != raw:
+        raise ValueError("追溯清单未提交或与提交不符")
+    build = safe(root, "deploy/config/build.json")
+    if not build.exists():
+        if required:
+            raise ValueError("发版体检需要明确的 deploy/config/build.json，请先核对正式构建配置")
+        build = safe(root, "deploy/config/build.example.json")
+    settings = json.loads(build.read_text(encoding="utf-8-sig"))
+    if required:
+        if not settings.get("commands") or not settings.get("artifacts"):
+            raise ValueError("正式构建需要命令和产物清单")
+        if settings.get("preset") == "android" and not (
+                settings.get("certificate_sha256") and settings.get("application_id")):
+            raise ValueError("正式 Android 构建须固定证书摘要和应用包名")
+    versions = []
+    version_file = safe(root, "VERSION")
+    if version_file.is_file():
+        versions.append(version_file.read_text(encoding="utf-8-sig").strip())
+    package = safe(root, "package.json")
+    if package.is_file():
+        version = json.loads(package.read_bytes()).get("version")
+        if version:
+            versions.append(version)
+    if required:
+        if settings.get("version"):
+            versions.append(settings["version"])
+        tags = git(root, "tag", "--points-at", "HEAD").splitlines()
+        versions.extend(t.removeprefix("v") for t in tags if SEMVER.fullmatch(t.removeprefix("v")))
+        if len(set(versions)) != 1 or not SEMVER.fullmatch(versions[0]):
+            raise ValueError("发版版本缺失或冲突，请核对追溯登记与版本来源")
+    parse_trace(raw, {"product":settings["product"], "version":versions[0] if versions else None})
+
+
 def doctor(args):
     root, home = args.project_root, args.codex_home
     rows = []
@@ -25,9 +89,25 @@ def doctor(args):
         rows.append({"status": "PASS" if ok else level, "message": label})
 
     report(sys.version_info >= (3, 10), f"Python {sys.version.split()[0]}")
-    web = (root / "package.json").is_file()
-    android = (root / "gradlew").exists() or (root / "gradlew.bat").exists()
+    mode = getattr(args, "mode", "all")
+    if mode == "kit":
+        inspect_kit(report)
+    else:
+        inspect_environment(args, mode, root, home, report, rows)
+    counts = {s: sum(x["status"] == s for x in rows) for s in ("PASS", "WARN", "FAIL")}
+    rows.append({"status": "FAIL" if counts["FAIL"] else "WARN" if counts["WARN"] else "PASS",
+                 "message": "汇总 " + " ".join(f"{s}={n}" for s, n in counts.items())})
+    return rows
+
+
+def inspect_environment(args, mode, root, home, report, rows):
+    project = mode != "global"
+    web = project and (root / "package.json").is_file()
+    android = project and ((root/"gradlew").exists() or (root/"gradlew.bat").exists()
+                           or (root/"app/src/main/AndroidManifest.xml").is_file())
     for name in ("git", "codex", "node", "npm", "java", "adb"):
+        if (not project and name != "codex") or (name == "codex" and mode in ("ci","project","release")):
+            continue
         required = name == "git" or (web and name == "node") or (android and name == "java")
         path = shutil.which(name)
         if not path:
@@ -35,43 +115,52 @@ def doctor(args):
                 report(False, f"缺少 {name}", "FAIL" if required else "WARN")
             continue
         flag = {"java": "-version", "adb": "version"}.get(name, "--version")
-        result = execute([path, flag], root)
+        result = execute([path, flag], root if project else Path(__file__).resolve().parent)
         version = (result.stdout or result.stderr or "无版本输出").splitlines()[0]
         report(result.returncode == 0, f"{name} {version}", "FAIL" if required else "WARN")
     for directory, prefix in ((home, "全局"), (root, "项目")):
+        if (prefix == "全局" and mode not in ("all", "global")) or (prefix == "项目" and not project):
+            continue
         files = ["AGENTS.md"]
-        if directory == root:
+        if prefix == "项目":
             files.extend(["CONTEXT.md", "TASK_CONTEXT.md", "TASK_INDEX.md", "ARCHITECTURE.md",
                           "VERIFICATION_CHEATSHEET.md", "scripts/verify.py", "deploy/README_DEPLOY.md",
                           "deploy/release_build.py", "deploy/deploy.py", "deploy/health_check.py",
                           "deploy/delivery.py", "deploy/rollback.py", "deploy/uninstall.py",
                           "deploy/quality_gate.py", "deploy/risk.py", "scripts/ci_check.py", "deploy/acceptance.py", "deploy/config/quality.example.json"])
+        if prefix == "项目" and mode != "all":
+            files.extend(["scripts/context_check.py", "deploy/test_counts.py", "deploy/kit_core.py"])
         for name in files:
             path = directory / name
             report(path.is_file() and bool(path.read_bytes().strip()), f"{prefix} {name}",
-                   "WARN" if directory == home else "FAIL")
+                   "WARN" if prefix == "全局" else "FAIL")
+        if mode == "ci":
+            continue
         for skill in SKILLS:
-            if directory == root and skill == "ui-designer" and not (web or android or (root/"blocks").exists()):
+            if prefix == "项目" and skill == "ui-designer" and not (web or android or (root/"blocks").exists()):
                 continue
-            folder = directory / ".agents" if directory == root else directory
+            folder = directory / ".agents" if prefix == "项目" else directory
             file = folder / "skills" / skill / "SKILL.md"
             valid = file.is_file() and f"name: {skill}" in file.read_text(encoding="utf-8-sig")
-            if not valid and directory == root:
+            if not valid and prefix == "项目" and mode in ("all","release"):
                 inherited = home / "skills" / skill / "SKILL.md"
                 if inherited.is_file() and f"name: {skill}" in inherited.read_text(encoding="utf-8-sig"):
                     report(True, f"复用用户级技能 {skill}")
                     continue
             report(valid, f"{prefix}技能 {skill}", "WARN")
+    if not project:
+        return
     if web:
         report((root / "node_modules").is_dir(), "Node 依赖目录")
     if shutil.which("git") and is_root(root):
-        hooks = git(root, "config", "--get", "core.hooksPath", allowed=(0, 1))
-        directory = root / Path(hooks).expanduser()
-        report(bool(hooks) and directory.is_dir(), f"Git hooks 路径 {hooks or '未配置'}")
-        for name in ("pre-commit", "commit-msg", "check.py"):
-            file = directory / name
-            report(bool(hooks) and file.is_file() and file.stat().st_size > 0
-                   and (name == "check.py" or os.access(file, os.X_OK)), f"门禁文件 {name}")
+        if mode != "ci":
+            hooks = git(root, "config", "--get", "core.hooksPath", allowed=(0, 1))
+            directory = root / Path(hooks).expanduser()
+            report(bool(hooks) and directory.is_dir(), f"Git hooks 路径 {hooks or '未配置'}")
+            for name in ("pre-commit", "commit-msg", "check.py"):
+                file = directory / name
+                report(bool(hooks) and file.is_file() and file.stat().st_size > 0
+                       and (name == "check.py" or os.access(file, os.X_OK)), f"门禁文件 {name}")
         status = git(root, "status", "--porcelain")
         report(not status, f"工作区变更 {len(status.splitlines())} 项", "WARN")
     else:
@@ -85,6 +174,8 @@ def doctor(args):
                 path = safe(root, "deploy/config/quality.example.json")
             policy = json.loads(path.read_text(encoding="utf-8-sig"))
             info = assess(root, policy, "staging", args.risk, args.base)
+            if mode != "all":
+                inspect_registration(root, info, mode == "release")
             stack = info["declared"]["stack"]
             template_path = Path(__file__).parent/"templates/verify.py"
             expected = template_path.read_text(encoding="utf-8").replace("__STACK__", stack).rstrip()+"\n"
@@ -96,10 +187,6 @@ def doctor(args):
             rows[-1]["scope"] = info["scope"]
         except (ValueError, KeyError, TypeError, OSError, AttributeError, subprocess.SubprocessError) as error:
             report(False, f"门禁配置无法评估 {error}")
-    counts = {s: sum(x["status"] == s for x in rows) for s in ("PASS", "WARN", "FAIL")}
-    rows.append({"status": "FAIL" if counts["FAIL"] else "WARN" if counts["WARN"] else "PASS",
-                 "message": "汇总 " + " ".join(f"{s}={n}" for s, n in counts.items())})
-    return rows
 
 
 def version_tuple(version):
@@ -236,6 +323,8 @@ if __name__ == "__main__":
         if name == "doctor":
             sub.add_argument("--codex-home", type=Path, default=os.getenv("CODEX_HOME") or Path.home()/".codex")
             sub.add_argument("--strict", action="store_true")
+            sub.add_argument("--mode", choices=("all","kit","project","global","ci","release"),
+                             default="all", help="默认兼容原综合体检，其他模式按运行场景缩小检查范围")
             sub.add_argument("--base")
             from templates.deploy.risk import LEVELS
             sub.add_argument("--risk", choices=LEVELS)

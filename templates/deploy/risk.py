@@ -48,16 +48,111 @@ def digest(value):
 
 
 def classify(name):
-    name = name.lower().replace("\\", "/")
+    # Keep the original matches and recognize common class names at word boundaries.
+    name = name.replace("\\", "/")
+    words = re.sub(r"(?<=[a-z0-9])(?=[A-Z])", "_", name).lower()
+    if re.search(r"(?:^|[/_.-])(?:motor_control|motion_control|firmware_flash|robot_command)(?:$|[/_.-])", words):
+        return "L4"
+    sensitive = re.search(r"(?:^|[/_.-])(?:auth|database|db|dao|permissions?|protocols?)(?:$|[/_.-])", words)
+    name = name.lower()
     if re.search(r"(^|/)(production|actuators?|motion_control|motor_control|firmware_flash)(/|[._-])", name):
         return "L4"
-    if re.search(r"(^|/)(migrations?|protocols?|auth|permissions|database|schemas?|deploy|security|api)(/|[._-])", name):
+    if sensitive or re.search(r"(^|/)(migrations?|protocols?|auth|permissions|database|schemas?|deploy|security|api)(/|[._-])", name):
         return "L3"
     if name.endswith((".md", ".rst", ".txt")) and not name.endswith(("requirements.txt", "cmakelists.txt")):
         return "L0"
     if name.endswith((".css", ".scss", ".svg", ".png", "strings.xml")):
         return "L1"
     return "L2"
+
+
+def path_rules(policy, field):
+    rules = policy.get(field, {})
+    require(isinstance(rules, dict), f"{field} 需要对象")
+    for key, patterns in rules.items():
+        valid = key in LEVELS[1:] if field == "risk_paths" else re.fullmatch(r"TEST-[A-Za-z0-9._-]+", key)
+        require(valid and isinstance(patterns, list) and patterns, f"{field} 键或路径数组无效")
+        for pattern in patterns:
+            require(isinstance(pattern, str) and pattern and pattern == pattern.strip()
+                    and not re.search(r"[\\:\x00-\x1f]", pattern)
+                    and all(part not in ("", ".", "..") for part in pattern.split("/")),
+                    f"{field} 使用项目内相对路径模式")
+    return rules
+
+
+def matches(path, patterns):
+    # Same case-insensitive fnmatch convention as visual_paths. Also match root files.
+    path = path.replace("\\", "/").casefold()
+    return any(fnmatch.fnmatchcase(path, glob.casefold())
+               or (glob.startswith("**/") and fnmatch.fnmatchcase(path, glob[3:].casefold()))
+               for glob in patterns)
+
+
+def impact_report(info, paths, policy, registration):
+    """Report only. Missing hints must never narrow the formal release plan."""
+    rules = path_rules(policy, "impact_paths")
+    tests = registration["tests"] if registration else {}
+    require(rules.keys() <= tests.keys(), "impact_paths 引用了未登记的 TEST，请核对 trace.json")
+    affected = set()
+    unmapped = []
+    for path, detail in paths.items():
+        detail["tests"] = sorted(key for key, patterns in rules.items() if matches(path, patterns))
+        affected.update(detail["tests"])
+        if not detail["tests"]:
+            unmapped.append(path)
+    trace = [{k: v for k, v in row.items() if k != "acceptance"}
+             for row in (registration or {}).get("trace", []) if row["test"] in affected]
+    return dict(info, status="PLAN", executed=False, paths=paths, trace=trace, unmapped=unmapped,
+                tests={key: tests[key] for key in sorted(affected)}, registered=bool(registration),
+                full_gate_required=True)
+
+
+def validate_trace(trace):
+    require(isinstance(trace, list) and trace and all(isinstance(t,dict) for t in trace), "需要至少一条需求追溯记录")
+    seen = set()
+    for row in trace:
+        criterion = row.get("criterion")
+        if criterion:
+            require(re.fullmatch(r"AC-[A-Za-z0-9._-]+", criterion), "验收条件编号须为 AC-...")
+        elif sum(item["requirement"] == row["requirement"] for item in trace) > 1:
+            raise ValueError("同一需求的多个验收条件须分别指定唯一 criterion 编号")
+        for field, prefix in (("requirement", "REQ"), ("task", "TASK"), ("test", "TEST")):
+            require(re.fullmatch(prefix + r"-[A-Za-z0-9._-]+", row[field]), f"编号格式错误 {field}")
+        if row.get("decision"):
+            require(re.fullmatch(r"ADR-[A-Za-z0-9._-]+", row["decision"]), "架构决策编号错误")
+        key = criterion or row["requirement"]
+        require(key not in seen and row["acceptance"].strip(), "追溯重复或验收标准为空")
+        seen.add(key)
+
+
+def parse_trace(raw, info):
+    def unique_fields(items):
+        fields = dict(items)
+        require(len(fields) == len(items), "追溯清单存在重复字段")
+        return fields
+
+    plan = json.loads(raw, object_pairs_hook=unique_fields)
+    require(isinstance(plan, dict) and set(plan) == {"format", "product", "version", "trace", "tests"} and
+            type(plan["format"]) is int and plan["format"] == 1, "追溯清单格式无效")
+    require(plan["version"] == info["version"] and plan["product"] == info["product"],
+            "追溯清单产品或版本不一致")
+    validate_trace(plan["trace"])
+    for row in plan["trace"]:
+        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
+        require(set(row) <= {"requirement", "decision", "task", "test", "criterion", "acceptance"},
+                "追溯清单含未知字段")
+    tests = plan["tests"]
+    require(isinstance(tests, dict) and set(tests) == {row["test"] for row in plan["trace"]},
+            "追溯清单与 TEST 登记不一致")
+    for key, rule in tests.items():
+        require(isinstance(rule, dict), "追溯映射格式无效 " + key)
+        if set(rule) == {"manual"} and rule["manual"] is True:
+            continue
+        ids = rule.get("ids")
+        require(set(rule) == {"ids"} and isinstance(ids, list) and ids
+                and all(isinstance(s, str) and s.strip() == s and s for s in ids)
+                and len(set(ids)) == len(ids), "追溯映射需要实际用例 ID 或人工审核 " + key)
+    return plan
 
 
 def policy_issues(declared, policy):
@@ -187,7 +282,7 @@ def risk_event(root, commit, run_command):
     return event
 
 
-def assess(root, policy, stage, risk=None, base=None):
+def assess(root, policy, stage, risk=None, base=None, *, details=None):
     def execute(command):
         return subprocess.run(command, cwd=root, capture_output=True, timeout=120,
                               encoding="utf-8", errors="replace")
@@ -270,7 +365,17 @@ def assess(root, policy, stage, risk=None, base=None):
     if not commit and stage != "development":
         issues.append("缺少 Git 提交，无法确认风险范围")
     changed = sorted(set(changed))
-    detected = {classify(p) for p in changed}
+    rules = path_rules(policy, "risk_paths")
+    path_rules(policy, "impact_paths")
+    detected = set()
+    for path in changed:
+        automatic = classify(path)
+        matches_at = sorted(key for key, patterns in rules.items() if matches(path, patterns))
+        detected.add(automatic)
+        detected.update(matches_at)
+        if details is not None:
+            details[path] = {"automatic": automatic, "configured": matches_at,
+                             "risk": max([automatic, *matches_at])}
     level = max(risk or "L0", declared["minimum_risk"], policy["minimum_risk"], max(detected, default="L2"))
     mode = max(declared["mode"], policy["mode"], key=MODES.index)
     needs = []

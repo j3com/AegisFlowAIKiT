@@ -4,6 +4,7 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
+| KIT-550 工程治理 | 本地开发 | [任务](docs/tasks/KIT-550.md) |
 | KIT-542 验证修订 | 本地候选 | [任务](docs/tasks/KIT-542.md) |
 | KIT-540L 浏览器图标请求 | v5.4.1 | [版本说明](版本说明.md) · [浏览器回归](tests/test_browser.py) |
 | KIT-540K 共享交接 | 已合入 main | [PR #7](https://github.com/j3com/AegisFlowAIKiT/pull/7) |
