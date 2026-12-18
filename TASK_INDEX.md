@@ -4,7 +4,11 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-550F 双平台验证范围 | 待确认 | [候选记录](docs/verification/KIT-542-550.md) |
+| KIT-550J 交接状态检查边界 | 待执行 | [检查脚本](templates/context_check.py) · [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
+| KIT-550I 共享交接更新 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
+| KIT-550H 共享交接复核 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
+| KIT-550G 正式晋级 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
+| KIT-550F 双平台验证 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |
 | KIT-550 工程治理 | 已完成 | [归档](docs/archive/KIT-550.md) · [本地验证](docs/verification/KIT-542-550.md) |
 | KIT-542 验证修订 | 已完成 | [归档](docs/archive/KIT-542.md) · [本地验证](docs/verification/KIT-542-550.md) |
 | KIT-540L 浏览器图标请求 | v5.4.1 | [版本说明](版本说明.md) · [浏览器回归](tests/test_browser.py) |
