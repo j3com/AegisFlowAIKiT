@@ -5,6 +5,7 @@ import os
 from pathlib import Path
 import re
 import shutil
+import subprocess
 import sys
 from common.changelog import bump_semver, build_changelog_section
 from common.environment import run
@@ -93,7 +94,7 @@ def doctor(args):
             report(not result["issues"], "集成门禁配置 " + result["status"] + " " + info["risk"] + " " + info["mode"] + " " + info["policy_source"] + " "
                    + " | ".join(result["issues"]) + "（未执行测试或发布）", "WARN")
             rows[-1]["scope"] = info["scope"]
-        except (ValueError, KeyError, TypeError, OSError, AttributeError) as error:
+        except (ValueError, KeyError, TypeError, OSError, AttributeError, subprocess.SubprocessError) as error:
             report(False, f"门禁配置无法评估 {error}")
     counts = {s: sum(x["status"] == s for x in rows) for s in ("PASS", "WARN", "FAIL")}
     rows.append({"status": "FAIL" if counts["FAIL"] else "WARN" if counts["WARN"] else "PASS",
@@ -227,7 +228,8 @@ if __name__ == "__main__":
             sub.add_argument("--codex-home", type=Path, default=os.getenv("CODEX_HOME") or Path.home()/".codex")
             sub.add_argument("--strict", action="store_true")
             sub.add_argument("--base")
-            sub.add_argument("--risk", choices=("L0", "L1", "L2", "L3", "L4"))
+            from templates.deploy.risk import LEVELS
+            sub.add_argument("--risk", choices=LEVELS)
         else:
             group = sub.add_mutually_exclusive_group()
             group.add_argument("--bump", choices=("major", "minor", "patch"), default="patch")

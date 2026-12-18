@@ -5,6 +5,7 @@ import json
 import os
 import re
 import subprocess
+from pathlib import Path
 
 VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 STAGES = ("development", "staging", "production")
@@ -94,7 +95,67 @@ def declaration(root, policy):
     return declared, issues
 
 
-def risk_event(commit, run_command):
+def event_range(root):
+    """Resolve the runner payload identically before CI checks and at the gate."""
+    def git(*args):
+        return subprocess.check_output(["git", *args], cwd=root, encoding="utf-8", timeout=120).strip()
+
+    name = os.getenv("GITHUB_EVENT_NAME")
+    if name not in ("push", "pull_request"):
+        raise ValueError("未知 GitHub 事件")
+    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
+    if not isinstance(payload, dict):
+        raise ValueError("事件数据必须是对象")
+    if git("rev-parse", "--is-shallow-repository") != "false":
+        raise ValueError("浅克隆无法验证提交范围，请提供完整历史")
+    checkout = git("rev-parse", "--verify", "HEAD")
+    zero = "0" * len(checkout)
+
+    def oid(value, field):
+        if not isinstance(value, str) or len(value) != len(zero) or not re.fullmatch("[0-9a-fA-F]+", value):
+            raise ValueError(f"{field} 缺少完整对象 ID")
+        return value.lower()
+
+    def commit(value, field, *, peel=False):
+        try:
+            resolved = git("rev-parse", "--verify", "--quiet", value + "^{commit}")
+        except subprocess.CalledProcessError:
+            raise ValueError(f"{field} 提交不存在或历史缺失 {value}") from None
+        if not peel and resolved != value:
+            raise ValueError(f"{field} 必须是提交")
+        return resolved
+
+    if name == "pull_request":
+        pr = payload.get("pull_request")
+        if not isinstance(pr, dict) or not all(isinstance(pr.get(k), dict) for k in ("base", "head")):
+            raise ValueError("缺少 PR 基准与头提交")
+        base = commit(oid(pr["base"].get("sha"), "base"), "base")
+        head = commit(oid(pr["head"].get("sha"), "head"), "head")
+        # Actions normally checks out the synthetic merge, not the source tip.
+        if checkout != head and git("show", "-s", "--format=%P", checkout).split() != [base, head]:
+            raise ValueError("PR 与检出提交的父提交不一致")
+        return "pr", base, head, checkout
+
+    before = oid(payload.get("before"), "before")
+    after = oid(payload.get("after"), "after")
+    if payload.get("deleted") is not False or after == zero or payload.get("created") is not (before == zero):
+        raise ValueError("推送标志与端点冲突或缺失")
+    ref = payload.get("ref")
+    if not isinstance(ref, str) or not ref.startswith(("refs/heads/", "refs/tags/")):
+        raise ValueError("无效 push ref")
+    git("check-ref-format", ref)
+    tag = ref.startswith("refs/tags/")
+    head = commit(after, "after", peel=tag)
+    if head != checkout or (tag and commit(ref, "tag", peel=True) != checkout):
+        raise ValueError("after、目标引用与检出提交不一致")
+    if tag:
+        return "tag", None, head, checkout
+    if before == zero:
+        return "create", None, head, checkout
+    return "push", commit(before, "before"), head, checkout
+
+
+def risk_event(root, commit, run_command):
     raw = os.getenv("AI_KIT_RISK_EVENT")
     if raw is None:
         require(os.getenv("GITHUB_ACTIONS") != "true" or os.getenv("GITHUB_EVENT_NAME") not in
@@ -109,8 +170,8 @@ def risk_event(commit, run_command):
     mode, base, head = event["mode"], event["base"], event["head"]
     require(mode in ("pr", "push", "create", "tag"), "未知 CI 事件")
     if os.getenv("GITHUB_ACTIONS") == "true":
-        expected = "pull_request" if mode == "pr" else "push"
-        require(os.getenv("GITHUB_EVENT_NAME") == expected, "CI 事件类型不匹配")
+        require(event_range(root) == (mode, base, head, commit), "CI 事件范围与原始 GitHub 事件不一致")
+        return event
     endpoints = [head]
     if mode in ("create", "tag"):
         require(base is None, "初推或标签事件基准无效")
@@ -182,7 +243,7 @@ def assess(root, policy, stage, risk=None, base=None):
                                                   "--format=%H", "-G@Composable", commit,
                                                   "--", ":(icase)*.kt"]))
         changed += names("ls-files", "-z", "--others", "--exclude-standard")
-        event = risk_event(commit, run_command)
+        event = risk_event(root, commit, run_command)
         if event:
             comparisons = []
             if event["mode"] == "pr":

@@ -45,64 +45,11 @@ def git(*args):
     return subprocess.check_output(["git", *args], encoding="utf-8").strip()
 
 
-def event_range():
-    name = os.getenv("GITHUB_EVENT_NAME")
-    if name not in ("push", "pull_request"):
-        raise ValueError("未知 GitHub 事件")
-    payload = json.loads(Path(os.environ["GITHUB_EVENT_PATH"]).read_bytes())
-    if not isinstance(payload, dict):
-        raise ValueError("事件数据必须是对象")
-    if git("rev-parse", "--is-shallow-repository") != "false":
-        raise ValueError("浅克隆无法验证提交范围，请提供完整历史")
-    checkout = git("rev-parse", "--verify", "HEAD")
-    zero = "0" * len(checkout)
-
-    def oid(value, field):
-        if not isinstance(value, str) or len(value) != len(zero) or not re.fullmatch("[0-9a-fA-F]+", value):
-            raise ValueError(f"{field} 缺少完整对象 ID")
-        return value.lower()
-
-    def commit(value, field, *, peel=False):
-        try:
-            resolved = git("rev-parse", "--verify", "--quiet", value + "^{commit}")
-        except subprocess.CalledProcessError:
-            raise ValueError(f"{field} 提交不存在或历史缺失 {value}") from None
-        if not peel and resolved != value:
-            raise ValueError(f"{field} 必须是提交")
-        return resolved
-
-    if name == "pull_request":
-        pr = payload.get("pull_request")
-        if not isinstance(pr, dict) or not all(isinstance(pr.get(k), dict) for k in ("base", "head")):
-            raise ValueError("缺少 PR 基准与头提交")
-        base = commit(oid(pr["base"].get("sha"), "base"), "base")
-        head = commit(oid(pr["head"].get("sha"), "head"), "head")
-        # Actions normally checks out the synthetic merge, not the source tip.
-        if checkout != head and git("show", "-s", "--format=%P", checkout).split() != [base, head]:
-            raise ValueError("PR 与检出提交的父提交不一致")
-        return "pr", base, head, checkout
-
-    before = oid(payload.get("before"), "before")
-    after = oid(payload.get("after"), "after")
-    if payload.get("deleted") is not False or after == zero or payload.get("created") is not (before == zero):
-        raise ValueError("推送标志与端点冲突或缺失")
-    ref = payload.get("ref")
-    if not isinstance(ref, str) or not ref.startswith(("refs/heads/", "refs/tags/")):
-        raise ValueError("无效 push ref")
-    git("check-ref-format", ref)
-    tag = ref.startswith("refs/tags/")
-    head = commit(after, "after", peel=tag)
-    if head != checkout or (tag and commit(ref, "tag", peel=True) != checkout):
-        raise ValueError("after、目标引用与检出提交不一致")
-    if tag:
-        return "tag", None, head, checkout
-    if before == zero:
-        return "create", None, head, checkout
-    return "push", commit(before, "before"), head, checkout
-
-
 def validate_event(root):
-    mode, base, head, checkout = event_range()
+    resolve = runpy.run_path(str(root/"deploy/risk.py")).get("event_range")
+    if not resolve:
+        raise ValueError("请配套升级 deploy/risk.py 和工作流")
+    mode, base, head, checkout = resolve(root)
     summary = dict(mode=mode, base=base, head=head, checkout=checkout)
     if mode == "tag":
         return dict(summary, comparison="not-applicable", files=None, subjects=None)

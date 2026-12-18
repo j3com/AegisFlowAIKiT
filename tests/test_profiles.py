@@ -119,6 +119,18 @@ class Profiles(unittest.TestCase):
         self.save("production/untracked.py", "FLAG = True")
         self.assertEqual(json.loads(self.py(*gate))["risk"], "L4")
 
+    def test_untagged_removed_ui_with_added_motor(self):
+        self.kit("--stack", "backend")
+        self.save("src/Badge.kt", "@Composable fun Badge() = Unit")
+        self.commit()
+        (self.root/"src/Badge.kt").unlink()
+        self.save("motor_control/state.py", "ACTIVE = False")
+        self.commit()
+        plan = json.loads(self.py("deploy/quality_gate.py", "--stage", "staging"))
+        self.assertEqual(plan["risk"], "L4")
+        self.assertIn("visual", plan["required"])
+        self.assertIn("simulation", plan["required"])
+
     def test_shallow_scope(self):
         self.kit("--stack", "backend")
         self.commit()

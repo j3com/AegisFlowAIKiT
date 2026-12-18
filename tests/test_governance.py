@@ -198,6 +198,18 @@ class Governance(unittest.TestCase):
         self.assertIn("commit", r["reason"])
         self.assertFalse(self.dest.exists())
 
+    def test_untagged_motor_delete(self):
+        self.integration()
+        self.file("motor_control/state.py", "ACTIVE = False")
+        self.commit()
+        (self.root/"motor_control/state.py").unlink()
+        self.commit()
+        args = ("quality_gate", "--stage", "staging")
+        self.assertEqual(self.tool(*args)["risk"], "L4")
+        error = self.tool(*args, "--run", ok=False)
+        self.assertIn("authorization", error["reason"])
+        self.assertIn("simulation", error["reason"])
+
     def test_untagged_motor_move(self):
         self.assertEqual(self.integration()["status"], "PASS")
         self.file("motor_control/state.py", "ACTIVE = False")

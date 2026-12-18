@@ -241,6 +241,19 @@ class CIEvents(unittest.TestCase):
                 Path(self.lab.env["GITHUB_EVENT_PATH"]).write_text(json.dumps(payload | {"ref":ref} | extra))
                 self.lab.cmd(sys.executable, "-B", "-c", code, ok=not extra)
 
+    def test_actions_rechecks_event_payload(self):
+        lab = self.lab
+        lab.env["GITHUB_ACTIONS"] = "true"
+        tip = self.commit("feat: introduce topic")
+        push = dict(ref="refs/heads/main", before=self.base, after=tip, created=False, deleted=False)
+        plan = self.risk_plan("push", push)
+        event = plan["scope"]["event"]
+        for replacement in (dict(event, base=tip), dict(event, mode="tag", base=None)):
+            with self.subTest(replacement=replacement):
+                lab.env["AI_KIT_RISK_EVENT"] = json.dumps(replacement)
+                result = lab.py("deploy/quality_gate.py", "--stage", "staging", "--require-event", ok=False)
+                self.assertIn("事件", result)
+
     def test_missing_event_in_actions(self):
         lab = self.lab
         lab.env.update(GITHUB_ACTIONS="true", GITHUB_EVENT_NAME="push")
