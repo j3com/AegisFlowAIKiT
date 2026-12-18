@@ -12,21 +12,29 @@
 │   └── build/                忽略的本地测试输出
 ├── dist/                     独立版本目录
 │   ├── AegisFlowAIKiT-v5.3.0/  已归档的历史源码
+│   ├── AegisFlowAIKiT-v5.3.1/  历史版本
+│   ├── AegisFlowAIKiT-v5.4.0/  已发布的正式基线
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
 
-例如，若以后批准的版本号为 `5.3.1`，输出为 `脚本\dist\AegisFlowAIKiT-v5.3.1`。示例不代表已立项或已发布。
+同级 dist 按需在发布机生成。见 [v5.4.0 发布提交与核验方法](docs/verification/BASELINE-5.4.0.md)。文档提交也会改变 HEAD，历史制品保留原始 BASELINE.json。
 
 ## 默认入口与稳定版本
 
 本机从 AegisFlowAIKiT 接入新项目，实际版本取决于当前检出。默认入口必须与已确认的 main 基准版及用户全局声明一致。开发或候选分支上的改动可能直接影响本机初始化工具。接入前核对分支、提交、工作区和 VERSION。若有差异，使用已验证的对应正式版本目录。历史源码和旧 Git 元数据的保留位置见 [ADR-530B](docs/decisions/ADR-530B.md)。
 
-## v5.3.1 候选的保护范围
+## 自 v5.3.1 起的来源保护
 
 命令行先执行 [来源检查](common/baseline.py)。Git 入口使用本地 origin/main 作为正式提交记录。独立发布目录另附 BASELINE.json。使用前核实来源和远端新鲜度，见 [ADR-530C](docs/decisions/ADR-530C.md)。发布预览可以在干净的候选提交上运行，正式导出要求 main 与本地 origin/main 已对齐。
 
 [套件自身 CI](.github/workflows/kit-regression.yml) 独立于 templates/workflows 中面向生成项目的模板。CI 只读检出，在系统临时目录准备 Playwright，先运行发布预览与专项，再运行非归档回归。任何一端失败都需要核对对应作业日志。
+
+## v5.4.0 的模块边界
+
+生成项目由 deploy/risk.py 计算事件与发布范围，deploy/quality_gate.py 关联同提交登记和实测证据。审批与构建复核同一范围。deploy/acceptance.py 负责签收，deploy/evidence_review.py 负责离线复核。详见[治理手册](templates/deploy/GOVERNANCE.md)。
+
+套件自身通过 tests/run_without_archives.py 核对发现和实际成功 ID。common/baseline.py 为发布工具与离线接入共用目录校验逻辑。
 
 ## 在 AegisFlowAIKiT 根目录操作
 
