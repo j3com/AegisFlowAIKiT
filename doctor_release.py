@@ -37,6 +37,30 @@ def inspect_kit(report):
         report(True, "发布目录与本地清单一致")
 
 
+def inspect_build(settings):
+    """Check declared inputs without executing build commands or collecting artifacts."""
+    commands = settings.get("commands")
+    if not (isinstance(commands, list) and commands and all(
+            isinstance(cmd, list) and cmd and all(isinstance(arg, str) and "\0" not in arg for arg in cmd)
+            and cmd[0].strip() for cmd in commands)):
+        raise ValueError("正式构建需要非空命令数组和有效的程序名")
+    artifacts = settings.get("artifacts")
+    if not isinstance(artifacts, list) or not artifacts:
+        raise ValueError("正式构建需要产物清单")
+    for item in artifacts:
+        pattern = item.get("pattern") if isinstance(item, dict) else None
+        if (not isinstance(pattern, str) or not pattern.strip() or not Path(pattern).parts
+                or Path(pattern).anchor or ".." in Path(pattern).parts
+                or any(c in pattern for c in ("\\", ":", "\0"))):
+            raise ValueError("正式构建需要项目内的产物路径 pattern")
+    if settings.get("preset") == "android":
+        pin = settings.get("certificate_sha256", "")
+        app = settings.get("application_id", "")
+        if (not isinstance(pin, str) or not re.fullmatch(r"[a-fA-F0-9]{64}", pin.replace(":", ""))
+                or not isinstance(app, str) or not re.fullmatch(r"[A-Za-z]\w*(?:\.[A-Za-z]\w*)+", app, re.ASCII)):
+            raise ValueError("正式构建 Android 预设需要有效的证书 SHA-256 和应用包名")
+
+
 def inspect_registration(root, info, required):
     """Check committed trace data without importing code from the inspected repository."""
     from templates.deploy.risk import parse_trace
@@ -57,11 +81,7 @@ def inspect_registration(root, info, required):
         build = safe(root, "deploy/config/build.example.json")
     settings = json.loads(build.read_text(encoding="utf-8-sig"))
     if required:
-        if not settings.get("commands") or not settings.get("artifacts"):
-            raise ValueError("正式构建需要命令和产物清单")
-        if settings.get("preset") == "android" and not (
-                settings.get("certificate_sha256") and settings.get("application_id")):
-            raise ValueError("正式 Android 构建须固定证书摘要和应用包名")
+        inspect_build(settings)
     versions = []
     version_file = safe(root, "VERSION")
     if version_file.is_file():

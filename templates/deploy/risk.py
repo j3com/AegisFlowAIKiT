@@ -11,6 +11,8 @@ VERSION = r"(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)\.(?:0|[1-9]\d*)"
 STAGES = ("development", "staging", "production")
 MODES = ("light", "standard", "strict")
 LEVELS = tuple("L" + str(i) for i in range(5))
+VISUAL_SUFFIXES = (".css", ".scss", ".svg", ".png", "strings.xml")
+
 
 def require(ok, message):
     if not ok:
@@ -23,7 +25,7 @@ def visual(root, name, policy, base=None):
     require(isinstance(patterns, list) and all(isinstance(p, str) for p in patterns), "visual_paths 需要路径模式数组")
     if any(fnmatch.fnmatchcase(path, p.lower()) for p in patterns):
         return True
-    if path.endswith((".tsx", ".jsx", ".vue", ".svelte", ".html", ".less")):
+    if path.endswith(VISUAL_SUFFIXES + (".tsx", ".jsx", ".vue", ".svelte", ".html", ".less")):
         return True
     if re.search(r"/res/(layout|drawable|values|menu)[^/]*/.*\.xml$", "/" + path):
         return True
@@ -61,7 +63,7 @@ def classify(name):
         return "L3"
     if name.endswith((".md", ".rst", ".txt")) and not name.endswith(("requirements.txt", "cmakelists.txt")):
         return "L0"
-    if name.endswith((".css", ".scss", ".svg", ".png", "strings.xml")):
+    if name.endswith(VISUAL_SUFFIXES):
         return "L1"
     return "L2"
 

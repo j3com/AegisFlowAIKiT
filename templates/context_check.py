@@ -81,6 +81,7 @@ def inspect(root):
 
     index = root/"TASK_INDEX.md"
     current = root/"TASK_CONTEXT.md"
+    status_column = 2  # Installed project index. The kit itself uses a compact table.
     for filename in ("AGENTS.md", "CONTEXT.md", "TASK_INDEX.md", "TASK_CONTEXT.md"):
         path = local_path(root, root/"entry", filename)
         if not path.is_file():
@@ -95,11 +96,19 @@ def inspect(root):
             if path == index and line.strip().startswith("|"):
                 cells = [x.strip() for x in line.strip().strip("|").split("|")]
                 match = TASK.search(cells[0])
-                if match and len(cells) >= 3:
+                if not match:
+                    for col, label in enumerate(cells[1:], start=1):
+                        if label.casefold() in ("状态", "status"):
+                            status_column = col
+                            break
+                else:
                     key = match[1]
                     if key in tasks:
                         issue("duplicate_task", path, key)
-                    tasks[key] = (cells[2].casefold(), line)
+                    state = cells[status_column].casefold() if status_column < len(cells) else ""
+                    if not state:
+                        issue("missing_status", path, key)
+                    tasks[key] = (state, line)
             links(path, line, key)
 
     for key, (state, line) in tasks.items():

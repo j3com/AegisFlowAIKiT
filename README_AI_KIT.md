@@ -179,7 +179,7 @@ python "$Kit\doctor_release.py" doctor --strict --json
 | project | 自包含项目、本地技能、钩子、工具、门禁及已有追溯登记。缺少本地技能时不从用户目录补足 |
 | global | 用户规则、用户技能与 Codex CLI，可配合 --codex-home 核对隔离目录 |
 | ci | 项目文件、Git、工具及集成配置。无需全局技能、本地钩子和 Codex CLI |
-| release | 项目和集成配置，允许复用技能。要求 build.json、构建命令、产物、已提交的追溯登记与一致版本，并检查 Android 预设包名和证书配置。仍须独立执行正式构建、签名和审批 |
+| release | 项目和集成配置，允许复用技能。要求 build.json、非空命令数组、项目内产物模式、已提交的追溯登记与一致版本，并检查 Android 预设包名和证书 SHA-256 格式。仍须独立执行正式构建、签名和审批 |
 
 从已接入且可信的项目根目录执行以下只读检查。详细配置见[治理手册](templates/deploy/GOVERNANCE.md)。
 
