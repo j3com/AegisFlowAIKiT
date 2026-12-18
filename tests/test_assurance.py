@@ -500,7 +500,7 @@ class Case(unittest.TestCase):
         self.assertIn("未分发",self.g.exec(*sync,"--dry-run"))
         self.g.exec(*init,"--skill-policy","local")
         self.g.exec(*sync)
-        self.assertEqual(len(list((target/".claude/commands").glob("*.md"))),23)
+        self.assertEqual(len(list((target/".claude/commands").glob("*.md"))),25)
 
     def test_counts_and_elf(self):
         self.g.file("deploy/count_probe.py", """from unittest.mock import patch

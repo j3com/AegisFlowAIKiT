@@ -392,7 +392,7 @@ class KitTest(unittest.TestCase):
         self.assertEqual((self.root/"AGENTS.md").read_bytes(), old)
         self.assertEqual(len(list((self.root/".ai-kit/backups").glob("*.json"))), 1)
         self.assertIn(".ui-audit/", (self.root/".gitignore").read_text())
-        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 23)
+        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 25)
 
     def test_global(self):
         home = self.root/"home"
@@ -401,7 +401,7 @@ class KitTest(unittest.TestCase):
         self.kit("install_global_codex")
         self.kit("install_handover_skill", "--scope", "global")
         self.kit("install_ui_verify_skill", "--scope", "global")
-        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 23)
+        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 25)
         self.assertIn(b"custom", (home/"AGENTS.md").read_bytes())
         self.kit(MANAGE, "--scope", "global", "--uninstall")
         self.assertEqual((home/"AGENTS.md").read_text(), "custom")

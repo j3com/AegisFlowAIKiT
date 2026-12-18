@@ -128,6 +128,7 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
 ## 任务与验证
 读取 TASK_INDEX.md 和当前任务详情。用 $task-plan 拆解任务，$project-audit 检查完整性，
 $regression-check 核查回归，$release-check 预检发版。任务结束前更新索引、证据和未验证范围。
+跨模块变更用 $change-impact 核对影响范围，交接前用 $context-check 检查任务状态与下一步。
 
 ## 正式构建、实施与交付
 阅读 deploy/README_DEPLOY.md。$release-build 构建并核对版本与摘要，$deploy 生成或执行实施计划，
@@ -170,6 +171,7 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
         if plan.get(rel) is None or (item.get("owner") == "seed" and digest(plan.get(rel)) == item["sha"]):
             plan.put(rel, text, "seed")
     assets = gate_assets(stack, keys)
+    assets["scripts/context_check.py"] = template("context_check.py")
     if stack in ("web", "android"):
         designer = template("vue.md") if vue else ui.generate_ui_designer_skill(stack, theme)
         skill(plan, "project", "ui-designer", designer, "project")

@@ -28,3 +28,17 @@
 - V0 运行项目已有的静态检查，V1 指定测试用例，V2 运行相关模块的完整检查。先用 `python scripts/verify.py --list` 看命令和工作目录。
 - V3 在隔离环境运行 `python deploy/quality_gate.py --stage staging --run`。V4 依据 deploy/GOVERNANCE.md 审批并正式构建。V5 按授权目标记录设备、现场、性能和人工签收。
 - L0 对照改动核对文档或语法，L1 增加视觉验证，L2 验证逻辑与模块，L3 增加契约、集成和恢复，L4 增加授权和仿真。发版仍需 V4，涉及现场结论还需 V5。不得以某个单点验证替代高风险检查。
+
+## 交接一致性
+
+从项目根运行 `python -B scripts/context_check.py --json`。只读检查失败时退出码非零，在 issues 中按 code、file 和可选 task 修正。无需联网。Markdown 代码块仅作示例，不计入任务。采用以下约定。
+
+1. 根目录保留 AGENTS.md、CONTEXT.md、TASK_INDEX.md、TASK_CONTEXT.md。索引表第一列用带数字的编号，如 TASK-108，按表头“状态”或 status 确定状态列（默认第三列，兼容套件第二列），详情使用项目内相对链接。工具检查常规 Markdown 行内链接，不解析外部页面、引用式链接或自定义表格。
+2. TASK_CONTEXT.md 只留一个未勾选的下一步，带开放任务编号。初始化尚无登记任务时允许一条引导项。已完成、已关闭、已归档、已取消等终态不再作为焦点。
+3. 暂挂或阻塞时在索引行或对应 docs/tasks 文档写明“解除条件：专用环境获准使用”等具体条件。详情可用独立行“状态：阻塞”与索引核对。可将下一步转到其他独立的开放任务。
+4. 可在 CONTEXT.md 或 TASK_CONTEXT.md 用 HTML 注释声明项目 VERSION 和授权有效期，格式见下。日期按本机日历复核，不提供或延长任何授权。项目仍须检查真实范围、原始证据和有效性。
+
+```markdown
+<!-- project-version: 1.2.3 -->
+<!-- authorization-until: 2026-12-31 -->
+```

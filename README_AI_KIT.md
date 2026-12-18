@@ -1,12 +1,12 @@
-# AI Kit 5.4.1 · AI 全生命周期软件工程治理套件
+# AI Kit 5.5.0 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v5.4.1 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v5.5.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
-## v5.4.1 接入前必读
+## v5.5.0 接入前必读
 
-v5.4.1 仅修订套件的浏览器集成测试与文档。已使用 v5.4.0 的项目无需为此更新生成脚本。
+v5.5.0 新增可配置风险路径、分场景体检、变更影响分析和上下文检查，包含 v5.4.2 的验证修订。已接入项目须在副本升级后核对生成脚本与治理声明。
 
 从 v5.3.1 升级时，先保留原工具和项目快照，在副本中预览并核对手改。生产审批须提交 deploy/config/trace.json，并按格式 54 重新集成和审批。风险范围、审批格式及升级顺序见[版本说明](版本说明.md)与[治理手册](templates/deploy/GOVERNANCE.md)。
 
@@ -51,7 +51,7 @@ python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --
 
 ### 从 v4.2、v4.3、v5.0、v5.1 或 v5.2.x 迁移
 
-先保留原版本目录，完整复制 v5.4.1。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
+先保留原版本目录，完整复制 v5.5.0。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
 
 ```powershell
 $Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path
@@ -73,7 +73,7 @@ python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile
 python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile robot --governance strict --ui-profile robot-remote --package org.example.patrol --theme teal --all
 ```
 
-`--all` 同时启用交接和 UI 验收。Web 和 Android 项目最多生成 23 个本地技能，其他栈不生成项目级 UI 设计技能。默认 --skill-policy reuse 在需求、评审、测试、运维及 三个专项技能中复用用户同名技能。团队仓库如需随项目分发，选择 --skill-policy local 并检查已有同名冲突。缺少技术栈时交互选择，JSON 模式缺省 general。主题默认 zinc，交互模式可按提示选择。已登记项目再次运行沿用配置。`--profile` 可叠加另一种技术栈的规范。切换主栈不会删除旧栈的示例文件。
+`--all` 同时启用交接和 UI 验收。Web 和 Android 项目最多生成 25 个本地技能，其他栈不生成项目级 UI 设计技能。默认 --skill-policy reuse 在需求、评审、测试、运维、影响分析与交接等专项技能中复用用户同名技能。团队仓库如需随项目分发，选择 --skill-policy local 并检查已有同名冲突。缺少技术栈时交互选择，JSON 模式缺省 general。主题默认 zinc，交互模式可按提示选择。已登记项目再次运行沿用配置。`--profile` 可叠加另一种技术栈的规范。切换主栈不会删除旧栈的示例文件。
 
 | 主栈 | 主要规则 |
 |---|---|
@@ -113,6 +113,8 @@ python "$Kit\install_ui_verify_skill.py" --scope global
 
 | 技能 | 操作与交付 |
 |---|---|
+| $change-impact | 核对变更路径与需求、测试、人工项和未映射范围 |
+| $context-check | 检查交接焦点、任务状态、阻塞条件和本地链接 |
 | $strict-engineering | 核对边界、增补测试并交付验证结果 |
 | $ui-designer | 使用项目主题、组件和布局约束 |
 | $ui-verify | 执行渲染、交互和视觉检查 |
@@ -166,6 +168,28 @@ python "$Kit\doctor_release.py" doctor --strict --json
 - scripts/verify.py 识别 npm scripts、Gradle Wrapper、Go、Rust、pytest、CMake 和 colcon。没有可执行检查时返回失败。生成的 GitHub Actions 是起点，请根据锁文件、JDK、SDK、测试变体、ROS 或交叉编译环境核对安装步骤。现有工作流受保护。
 - doctor 检查工具、技能、项目文档、实际挂钩文件、依赖目录和 Git 状态。FAIL 返回 1，WARN 默认返回 0，严格模式下 WARN 也返回 1。`--json` 输出 UTF-8 记录数组。体检不替代构建、设备验收或性能测试。
 
+### 选择体检模式
+
+从已核实的套件目录运行 `python -B -X utf8 doctor_release.py doctor --mode kit --strict`。面向已接入项目时增加 `--project-root` 和目标路径。项目与技能的检查均不执行被检查项目中的业务脚本。
+
+| --mode | 核对范围 |
+|---|---|
+| all | 默认综合检查，沿用用户级技能复用及原环境告警 |
+| kit | 当前工具的入口、技能模板、交付范围变更或离线目录清单。候选干净不代表已获准发布 |
+| project | 自包含项目、本地技能、钩子、工具、门禁及已有追溯登记。缺少本地技能时不从用户目录补足 |
+| global | 用户规则、用户技能与 Codex CLI，可配合 --codex-home 核对隔离目录 |
+| ci | 项目文件、Git、工具及集成配置。无需全局技能、本地钩子和 Codex CLI |
+| release | 项目和集成配置，允许复用技能。要求 build.json、非空命令数组、项目内产物模式、已提交的追溯登记与一致版本，并检查 Android 预设包名和证书 SHA-256 格式。仍须独立执行正式构建、签名和审批 |
+
+从已接入且可信的项目根目录执行以下只读检查。详细配置见[治理手册](templates/deploy/GOVERNANCE.md)。
+
+```powershell
+python -B deploy/quality_gate.py --stage staging --impact
+python -B scripts/context_check.py --json
+```
+
+旧项目须核实升级预览中新增的 scripts/context_check.py 与两项技能，按本机登记和原模板逐项合并。用户级和项目级升级相互独立。未升级的门禁不认识新的路径配置，禁止将新策略交给旧工具放行。
+
 ## 四、主题和真实界面验收
 
 12 套主题可选 zinc、slate、claude、blue、indigo、violet、teal、emerald、green、amber、orange、rose。普通文本的主色与前景组合按 4.5:1 下限校正，其他颜色组合仍需在目标页面验证。
@@ -213,14 +237,14 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --clean --targets curso
 
 ## 六、升级、恢复和卸载
 
-v5.4.1 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
+v5.5.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
 
 - 预览和执行均按最终待写入内容列出 PLAN，每个根目录内同一路径最多一条。没有文件变更时仍需查看 WARN 和 INFO。显式要求备份时，即使没有 PLAN，执行也可以生成快照。
 - 管理器单独执行 `--backup` 按当前登记建立完整快照，保留原清单版本、格式和文件字节。预览中的 INFO 显示快照项数。`--upgrade --backup` 则在升级时扩展快照范围。恢复升级请使用**本次升级输出的快照 ID**，单独备份记录的 after 摘要对应备份时的状态。
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v5.4.1 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v5.5.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -247,6 +271,8 @@ python "$Kit\manage_ai_kit.py" --project-root "$Project" --uninstall
 python "$Kit\doctor_release.py" release --project-root "$Project" --bump patch --tag --dry-run
 python "$Kit\doctor_release.py" release --project-root "$Project" --bump patch --tag
 ```
+
+有追溯登记时先核对目标版本。登记与目标版本不同会阻止 --tag 及其预览。可不带 --tag 生成版本变更，人工同步 trace.json，提交后重新集成、审批并依项目流程打标。
 
 指定版本可用 --version 1.2.3 替换 --bump patch。仅 --dry-run 是预览。无 --tag 时直接修改文件，交由你审阅提交。带 --tag 时要求干净工作区，只在本地提交和打标签，不推送。已接入 v5 项目会对更新版本后的提交运行集成门禁，失败时尝试回退。未接入的目录沿用版本记录工具，仅代表本地元数据操作。暂存区有其他变更、版本重复、解析失败或 Git 出错时返回非零。发版中断后先查看 git status、git log -1、git tag --points-at HEAD 和文件差异。不要同时运行其他修改 Git 状态的工具。
 
@@ -286,7 +312,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v5.4.1 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v5.5.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'

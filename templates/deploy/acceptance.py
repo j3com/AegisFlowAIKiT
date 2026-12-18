@@ -20,13 +20,14 @@ def validate_results(record, ids):
             "验收单与验收条件不一致，请逐个核对 criterion 或单项需求编号")
     for key, row in results.items():
         evidence = row["evidence"].strip()
-        require(row["status"] in ("PASS", "FAIL", "NOT_RUN") and evidence, "每项需明确结论和证据")
+        require(row["status"] in ("PASS", "FAIL", "NOT_RUN", "BLOCKED", "SKIPPED", "NOT_APPLICABLE") and evidence, "每项需明确结论和证据")
         if row["status"] == "PASS":
-            # English status tokens may touch Chinese words. Ignore explicit zero-failure counts.
-            text = re.sub(r"失败(?:次数|数)?\s*(?:为|[:：=])?\s*(?:零|0(?![\d.]))"
-                          r"|(?<![\d.])(?:零|0)\s*次失败", "", evidence)
-            conflict = re.search(r"(?<![a-z0-9])(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|skipped|pending|n/a)"
-                                 r"(?![a-z0-9])|未(?:执行|运行|测试|实测|通过|开展|进行|验证|验收)|失败|跳过|待验证",
+            # Only remove explicit zero counts or a standalone no-blocker phrase.
+            text = re.sub(r"(?:失败|阻塞)(?:次数|数)?\s*(?:为|[:：=])?\s*(?:零|0(?![\d.]))"
+                          r"|(?<![\d.])(?:零|0)\s*次(?:失败|阻塞)"
+                          r"|(?:^|(?<=[\s，,。；;]))无阻塞项?(?=$|[\s，,。；;])", "", evidence)
+            conflict = re.search(r"(?<![a-z0-9])(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|blocked|skipped|pending|not[ _-]?applicable|n/a)"
+                                 r"(?![a-z0-9])|未(?:执行|运行|测试|实测|通过|开展|进行|验证|验收|完成|登录)|失败|跳过|待(?:验证|执行|验收|测试)|阻塞|受阻|不适用",
                                  text, re.I)
             require(not conflict, "通过结论与证据冲突 " + key)
     return all(row["status"] == "PASS" for row in results.values())
@@ -54,6 +55,7 @@ def entry():
               "trace": gate["trace"], "verification": gate["id"], "deployment": report["deployment_id"],
               "manifest_sha256": report["manifest_sha256"], "report_sha256": sha(args.report),
               "record_sha256": sha(args.record), "record": record}
+    output["outstanding"] = sorted(key for key, row in record["results"].items() if row["status"] != "PASS")
     if not args.dry_run:
         save(child(OUTPUT, "acceptance/" + output["id"] + ".json"), output)
         require(passed, "验收仍有未通过项，已记录 " + output["id"])

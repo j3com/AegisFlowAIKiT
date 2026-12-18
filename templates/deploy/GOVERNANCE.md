@@ -190,3 +190,30 @@ GitHub 的 14 天仅为集成报告取回窗口。项目自行确定长期保管
 | retain_until、recovery_date、recovery_result | 按本机日期核对 YYYY-MM-DD，留存含截止日。演练日期不能在未来，结果须为 PASS。 |
 
 INDEX_MATCH 只表示所提供的索引与两个文件相符。程序不联网、不读取引用目标、不复验产物内容或重跑回归。缺字段、过期、演练未通过或摘要漂移时返回非零并提示待复核。保留失败记录，先向保管人取回原件或补做演练。旧项目可由保管人从现有台账导出索引，无需迁移平台。
+
+## 验收阻塞与登记预检
+
+签收项还可用 BLOCKED、SKIPPED、NOT_APPLICABLE。填写具体原因和证据，以上状态均保留在 outstanding 清单中，实际签收返回 INCOMPLETE。确需改变范围时重新审核需求。不得直接改写为 PASS。旧版正向证据引用仍兼容，签收原件与身份须独立核对。
+
+staging --ready 在存在 trace.json 时检查已提交内容、产品、版本及登记格式，缺席时普通集成仍可预检。正式审批始终要求登记。版本与目标不同时 --tag 及预览会停止，先完成不打标的版本更新，人工同步登记并提交后再集成。
+
+## 变更影响与风险路径
+
+在 deploy/config/quality.json 中按实际项目合并以下可选字段，保留原有 mode、minimum_risk 和 commands。示例 TEST-028 必须已在本版本 trace.json 登记。
+
+```json
+{
+  "risk_paths": {
+    "L4": ["**/DriveController*.kt", "src/control/*"],
+    "L3": ["**/AccountRepository*.java"]
+  },
+  "impact_paths": {
+    "TEST-028": ["src/control/*", "**/DriveController*.kt"]
+  }
+}
+```
+
+- risk_paths 接受 L1 至 L4 的非空路径模式数组，取所有命中项、内置规则、治理下限和显式风险的最高值。L1 或界面文件要求 visual，即使同时命中 L4。L4 增加授权和仿真检查，执行动作仍需明确授权。自动识别新增 MotorControl、RobotCommand、AuthService、Dao 等常见命名，仍需检查实际调用方。
+- 使用仓库相对路径和正斜杠，匹配忽略大小写。沿用 Python fnmatch 语义，星号可跨目录，开头 **/ 同时允许零层目录。检查范围包括改名旧路径和事件补充路径。风险设置的变化会改变策略摘要，重新集成和审批。
+- 执行 `python -B deploy/quality_gate.py --stage staging --impact`。可选 --base 指向历史祖先，比较口径与正式门禁一致。报告 paths 逐路径列出自动风险、配置命中与 TEST。trace 给出关联编号，tests 保留用例 ID 或人工项。unmapped 需人工核实，缺少映射不代表无需回归。影响报告会拒绝引用未登记的 TEST。登记缺席且没有映射时只显示路径和风险。
+- 报告仅供规划，不执行自动测试，不写入验收或审批，不改变门禁要求。报告可能含内部路径及测试 ID，留在受控环境。取回历史证据时按原提交校验，不把旧审批用于新提交。

@@ -4,7 +4,8 @@ from common.file_ops import safe
 
 ADDITIONS = ("requirements", "architecture-review", "code-review", "security-review",
              "test-plan", "performance-check", "incident-review", "operations",
-             "contract-check", "hardware-validation", "media-performance")
+             "contract-check", "hardware-validation", "media-performance",
+             "change-impact", "context-check")
 MODES = ("light", "standard", "strict")
 UI = {
     "auto": "优先遵循现有产品设计系统、可访问性和真实使用场景。",

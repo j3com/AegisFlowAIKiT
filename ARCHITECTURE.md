@@ -57,3 +57,7 @@ python -B -X utf8 tools/publish_dist.py --verify
 发布工具默认仅预览。它从 Git HEAD 读取发布文件，若发布范围有未提交内容则停止。发布时先写入同级 dist 下的临时目录，核对目录、文件集合和 SHA-256 后改名。遇到同名目录停止，保留现有文件。校验以当前 HEAD 为准，复核历史版本时需对应原提交。
 
 套件发布与接入项目的 `doctor_release.py release` 用途不同。此工具不会提交、推送、打标签、安装或切换全局默认目录。
+
+## v5.5.0 候选的模块边界
+
+deploy/risk.py 共享风险范围和追溯解析器。quality_gate.py 的 --impact 按需附加路径和测试关联，常规报告不公开路径明细。doctor_release.py 使用套件内模板评估目标，避免导入被检查项目的业务代码。scripts/context_check.py 从 templates/context_check.py 安装，只读检查 Markdown。新技能通过原有安装、复用和多工具同步机制分发。配置变更须重新集成，历史版本须用对应的流程复核。

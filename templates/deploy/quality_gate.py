@@ -11,6 +11,7 @@ from pathlib import Path
 from kit_core import (ROOT, OUTPUT, VERSION, child, config, execute, main, moment, read_json,
                       require, run_command, save, sha, token, verify_release, write)
 
+from risk import parse_trace, validate_trace, impact_report
 from risk import LEVELS, STAGES, assess, digest, readiness, interpreter_target, native_requirements
 
 
@@ -22,10 +23,10 @@ def verifier():
     return verify
 
 
-def plan(stage, risk=None, base=None):
+def plan(stage, risk=None, base=None, *, details=None):
     child(ROOT, "deploy/config/governance.json")
     child(ROOT, "scripts/verify.py")
-    return assess(ROOT, config("quality"), stage, risk, base)
+    return assess(ROOT, config("quality"), stage, risk, base, details=details)
 
 
 FORMAL = {
@@ -44,24 +45,6 @@ def reference(path):
     return sha(source)
 
 
-def validate_trace(trace):
-    require(isinstance(trace, list) and trace and all(isinstance(t,dict) for t in trace), "需要至少一条需求追溯记录")
-    seen = set()
-    for row in trace:
-        criterion = row.get("criterion")
-        if criterion:
-            require(re.fullmatch(r"AC-[A-Za-z0-9._-]+", criterion), "验收条件编号须为 AC-...")
-        elif sum(item["requirement"] == row["requirement"] for item in trace) > 1:
-            raise ValueError("同一需求的多个验收条件须分别指定唯一 criterion 编号")
-        for field, prefix in (("requirement", "REQ"), ("task", "TASK"), ("test", "TEST")):
-            require(re.fullmatch(prefix + r"-[A-Za-z0-9._-]+", row[field]), f"编号格式错误 {field}")
-        if row.get("decision"):
-            require(re.fullmatch(r"ADR-[A-Za-z0-9._-]+", row["decision"]), "架构决策编号错误")
-        key = criterion or row["requirement"]
-        require(key not in seen and row["acceptance"].strip(), "追溯重复或验收标准为空")
-        seen.add(key)
-
-
 def trace_plan(info, *, optional=False):
     """The committed plan, never the editable approval, defines the complete release scope."""
     name = "deploy/config/trace.json"
@@ -73,33 +56,7 @@ def trace_plan(info, *, optional=False):
     committed = execute(["git", "show", info["commit"] + ":" + name])
     require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == raw,
             "追溯清单未提交或与提交不符")
-    def unique_fields(items):
-        fields = dict(items)
-        require(len(fields) == len(items), "追溯清单存在重复字段")
-        return fields
-
-    plan = json.loads(raw, object_pairs_hook=unique_fields)
-    require(isinstance(plan, dict) and set(plan) == {"format", "product", "version", "trace", "tests"} and
-            type(plan["format"]) is int and plan["format"] == 1, "追溯清单格式无效")
-    require(plan["version"] == info["version"] and plan["product"] == info["product"],
-            "追溯清单产品或版本不一致")
-    validate_trace(plan["trace"])
-    for row in plan["trace"]:
-        require(all(isinstance(value, str) for value in row.values()), "追溯字段应为字符串")
-        require(set(row) <= {"requirement", "decision", "task", "test", "criterion", "acceptance"},
-                "追溯清单含未知字段")
-    tests = plan["tests"]
-    require(isinstance(tests, dict) and set(tests) == {row["test"] for row in plan["trace"]},
-            "追溯清单与 TEST 登记不一致")
-    for key, rule in tests.items():
-        require(isinstance(rule, dict), "追溯映射格式无效 " + key)
-        if set(rule) == {"manual"} and rule["manual"] is True:
-            continue
-        ids = rule.get("ids")
-        require(set(rule) == {"ids"} and isinstance(ids, list) and ids
-                and all(isinstance(s, str) and s.strip() == s and s for s in ids)
-                and len(set(ids)) == len(ids), "追溯映射需要实际用例 ID 或人工审核 " + key)
-    return plan
+    return parse_trace(raw, info)
 
 
 def mapped_ids(plan):
@@ -465,22 +422,16 @@ def cli():
     parser.add_argument("--staging-sha256")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--finalize", action="store_true")
+    group.add_argument("--impact", action="store_true", help="只读列出变更路径、风险和关联用例")
     group.add_argument("--ready", action="store_true", help="只检查集成门禁配置")
     group.add_argument("--prepare", action="store_true")
     group.add_argument("--run", action="store_true")
     group.add_argument("--tag-preflight", action="store_true")
     args = parser.parse_args()
-    info = plan(args.stage, args.risk, args.base)
+    details = {} if args.impact else None
+    info = plan(args.stage, args.risk, args.base, details=details)
     if args.require_event:
         require(info.get("scope", {}).get("event"), "缺少 CI 事件范围，请配套升级工作流与门禁")
-    if args.ready:
-        require(args.stage == "staging", "--ready 请指定 --stage staging")
-        require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))
-        verify = verifier()
-        result = readiness(ROOT, config("quality"), info, verify, verify.STACK)
-        if result["issues"]:
-            raise ValueError("NOT_READY " + " | ".join(result["issues"]))
-        return result
     build = config("build", args.config)
     info["product"] = token(build["product"])
     info["build_sha256"] = digest(build)
@@ -489,6 +440,21 @@ def cli():
                                         if version_file.is_file() else None)
     if not info["version"] and (ROOT/"package.json").is_file():
         info["version"] = read_json(ROOT/"package.json").get("version")
+    if args.impact:
+        require(info["commit"] and not info["issues"], "影响分析需有效 Git 提交和完整风险范围")
+        return impact_report(info, details, config("quality"), trace_plan(info, optional=True))
+    if args.ready:
+        require(args.stage == "staging", "--ready 请指定 --stage staging")
+        require(not info["issues"], "NOT_READY " + " | ".join(info["issues"]))
+        try:
+            trace_plan(info, optional=True)
+        except (ValueError, KeyError, TypeError, OSError, AttributeError) as error:
+            raise ValueError(f"NOT_READY 追溯清单检查失败 {error}") from error
+        verify = verifier()
+        result = readiness(ROOT, config("quality"), info, verify, verify.STACK)
+        if result["issues"]:
+            raise ValueError("NOT_READY " + " | ".join(result["issues"]))
+        return result
     if args.prepare or args.finalize or (args.run and args.stage == "production"):
         require(re.fullmatch(VERSION, info["version"] or ""), "请指定正式版本 --version X.Y.Z")
     if args.finalize:
