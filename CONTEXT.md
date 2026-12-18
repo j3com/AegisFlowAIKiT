@@ -2,9 +2,14 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## 2026-12-18 · v5.5.0 正式基线
+## v6.0.0 源码交接
 
-<!-- project-version: 5.5.0 -->
+<!-- handoff-phase: source -->
+<!-- project-version: 6.0.0 -->
+
+[KIT-600](docs/archive/KIT-600.md) 增加严格交接、发布依据核验和 CI 检查。新项目从 TASK-1 开始。无新依赖或持久变量。见[迁移说明](README_AI_KIT.md)。本页描述源码，发布状态另按对应的 main 提交、双平台运行和正式目录核实。下方保留各阶段历史。
+
+## 2026-12-18 · v5.5.0 正式基线
 
 [PR #9](https://github.com/j3com/AegisFlowAIKiT/pull/9) 已合并。正式提交 d999289 包含 v5.4.2 的验证修订。详见[v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md)。新检出不会自动安装或升级既有项目。
 

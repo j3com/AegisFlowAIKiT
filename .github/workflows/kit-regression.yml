@@ -40,6 +40,8 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
+      - name: Verify the source handoff
+        run: python -B -X utf8 templates/context_check.py --strict --json
       - name: Prepare browser fixture outside the checkout
         shell: python
         run: |

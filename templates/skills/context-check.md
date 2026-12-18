@@ -1,8 +1,10 @@
 ---
 name: context-check
-description: 只读检查任务索引、当前焦点、阻塞条件和版本声明，发现交接冲突。
+description: 只读检查任务索引、交接阶段、发布依据、阻塞条件和当前焦点。
 ---
 
-先阅读 AGENTS.md、CONTEXT.md、TASK_INDEX.md 和 TASK_CONTEXT.md，确认任务边界。已接入且脚本可信时从根目录运行 python -B scripts/context_check.py --json。旧项目缺脚本时人工检查，不自动安装。
+阅读 AGENTS.md、CONTEXT.md、TASK_INDEX.md 和 TASK_CONTEXT.md。已接入 v6 且脚本可信时运行 python -B scripts/context_check.py --strict --json。维护仓库用 templates/context_check.py。旧项目先查看 --help，旧工具只做原有检查并人工对照，不自动安装或替换。
 
-核对唯一待办是否指向开放任务。阻塞项在索引或详情明确解除条件。逐项处理断链、版本差异和过期声明，保留原始验收及失败记录。日期和文本不能授予操作权限。工具未覆盖的自由格式状态和外部证据须人工复核。交接更新后重新检查。
+在 CONTEXT.md 独立声明 handoff-phase。source 仅描述源码，candidate 需要 project-version 匹配 VERSION，released 另需 release-evidence 指向 docs/verification 内含版本、release-commit 与验证正文的记录。优先从独立受信来源传入 --expect-phase、--expect-version、--expect-commit 与 --expect-evidence-sha256。没有独立依据时标明缺口，不能从自述推断真实发布、部署或授权。
+
+核对唯一待办以未关闭任务编号开头。同一编号不能同时领起完成行和待办行。阻塞项在索引或详情明确解除条件。分开记录历史和当前状态。处理断链、版本差异、任务冲突与过期声明，保留原始失败证据。交接更新后重新检查。

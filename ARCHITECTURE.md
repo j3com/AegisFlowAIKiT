@@ -15,12 +15,13 @@
 │   ├── AegisFlowAIKiT-v5.3.1/  历史版本
 │   ├── AegisFlowAIKiT-v5.4.0/  历史发布目录
 │   ├── AegisFlowAIKiT-v5.4.1/  历史发布目录
-│   ├── AegisFlowAIKiT-v5.5.0/  正式发布目录
+│   ├── AegisFlowAIKiT-v5.5.0/  历史核验目录
+│   ├── AegisFlowAIKiT-v6.0.0/  v6 发布目标
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
 
-同级 dist 按需在发布机生成。当前基线见[v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md)。见 [v5.4.0 发布提交与核验方法](docs/verification/BASELINE-5.4.0.md)。文档提交也会改变 HEAD，历史制品保留原始 BASELINE.json。
+同级 dist 按需在发布机生成。历史基线见[v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md)。见 [v5.4.0 发布提交与核验方法](docs/verification/BASELINE-5.4.0.md)。文档提交也会改变 HEAD，历史制品保留原始 BASELINE.json。
 
 ## 默认入口与稳定版本
 
@@ -62,3 +63,7 @@ python -B -X utf8 tools/publish_dist.py --verify
 ## v5.5.0 的模块边界
 
 deploy/risk.py 共享风险范围和追溯解析器。quality_gate.py 的 --impact 按需附加路径和测试关联，常规报告不公开路径明细。doctor_release.py 使用套件内模板评估目标，避免导入被检查项目的业务代码。scripts/context_check.py 从 templates/context_check.py 安装，只读检查 Markdown。新技能通过原有安装、复用和多工具同步机制分发。配置变更须重新集成，历史版本须用对应的流程复核。
+
+## v6.0.0 交接与证据边界
+
+common/kit.py 提供初始索引和交接。templates/context_check.py 同时供套件与生成项目使用。两套 CI 都在依赖安装前运行严格检查。共享源码使用 source，声明 VERSION 和维护焦点。发布完成后，发布方另用 released 和独立记录核验实际制品，避免通过提交自身声明未来的合并编号。历史核验使用发布时的清单。[迁移与回退](README_AI_KIT.md) 包含手改保留及旧工作流处理。

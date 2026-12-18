@@ -52,9 +52,9 @@ def docset(stack, profile, theme):
 界面与接口负责解析和展示，领域层负责业务规则和状态机，外部服务通过适配器实现。
 领域层不依赖界面或具体驱动。按实际仓库补充模块、入口与依赖方向。
 重要决策归档在 docs/decisions/，接口约定见 docs/protocols/。""",
-        "CONTEXT.md": "# 项目上下文\n\n## 当前目标\n建立可验证的工程基线。\n\n## 已确认决策与约束\n\n## 入口与依赖",
-        "TASK_CONTEXT.md": "# 当前任务\n\n## 进行中\n- [ ] 核实项目构建与测试命令\n\n## 已验证与未验证\n\n## 阻塞及下一步",
-        "TASK_INDEX.md": "# 任务索引\n\n|编号|目标|状态|详情与证据|\n|---|---|---|---|\n",
+        "CONTEXT.md": "# 项目上下文\n\n<!-- handoff-phase: source -->\n\n## 当前目标\n建立可验证的工程基线。\n\n## 已确认决策与约束\n\n## 入口与依赖",
+        "TASK_CONTEXT.md": "# 当前任务\n\n## 进行中\n- [ ] TASK-1 核实项目构建与测试命令\n\n## 已验证与未验证\n\n## 阻塞及下一步",
+        "TASK_INDEX.md": "# 任务索引\n\n|编号|目标|状态|详情与证据|\n|---|---|---|---|\n|TASK-1|核实项目构建与测试命令|待执行|[验证说明](VERIFICATION_CHEATSHEET.md)|\n",
         "CHANGELOG.md": "# Changelog\n",
         "VERIFICATION_CHEATSHEET.md": f"""# {tech} 验证
 
