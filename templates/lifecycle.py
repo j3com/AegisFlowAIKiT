@@ -370,11 +370,15 @@ def main():
     parser.add_argument("--task")
     parser.add_argument("--budget", type=int, default=1800)
     parser.add_argument("--since")
+    parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
+    parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
     args = parser.parse_args()
     root = args.root.resolve()
     cmd = args.command
     need(args.release is None or cmd in ("check", "status"), "release_option")
     need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
+    need(not (args.fingerprints and args.compare is not None), "module_options")
+    need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
     if cmd == "import-trace":
         return import_trace(root)
     if cmd == "select":
@@ -393,6 +397,12 @@ def main():
         from . import portfolio, context_check
     else:
         import portfolio, context_check
+    if cmd == "modules":
+        previous = None
+        if args.compare is not None:
+            previous = load(root, args.compare)
+            need(isinstance(previous, dict), "module_snapshot")
+        return portfolio.modules(root, load(root, args.input), fingerprints=args.fingerprints, previous=previous)
     if cmd == "status":
         release = text(root, "VERSION").strip() if args.release == "current" else args.release
         report = gate(root, release)

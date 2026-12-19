@@ -15,6 +15,24 @@ python -B scripts/lifecycle.py status
 - `select --input changes.json` 接受 `{"files":["src/api.py"]}`，按路径匹配，focus 保留测试编号，cases 按文件和标识去重。未映射、状态非 verified、缺实现或失效用例时 local=full。invalid 列出无效映射。标识仅做文本核对，必须实际执行用例。影响分析仍用 deploy/quality_gate.py --impact。不得用局部结果跳过已有门禁。复用已通过的结果前核对提交、环境、命令、输入和证据摘要。
 - 失败时仅分享用例 ID、首个错误和必要上下文。长日志留在本地，勿反复粘贴。成功只记录结论和证据位置。换任务或换会话先核对阻塞和适用规则。
 
+## 多模块规则变化
+
+在同一项目的可信工作副本内，准备 modules.json。例如两个模块共享根规则，另一个独立维护规则。
+
+```json
+{"mode":"standard","modules":[{"path":"apps/api","mode":"strict"},{"path":"apps/ui"},{"path":"tools/api","independent":true}]}
+```
+
+```text
+python -B scripts/lifecycle.py modules --input modules.json --fingerprints
+python -B scripts/lifecycle.py modules --input modules.json --compare rules-before.json
+```
+
+1. 第一次运行第一条命令，检查成功后在本机把完整 JSON 按 UTF-8 保存成项目内未提交的 rules-before.json。脚本不自动写文件。先读生效规则，后续同会话用第二条命令比较。两种选项互斥。升级前先确认 lifecycle.py 和 portfolio.py 配套，旧调用不加参数时仍返回原有的根和模块规则清单。
+2. 快照 module_rules_v1 按模块相对路径、根与模块治理强度、独立标志、规则路径顺序及文件原始字节摘要计算指纹。继承模式从根到模块逐级包含存在的 AGENTS.md，独立模式只用自身文件。每次重新读取，命令内共享规则只读一次。换行变化也会触发重读。快照含相对路径和指纹，留在本地。
+3. 差异 module_changes_v1 中 changed 为新增或改变的模块，removed 为移出清单的模块，reread 是变化模块当前适用的去重规则。删除规则时弃用旧内容。退出码 0 表示比较成功，仍须检查三个列表。核实后按第一条命令另存新快照，差异不能充当快照。
+4. 比较不验证快照来源、权限、源码或测试。只在同一工作副本使用可信快照。根 brief 的 unchanged 仅限交接。换项目、换会话、切换模块、缺少旧上下文、工具升级或比较失败时，查当前生效原文并重新建快照。始终遵守必读要求、授权和完整门禁。不得凭模块清单覆盖更高层级规则。
+
 ## 从需求到发布
 
 ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.md 留一个焦点，deploy/config/trace.json 绑定实际测试和审批。路线表放在文件最后，保持模板列序。每条验收点分配独立 TEST 编号，跨版本新验证用新编号，原始结果归档留证。旧项目先独立备份手改文件，在副本迁移。保留自定义路线正文在表头上方，避免将历史资料覆盖为模板。

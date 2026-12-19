@@ -13,6 +13,9 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_lifecycle.Lifecycle.test_module_fingerprints",
+    "test_lifecycle.Lifecycle.test_module_snapshot_boundaries",
+    "test_lifecycle.Lifecycle.test_module_snapshot_cli",
     "test_lifecycle.Lifecycle.test_efficiency_rules",
     "test_lifecycle.Lifecycle.test_efficiency_fingerprint",
     "test_lifecycle.Lifecycle.test_efficiency_select",

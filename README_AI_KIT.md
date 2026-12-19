@@ -6,7 +6,7 @@
 
 ## v7.0.0 迁移与登记变化
 
-新项目按 [路线和持续改进](templates/LIFECYCLE.md) 使用 $roadmap。项目根目录生成 ROADMAP.md 和 LIFECYCLE.md。日常运行 python -B scripts/lifecycle.py brief 获取当前任务，按需展开，失败时保留复现证据。套件本身使用 [同一协议](ROADMAP.md)。正式版本目录沿用 AegisFlowAIKiT-vX.Y.Z。
+新项目按 [路线和持续改进](templates/LIFECYCLE.md) 使用 $roadmap。项目根目录生成 ROADMAP.md 和 LIFECYCLE.md。日常运行 python -B scripts/lifecycle.py brief 获取当前任务，按需展开，失败时保留复现证据。多模块项目可用 [规则快照与对比](templates/LIFECYCLE.md#多模块规则变化) 定位需要重读的文件。套件本身使用 [同一协议](ROADMAP.md)。正式版本目录沿用 AegisFlowAIKiT-vX.Y.Z。
 
 从 v6.0.1 升级时，完整项目登记由 13 变为 15。接入前独立备份路线、反馈及未登记文件。原有 ROADMAP.md 保留手改，需人工迁移列名。使用 import-trace 从已有追溯清单起草路线。先在副本确认 check、status、生产审批、恢复及 CI 步骤。不要把已有 13/13 当成本版合格。新项目可从空路线表开始，生产审批前必须填实际记录。
 

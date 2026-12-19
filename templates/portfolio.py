@@ -51,20 +51,78 @@ def scopes(root, paths):
     need(result, "empty_scope")
 
 
-def modules(root, data):
+MODULE_SCOPE = "module_rules_v1"
+
+
+def module_rule_paths(name):
+    parts = name.split("/")
+    return ["/".join(parts[:i])+"/AGENTS.md" for i in range(1, len(parts)+1)]
+
+
+def module_changes(root, previous, current):
+    """Compare only with a full snapshot. Never treat a delta as a new baseline."""
+    need(isinstance(previous, dict) and previous.get("scope") == MODULE_SCOPE, "module_snapshot")
+    old = previous.get("modules")
+    need(isinstance(old, dict) and old and all(isinstance(n, str) for n in old), "module_snapshot")
+    scopes(root, old)
+    for name, row in old.items():
+        need(isinstance(row, dict) and row.get("mode") in MODES
+             and row.get("verify") == ["--module", name]
+             and isinstance(row.get("rules"), list) and row["rules"]
+             and isinstance(row.get("fingerprint"), str)
+             and re.fullmatch("[0-9a-f]{64}", row["fingerprint"]), "module_snapshot")
+        # Check historical paths lexically. A removed rule need not exist now.
+        rules = row["rules"]
+        candidates = module_rule_paths(name)
+        need(rules == [candidates[-1]] or
+             rules == ["AGENTS.md"]+[n for n in candidates if n in rules], "module_snapshot")
+    changed = sorted(name for name, row in current.items() if old.get(name) != row)
+    reread = list(dict.fromkeys(rule for name in changed for rule in current[name]["rules"]))
+    return dict(scope="module_changes_v1", changed=changed, removed=sorted(old.keys()-current.keys()),
+                reread=reread, full_gate_required=True)
+
+
+def modules(root, data, *, fingerprints=False, previous=None):
+    """Keep the original root/leaf listing unless rule tracking is requested."""
+    need(not (fingerprints and previous is not None), "module_options")
+    tracking = fingerprints or previous is not None
     children = data["modules"]
     scopes(root, [c["path"] for c in children])
     result = {}
+    digests = {}
+
+    def rule_digest(name):
+        # Shared ancestors are read only once per command, never across calls.
+        if name not in digests:
+            content = raw(root, name)
+            need(content.decode("utf-8-sig").strip(), "no_rules")
+            digests[name] = sha(content)
+        return digests[name]
+
     for c in children:
-        base = path(root, c["path"])
+        name = c["path"]
+        base = path(root, name)
         need(base.is_dir(), "module_missing")
         mode = c.get("mode", data["mode"])
+        need(mode in MODES and data["mode"] in MODES, "mode")
         need(MODES.index(mode) >= MODES.index(data["mode"]), "module_downgrade")
-        rules = [] if c.get("independent") is True else ["AGENTS.md"]
-        if path(base, "AGENTS.md").exists():
-            rules.append(c["path"]+"/AGENTS.md")
-        need(rules and all(text(root, n).strip() for n in rules), "no_rules")
-        result[c["path"]] = dict(mode=mode, rules=rules, verify=["--module", c["path"]])
+        independent = c.get("independent", False)
+        if tracking:
+            need(type(independent) is bool, "independent")
+        rules = [] if independent is True else ["AGENTS.md"]
+        candidates = module_rule_paths(name) if tracking and not independent else [name+"/AGENTS.md"]
+        rules.extend(n for n in candidates if path(root, n).exists())
+        need(rules, "no_rules")
+        entries = [(n, rule_digest(n)) for n in rules]
+        row = dict(mode=mode, rules=rules, verify=["--module", name])
+        if tracking:
+            identity = [MODULE_SCOPE, name, data["mode"], mode, independent, entries]
+            row["fingerprint"] = sha(json.dumps(identity, separators=(",", ":")).encode())
+        result[name] = row
+    if previous is not None:
+        return module_changes(root, previous, result)
+    if fingerprints:
+        return dict(scope=MODULE_SCOPE, modules=result)
     return dict(modules=result)
 
 

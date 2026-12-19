@@ -32,3 +32,6 @@
 |7.0.0|REQ-24|KIT-700C|verified|架构文档漂移使摘要失效|templates/lifecycle.py|TEST-24|tests/test_lifecycle.py#test_efficiency_fingerprint|
 |7.0.0|REQ-25|KIT-700C|verified|局部用例去重与失效回退|templates/lifecycle.py|TEST-25|tests/test_lifecycle.py#test_efficiency_select|
 |7.0.0|REQ-26|KIT-700C|verified|同口径计量及无样本未知|templates/lifecycle.py|TEST-26|tests/test_lifecycle.py#test_efficiency_metrics|
+|7.0.0|REQ-27|KIT-700E|verified|模块规则指纹绑定路径顺序内容和治理强度|templates/portfolio.py|TEST-27|tests/test_lifecycle.py#test_module_fingerprints|
+|7.0.0|REQ-28|KIT-700E|verified|隔离同名模块并拒绝无效快照|templates/portfolio.py|TEST-28|tests/test_lifecycle.py#test_module_snapshot_boundaries|
+|7.0.0|REQ-29|KIT-700E|verified|兼容旧调用并只读输出模块变化|templates/lifecycle.py|TEST-29|tests/test_lifecycle.py#test_module_snapshot_cli|

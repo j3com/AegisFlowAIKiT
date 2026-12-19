@@ -153,6 +153,105 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.modules(self.root, data)
 
+    def test_module_fingerprints(self):
+        for n in ("AGENTS.md", "apps/AGENTS.md", "apps/api/AGENTS.md", "tools/api/AGENTS.md"):
+            self.write(n, "private rule")
+        a = dict(path="apps/api", mode="strict")
+        b = dict(path="tools/api", mode="strict", independent=True)
+        data = dict(mode="standard", modules=[a, b])
+        legacy = p.modules(self.root, data)
+        self.assertEqual(legacy, {"modules":{
+            "apps/api":dict(mode="strict", rules=["AGENTS.md", "apps/api/AGENTS.md"], verify=["--module", "apps/api"]),
+            "tools/api":dict(mode="strict", rules=["tools/api/AGENTS.md"], verify=["--module", "tools/api"])}})
+        first = p.modules(self.root, data, fingerprints=True)
+        self.assertEqual(first["scope"], "module_rules_v1")
+        self.assertNotIn("private rule", json.dumps(first))
+        self.assertNotIn(str(self.root), str(first))
+        api = first["modules"]["apps/api"]
+        self.assertEqual(api["rules"], ["AGENTS.md", "apps/AGENTS.md", "apps/api/AGENTS.md"])
+        self.assertRegex(api["fingerprint"], "^[0-9a-f]{64}$")
+        data["modules"].reverse()
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], [])
+        (self.root/"apps/AGENTS.md").unlink()
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], ["apps/api"])
+        self.write("apps/AGENTS.md", "new parent")
+        delta = p.modules(self.root, data, previous=first)
+        self.assertEqual(delta["changed"], ["apps/api"])
+        self.assertEqual(delta["reread"], api["rules"])
+        self.assertTrue(delta["full_gate_required"])
+        self.write("apps/AGENTS.md", "private rule")
+        self.write("AGENTS.md", "root changed")
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], ["apps/api"])
+        self.write("AGENTS.md", "private rule")
+        self.write("tools/api/AGENTS.md", "other child")
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], ["tools/api"])
+        self.write("tools/api/AGENTS.md", "private rule")
+        a["independent"] = True
+        self.assertEqual(p.modules(self.root, data, previous=first)["reread"], ["apps/api/AGENTS.md"])
+        a["independent"] = False
+        a["mode"] = "standard"
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], ["apps/api"])
+        a["mode"] = "strict"
+        data["mode"] = "strict"
+        self.assertEqual(p.modules(self.root, data, previous=first)["changed"], ["apps/api", "tools/api"])
+
+    def test_module_snapshot_boundaries(self):
+        self.write("AGENTS.md", "parent")
+        for name in ("left/api", "right/api"):
+            (self.root/name).mkdir(parents=True)
+        data = dict(mode="standard", modules=[dict(path=x) for x in ("left/api", "right/api")])
+        with patch.object(p, "raw", wraps=p.raw) as reads:
+            snap = p.modules(self.root, data, fingerprints=True)
+            reads.assert_called_once_with(self.root, "AGENTS.md")
+        left, right = snap["modules"].values()
+        self.assertNotEqual(left["fingerprint"], right["fingerprint"])
+        self.write("AGENTS.md", "changed")
+        self.assertEqual(p.modules(self.root, data, previous=snap)["reread"], ["AGENTS.md"])
+        self.write("AGENTS.md", "parent")
+        data["modules"].pop()
+        self.write("third/api/AGENTS.md", "third")
+        data["modules"].append(dict(path="third/api"))
+        delta = p.modules(self.root, data, previous=snap)
+        self.assertEqual(delta["changed"], ["third/api"])
+        self.assertEqual(delta["removed"], ["right/api"])
+        self.assertNotIn("modules", delta)
+        for bad in (delta, {}, dict(snap, scope="handoff_only"), dict(snap, modules={}),
+                    dict(snap, modules={"../outside":left}), dict(snap, modules={"left/api":{}}),
+                    dict(snap, modules={"left/api":dict(left, rules=["../AGENTS.md"])}),
+                    dict(snap, modules={"left/api":dict(left, fingerprint="bad")})):
+            with self.assertRaises(ValueError):
+                p.modules(self.root, data, previous=bad)
+        self.write("left/AGENTS.md", "   ")
+        with self.assertRaises(ValueError):
+            p.modules(self.root, data, previous=snap)
+        for c in (dict(path="../tmp"), dict(path="third/api", mode="light"),
+                  dict(path="third/api", independent="false"), dict(path="left/api", independent=True)):
+            with self.assertRaises(ValueError):
+                p.modules(self.root, dict(data, modules=[c]), fingerprints=True)
+
+    def test_module_snapshot_cli(self):
+        self.write("AGENTS.md", "root")
+        self.write("api/AGENTS.md", "do not print")
+        self.write("modules.json", dict(mode="standard", modules=[dict(path="api")]))
+        def call(command, *args, ok=True):
+            result = subprocess.run([sys.executable, "-B", KIT/"templates/lifecycle.py", command,
+                                     "--input", "modules.json", *args], cwd=self.root, capture_output=True)
+            self.assertEqual(result.returncode, int(not ok), result.stderr)
+            self.assertNotIn(b"do not print", result.stdout)
+            self.assertNotIn(b"Traceback", result.stderr)
+            return json.loads(result.stdout)
+        self.assertEqual(set(call("modules")), {"modules"})
+        snap = call("modules", "--fingerprints")
+        self.write("snapshot.json", snap)
+        self.assertFalse(call("modules", "--compare", "snapshot.json")["changed"])
+        self.write("api/AGENTS.md", "changed")
+        self.assertEqual(call("modules", "--compare", "snapshot.json")["changed"], ["api"])
+        self.write("bad.json", None)
+        for value in ("bad.json", "missing.json", "../snapshot.json"):
+            self.assertEqual(call("modules", "--compare", value, ok=False)["status"], "FAIL")
+        call("brief", "--fingerprints", ok=False)
+        call("modules", "--fingerprints", "--compare", "snapshot.json", ok=False)
+
     def test_revisions(self):
         oid = self.git(self.root)
         self.assertEqual(p.revisions(self.root, dict(vcs="git", check=True))["revision"], oid)
