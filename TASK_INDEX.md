@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700E 模块规则复用验证 | 待执行 | [方案与验收](docs/tasks/KIT-700E.md) |
+| KIT-700F 多工具技能按需读取 | 待执行 | [任务](docs/tasks/KIT-700F.md) |
+| KIT-700E 模块规则复用验证 | 本地完成 | [记录](docs/verification/KIT-700E.md) · [归档](docs/archive/KIT-700E.md) |
 | KIT-700D 多模块续接边界 | 本地完成 | [隔离核对](docs/archive/KIT-700D.md) |
 | KIT-700C 同口径效率评估 | 本地完成，真实收益未知 | [结果](docs/verification/KIT-700C.md) · [归档](docs/archive/KIT-700C.md) |
 | KIT-700B 独立复核 | 本地完成 | [记录](docs/verification/KIT-700B.md) |
