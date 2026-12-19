@@ -105,6 +105,10 @@ def roadmap(root, release=None, trace=None, files=None, verify=True, document=No
     return rows
 
 
+NEGATIVE_RESULT = re.compile(
+    r"\b(?:fail(?:ed|ure)?|error|skip(?:ped)?|not[ _-]+(?:ok|pass(?:ed)?|run)|no[ _-]+pass)\b", re.I)
+
+
 def lessons(root, rows, release=None):
     name = "IMPROVEMENTS.json"
     records = load(root, name) if path(root, name).exists() else []
@@ -126,7 +130,7 @@ def lessons(root, rows, release=None):
             need(before != after and item["cause"].strip() and item["prevention"].strip()
                  and item["rollback"].strip() and marker and item["result"] == "PASS"
                  and any(re.search(r"\b(PASS|ok)\b", s) for s in matches)
-                 and not any(re.search(r"\b(FAIL|ERROR|FAILED|SKIP|skipped)\b", s, re.I) for s in matches),
+                 and not any(NEGATIVE_RESULT.search(s) for s in matches),
                  "feedback_regression")
         if state == "closed":
             need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())
@@ -153,20 +157,40 @@ def gate(root, release=None, trace=None):
 def brief(root, task, budget, since):
     need(512 <= budget <= 12000, "budget_range")
     docs = {n: text(root, n+".md") for n in ("AGENTS", "CONTEXT", "TASK_CONTEXT", "TASK_INDEX", "ROADMAP")}
-    focus = re.findall(r"(?m)^\s*[-*] \[ \] ((?:KIT|TASK)-[A-Za-z0-9._-]+)\b(.*)$", docs["TASK_CONTEXT"])
+    if __package__:
+        from . import context_check as context
+    else:
+        import context_check as context
+    current = context.outside_fences(docs["TASK_CONTEXT"])
+    focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", current)
     need(len(focus) == 1, "focus_count")
-    task = task or focus[0][0]
-    need(re.fullmatch(r"(TASK|KIT)-[A-Za-z0-9._-]+", task), "task_id")
-    index = [s for s in docs["TASK_INDEX"].splitlines() if re.match(r"^\|\s*"+task+r"(?![\w-])", s)]
-    need(len(index) == 1, "unknown_or_duplicate_task")
-    need(not any(s.strip() in ("已完成", "已关闭", "已取消", "已归档", "closed", "done")
-                 for s in index[0].split("|")), "closed_task")
+    active = context.TASK.match(focus[0].lstrip("`* "))
+    need(active, "missing_focus_id")
+    task = task or active[1]
+    need(context.TASK.fullmatch(task), "task_id")
+    index = {}
+    column = 2
+    for line in context.outside_fences(docs["TASK_INDEX"]).splitlines():
+        if not line.strip().startswith("|"):
+            continue
+        cells = [x.strip() for x in line.strip().strip("|").split("|")]
+        match = context.TASK.search(cells[0])
+        if not match:
+            column = next((i for i, label in enumerate(cells) if label.casefold() in ("状态", "status")), column)
+        elif match[1] in (task, active[1]):
+            need(match[1] not in index, "unknown_or_duplicate_task")
+            need(column >= len(cells) or cells[column].casefold() not in context.CLOSED, "closed_task")
+            index[match[1]] = line
+    need(task in index and active[1] in index, "unknown_or_duplicate_task")
+    for entry in re.findall(r"(?m)^[ \t]*[-*] \[[xX]\][ \t]+(.+)$", current):
+        done = context.TASK.match(entry.lstrip("`* "))
+        need(not done or done[1] != active[1], "completed_focus")
     rows = roadmap(root, verify=False, document=docs["ROADMAP"])
     notes = lessons(root, rows)
-    fingerprint = sha(json.dumps([docs, notes, task, budget], sort_keys=True).encode())
+    fingerprint = sha(json.dumps(["brief-v2", docs, notes, task, budget], sort_keys=True).encode())
     if fingerprint == since:
         return dict(unchanged=True, scope="handoff_only", fingerprint=fingerprint)
-    lines = [index[0], "当前焦点 "+"".join(focus[0]), "先读 AGENTS.md，另核对授权、源码与验证证据。"]
+    lines = [index[task], "当前焦点 "+focus[0], "先读 AGENTS.md，另核对授权、源码与验证证据。"]
     relevant = {r["implementation"] for r in rows.values() if r["task"] == task and r["implementation"]}
     lines += [k+" "+n["hint"] for k, n in notes.items()
               if n["task"] == task or rows[n["test"]]["implementation"] in relevant]
@@ -222,7 +246,7 @@ def propose(root, data):
     for test, row in rows.items():
         marker = row["case"].partition("#")[2]
         if not marker or not any(re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", line)
-                                 and re.search(r"\b(?:FAIL|ERROR|FAILED)\b", line)
+                                 and NEGATIVE_RESULT.search(line)
                                  for line in report.splitlines()):
             continue
         if any(n["test"] == test and n["state"] != "closed" for n in existing.values()):

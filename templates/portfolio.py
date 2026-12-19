@@ -154,16 +154,20 @@ def revisions(root, data):
         info = info_xml.findall("entry")
         need(info and len({e.attrib["revision"] for e in info}) == 1, "mixed_revision")
         head = info[0].attrib["revision"]
-        need(head.isdecimal(), "svn_revision")
+        need(re.fullmatch(r"0|[1-9][0-9]*", head), "svn_revision")
         changes = [e.attrib["path"] for e in status_xml.iter("entry")]
         # No network access. The caller exports svn log -v --xml separately.
         report = xml(text(root, data["log"]))
+        need(report.tag == "log", "svn_log")
         base = int(data.get("base", int(head)-1))
+        seen = set()
         for e in report.findall("logentry"):
             oid = e.attrib["revision"]
+            need(re.fullmatch(r"[1-9][0-9]*", oid) and oid not in seen, "svn_revision")
+            seen.add(oid)
             need(base < int(oid) <= int(head), "svn_range")
             files = [p.text for p in e.findall("paths/path")]
-            need(files, "svn_verbose_log_required")
+            need(files and all(files), "svn_verbose_log_required")
             log.append((oid, e.findtext("msg", ""), files))
         need(log and head in {x[0] for x in log}, "svn_log_incomplete")
     records = []
@@ -280,6 +284,18 @@ def trace(root, data):
     if history:
         need(history["revision"] == rev["revision"], "stale_history")
     matrix, gaps, reverse = {}, [], {}
+
+    # Unrelated local files need not invalidate an otherwise bound trace.
+    def normalized(name):
+        return os.path.normcase(os.path.normpath(name))
+
+    changed = {normalized(f) for f in rev["changes"]}
+
+    def dirty(name):
+        target = normalized(name)
+        return any(target == c or target.startswith(c + os.sep) for c in changed)
+
+    dirty_inputs = set()
     inherited = data.get("inherited", {})
     need(isinstance(inherited, dict) and inherited.keys() <= {
         k for k, row in rows.items() if row["version"] == data["version"]}, "unknown_inheritance")
@@ -295,9 +311,13 @@ def trace(root, data):
         matrix[k] = dict(**r, commits=hits, events=events)
         for ref in events + [c["revision"] for c in hits]:
             reverse.setdefault(ref, []).append(k)
-        if not hits or r["status"] != "verified":
+        inputs = ("ROADMAP.md", "VERSION", r["implementation"], r["case"].partition("#")[0])
+        modified = {f for f in inputs if f and dirty(f)}
+        dirty_inputs.update(modified)
+        if modified or not hits or r["status"] != "verified":
             gaps.append(k)
     need(matrix, "no_trace")
     risks = history["risks"] if history else []
     return dict(matrix=matrix, reverse=reverse, gaps=gaps, risks=risks, changes=rev["changes"],
+                dirty_inputs=sorted(dirty_inputs),
                 status="FAIL" if gaps or risks else "PASS")

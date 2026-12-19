@@ -10,7 +10,7 @@ python -B scripts/lifecycle.py check
 python -B scripts/lifecycle.py status
 ```
 
-- 先读生效的 AGENTS.md。brief 从 TASK_CONTEXT.md 唯一未完成项读取任务，返回索引行、下一步、相关改进和路线。可指定 --task TASK-3。--budget 限制正文字符数，取 512 至 12000。仅当本会话仍有之前的摘要时，传 --since 上次 fingerprint。unchanged 仅表示交接资料可复用。它不会缓存源代码或审批。truncated、阻塞、授权、版本、接口和风险有疑问时按需打开原文。不要仅凭摘要作出高风险决策。
+- 先读生效的 AGENTS.md。brief 从 TASK_CONTEXT.md 唯一未完成项读取任务，返回索引行、下一步、相关改进和路线。可指定 --task TASK-3。--budget 限制正文字符数，取 512 至 12000。仅当本会话仍有之前的摘要时，传 --since 上次 fingerprint。unchanged 仅表示交接资料可复用。它不会缓存源代码或审批。truncated、阻塞、授权、版本、接口和风险有疑问时按需打开原文。不要仅凭摘要作出高风险决策。摘要排除 Markdown 代码块中的交接示例，按状态列表头判断已关闭任务。升级检查器后先重新生成一次摘要。
 - check 检查路线和改进记录。status 同时运行严格交接并可汇总阶段证据。未接入业务阶段时显示 unrecorded。正常的开发中状态允许存在未完成路线，按 pending 查看。
 - `select --input changes.json` 接受 `{"files":["src/api.py"]}`，按路径返回优先运行的用例，未映射时建议完整回归。影响分析仍用 deploy/quality_gate.py --impact。不得用局部结果跳过已有门禁。复用已通过的结果前核对提交、环境、命令、输入和证据摘要。
 - 失败时仅分享用例 ID、首个错误和必要上下文。长日志留在本地，勿反复粘贴。成功只记录结论和证据位置。换任务或换会话先核对阻塞和适用规则。
@@ -33,7 +33,7 @@ ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.
 证据引用统一使用 `{"file":"docs/verification/run.txt","sha256":"原始字节的64位小写摘要"}`。引用必须在根目录内，禁止链接，每份不超过 16 MiB。用 git 属性固定证据换行，敏感证据只保留已审核的脱敏摘录。用 `python -c "import hashlib,pathlib;print(hashlib.sha256(pathlib.Path('docs/verification/run.txt').read_bytes()).hexdigest())"` 取值。摘要用来检测变化，审核人的真实性须通过独立来源核实。
 
 1. `propose --input failure.json` 输入含 owner 和 before 证据引用。日志行包含用例标识及 FAIL、FAILED 或 ERROR 时生成草稿，跳过同用例未关闭记录。工具只输出草稿。用户反馈也可人工录入。核实后将记录合并到根目录 IMPROVEMENTS.json 数组。每项含 id 如 FIX-1、test 如 TEST-4、owner、symptom、before、state=open。复发建新编号，保留原结论。
-2. 复现后补防复发用例，修订代码或项目规范。更新 state=review，填 cause、prevention、rollback、after 证据和 result=PASS。新报告须有同用例标识与 PASS 或 ok，不能同时有失败、错误或跳过。独立复核后再填 reviewer、review 证据并转 closed。未关闭问题阻止对应版本发布。brief 对同任务或同实现文件显示提示。项目经验默认留在本地，跨项目抽象需脱敏和单独授权。
+2. 复现后补防复发用例，修订代码或项目规范。更新 state=review，填 cause、prevention、rollback、after 证据和 result=PASS。新报告须有同用例标识与 PASS 或 ok，不能同时有失败、错误或跳过。not ok、NOT PASS、NOT RUN 等否定判定会阻断关闭。独立复核后再填 reviewer、review 证据并转 closed。未关闭问题阻止对应版本发布。brief 对同任务或同实现文件显示提示。项目经验默认留在本地，跨项目抽象需脱敏和单独授权。
 3. `metrics --input samples.json` 比较真实工具计量。同一模型、验收范围、同任务成功样本成对记录。每项 task 唯一。before 与 after 均含 model、scope、passed=true、input_tokens、output_tokens、minutes、reads，计数为非负整数。根对象为 samples 数组。saved 是前减后，负数意味着开销增加。没有精确计量时只报字符数和读取次数，不推算 token 或节省工时。
 
 ## 按需启用的专项检查
@@ -49,7 +49,7 @@ ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.
 |claims|tasks 数组每项 id、owner、branch、paths、needs、state。claimed 到 reviewed 再到 merged，后两者要 reviewer 和 review 证据。先同步同一份任务清单，按 ready 合并。此为冲突检查，无分布式锁。|
 |dependencies|lock 为 npm package-lock v2/3 路径，可选 previous。licenses 为允许值数组。scan 证据 JSON 含 lock 摘要、tool、result=PASS、findings 空数组。变更须有 approval 证据 JSON，含 lock 摘要、changes 排序包路径、reviewer、result=approved。输出 CycloneDX 组件清单。扫描器由项目运行并转换报告，不联网查漏洞。|
 |recovery|backup、restored_data 分别引用备份与隔离恢复文件。checkpoint、failure、restored、retain_until 使用带时区 ISO 时间，rpo 和 rto 为秒，custodian 为保管人。receipt 引用含 site、reviewer、result=PASS、sha256 备份摘要及 restored 的验收 JSON。核对数据和时间，不操作真实服务。|
-|trace|在 revisions 参数外给 version，可加下节事件。SVN 须明示 prefix 如 /trunk/app。提交 ID 与实现路径联合匹配，返回按 TEST 编号的矩阵、反向索引和缺口。仅覆盖所选提交范围，不能证明代码语义或现场行为。|
+|trace|在 revisions 参数外给 version，可加下节事件。SVN 须明示 prefix 如 /trunk/app。提交 ID 与实现路径联合匹配，返回按 TEST 编号的矩阵、反向索引和缺口。仅覆盖所选提交范围。已报告的本地修改涉及版本、路线、实现或用例时列入 dirty_inputs 并拒绝通过。SVN 修订号不能重复。导出 XML 仅代表导出时的状态，核实当前改动请用本机工作副本。|
 
 对范围内没有对应修改的 Git 历史功能，可以在 trace 输入指定完整 base 和 inherited 对象，将 TEST 编号映射到基线中最后一次修改该实现文件的非合并提交全长 ID。仅当它确实位于基线历史、文件对象与基线及当前提交一致、范围内没有重新修改该路径时才返回 inherited=true。需要完整历史，独立复核需求语义和实际测试。不要用继承掩盖新改动缺失的任务编号。
 

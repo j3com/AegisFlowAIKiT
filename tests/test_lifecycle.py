@@ -41,8 +41,63 @@ class Lifecycle(unittest.TestCase):
         run("add", "VERSION")
         run("commit", "-qm", "chore: initial version")
         run("add", "main.py")
+        if root == self.root:
+            run("add", "ROADMAP.md", "test.py")
         run("commit", "-qm", "feat: REQ-1 TASK-1")
         return run("rev-parse", "HEAD")
+
+    def test_trace_dirty_source(self):
+        self.git(self.root)
+        plan = dict(vcs="git", version="1.0.0")
+        self.write("main.py", "value=0")
+        result = p.trace(self.root, plan)
+        self.assertIn("main.py", result["changes"])
+        self.assertEqual(result["dirty_inputs"], ["main.py"])
+        self.write("main.py", "value=1")
+        self.write("test.py", "def test_ok(): assert False")
+        self.assertEqual(p.trace(self.root, plan)["dirty_inputs"], ["test.py"])
+        self.assertEqual(result["status"], "FAIL")
+
+    def test_svn_revision_identity(self):
+        self.write("info.xml", '<info><entry revision="21"/></info>')
+        self.write("status.xml", '<status><target path="."/></status>')
+        data = dict(vcs="svn", info="info.xml", status="status.xml", log="log.xml",
+                    version="1.0.0", prefix="/app", check=True)
+        row = '<logentry revision="21"><paths><path>/app/main.py</path></paths><msg>fix: TASK-1</msg></logentry>'
+        self.write("log.xml", "<log>"+row+row+"</log>")
+        with self.assertRaisesRegex(ValueError, "svn_revision"):
+            p.trace(self.root, data)
+        self.write("log.xml", "<log>"+row+"</log>")
+        self.write("status.xml", '<status><target path="."><entry path="main.py"/></target></status>')
+        self.assertEqual(p.trace(self.root, data)["status"], "FAIL")
+
+    def test_feedback_negative_verdict(self):
+        tap = self.write("tap.txt", "not ok 1 - test_ok")
+        self.assertEqual(len(lc.propose(self.root, dict(owner="dev", before=tap))["drafts"]), 1)
+        for verdict in ("not ok 1 - test_ok", "test_ok NOT PASS", "test_ok NO PASS", "test_ok FAIL\ntest_ok ok"):
+            with self.subTest(verdict=verdict):
+                item = dict(id="FIX-1", owner="dev", test="TEST-1", before=self.write("before", "FAIL"),
+                            symptom="error", state="closed", after=self.write("after", verdict),
+                            cause="wrong", prevention="check", rollback="restore", result="PASS",
+                            reviewer="qa", review=self.write("review", "reviewed"))
+                self.write("IMPROVEMENTS.json", [item])
+                with self.assertRaisesRegex(ValueError, "feedback_regression"):
+                    lc.gate(self.root, "1.0.0")
+
+    def test_brief_index_parity(self):
+        self.write("AGENTS.md", "rules")
+        self.write("CONTEXT.md", "<!-- handoff-phase: source -->")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 repair\n```\n- [ ] TASK-2 example\n```")
+        self.write("TASK_INDEX.md", "|编号|目标|状态|详情|\n|TASK-1|done|active|docs|")
+        self.assertIn("repair", lc.brief(self.root, None, 512, None)["summary"])
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 repair")
+        self.write("TASK_INDEX.md", "|编号|目标|状态|详情|\n|TASK-1|repair|Completed|docs|")
+        with self.assertRaisesRegex(ValueError, "closed_task"):
+            lc.brief(self.root, None, 512, None)
+        self.write("TASK_INDEX.md", "|编号|目标|状态|详情|\n|TASK-1|repair|active|docs|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 repair\n- [ ] another task")
+        with self.assertRaisesRegex(ValueError, "focus_count"):
+            lc.brief(self.root, None, 512, None)
 
     def test_roadmap(self):
         self.assertEqual(lc.gate(self.root, "1.0.0")["items"], 1)
@@ -304,6 +359,7 @@ class Lifecycle(unittest.TestCase):
         def git(*args):
             return subprocess.check_output(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
                                             *args], cwd=self.root).decode().strip()
+        self.write("test.py", "def test_ok(): assert True")
         git("add", "test.py")
         git("commit", "-qm", "test: TASK-1 coverage")
         plan = dict(vcs="git", base=base, version="1.0.0")
