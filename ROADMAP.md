@@ -28,3 +28,7 @@
 |7.0.0|REQ-20|KIT-700|verified|7.0.0 路线随项目接入并阻断遗漏|templates/lifecycle.py|TEST-20|tests/test_lifecycle.py#test_roadmap|
 |7.0.0|REQ-21|KIT-700|verified|7.0.0 复现到纠正及防复发|templates/lifecycle.py|TEST-21|tests/test_lifecycle.py#test_improve|
 |7.0.0|REQ-22|KIT-700|verified|7.0.0 限长续接与未变去重|templates/lifecycle.py|TEST-22|tests/test_lifecycle.py#test_brief|
+|7.0.0|REQ-23|KIT-700C|verified|精简项目规范并保留门禁与技能入口|common/kit.py|TEST-23|tests/test_lifecycle.py#test_efficiency_rules|
+|7.0.0|REQ-24|KIT-700C|verified|架构文档漂移使摘要失效|templates/lifecycle.py|TEST-24|tests/test_lifecycle.py#test_efficiency_fingerprint|
+|7.0.0|REQ-25|KIT-700C|verified|局部用例去重与失效回退|templates/lifecycle.py|TEST-25|tests/test_lifecycle.py#test_efficiency_select|
+|7.0.0|REQ-26|KIT-700C|verified|同口径计量及无样本未知|templates/lifecycle.py|TEST-26|tests/test_lifecycle.py#test_efficiency_metrics|

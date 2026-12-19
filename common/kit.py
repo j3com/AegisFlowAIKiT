@@ -130,16 +130,11 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
         if name:
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
-## 任务与验证
-使用 $roadmap 核对 ROADMAP.md 与反馈，日常先运行 python -B scripts/lifecycle.py brief。
-读取 TASK_INDEX.md 和当前任务详情。用 $task-plan 拆解任务，$project-audit 检查完整性，
-$regression-check 核查回归，$release-check 预检发版。任务结束前更新索引、证据和未验证范围。
-跨模块变更用 $change-impact 核对影响范围，交接前用 $context-check 检查任务状态与下一步。
+## 流程
+先运行 python -B scripts/lifecycle.py brief，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开专项材料，强制检查照常执行。
+$task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
 
-## 正式构建、实施与交付
-阅读 deploy/README_DEPLOY.md。$release-build 构建并核对版本与摘要，$deploy 生成或执行实施计划，
-$deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户交付内容。
-部署前确认授权范围、具体环境、恢复条件和数据保留策略。真实动作、数据库迁移和外部发布需要单独核实。
+发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。
 """
     rules += f"\n## 项目治理与界面场景\n治理强度 {governance}，界面类型 {ui_profile}。{UI[ui_profile]}\n"
     rules += template("conduct.md")

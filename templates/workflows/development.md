@@ -4,7 +4,7 @@
 
 ## 按任务减少重复工作
 
-先按 AGENTS.md 调用 $roadmap 和 scripts/lifecycle.py brief。范围明确时只打开相关需求、实现、用例和复盘。用 select 推荐局部用例，未覆盖范围回到完整验证。修复后把最小复现与防复发用例关联到 ROADMAP.md，按项目根目录 LIFECYCLE.md 独立复核。优先看失败摘要，不重复传输长日志。不可省略强制检查。
+先按 AGENTS.md 调用 $roadmap 和 scripts/lifecycle.py brief。范围明确时只打开相关需求、实现、用例和复盘。用 select 的 cases 去重，local=full 时执行完整验证。比较改进效果用 metrics 同时核对输入、输出、读取、返工与工时，缺数据保持未知。修复后把最小复现与防复发用例关联到 ROADMAP.md，按项目根目录 LIFECYCLE.md 独立复核。优先看失败摘要，不重复传输长日志。不可省略强制检查。
 
 ## 开始前
 

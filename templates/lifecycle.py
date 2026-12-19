@@ -64,6 +64,12 @@ def version(v):
 HEADER = "|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|"
 
 
+def has_case(read, implementation, case):
+    source, _, marker = case.partition("#")
+    return bool(marker and read(implementation).strip() and
+                re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", read(source)))
+
+
 def roadmap(root, release=None, trace=None, files=None, verify=True, document=None):
     def read(name):
         path(root, name)
@@ -87,10 +93,8 @@ def roadmap(root, release=None, trace=None, files=None, verify=True, document=No
         need(re.fullmatch(r"REQ-[A-Za-z0-9._-]+", req) and re.fullmatch(r"(TASK|KIT)-[A-Za-z0-9._-]+", task)
              and re.fullmatch(r"TEST-[A-Za-z0-9._-]+", test) and test not in rows and ac
              and status in ("planned", "active", "blocked", "verified"), "roadmap_row_"+str(number))
-        source, _, marker = case.partition("#")
         if verify and status == "verified":
-            need(read(impl).strip() and marker and re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)",
-                 read(source)), "missing_case_"+test)
+            need(has_case(read, impl, case), "missing_case_"+test)
         if release and version(v) <= version(release):
             need(status == "verified", "outstanding_"+test)
         rows[test] = dict(version=v, requirement=req, task=task, status=status,
@@ -157,6 +161,8 @@ def gate(root, release=None, trace=None):
 def brief(root, task, budget, since):
     need(512 <= budget <= 12000, "budget_range")
     docs = {n: text(root, n+".md") for n in ("AGENTS", "CONTEXT", "TASK_CONTEXT", "TASK_INDEX", "ROADMAP")}
+    if path(root, "ARCHITECTURE.md").exists():
+        docs["ARCHITECTURE"] = text(root, "ARCHITECTURE.md")
     if __package__:
         from . import context_check as context
     else:
@@ -187,7 +193,7 @@ def brief(root, task, budget, since):
         need(not done or done[1] != active[1], "completed_focus")
     rows = roadmap(root, verify=False, document=docs["ROADMAP"])
     notes = lessons(root, rows)
-    fingerprint = sha(json.dumps(["brief-v2", docs, notes, task, budget], sort_keys=True).encode())
+    fingerprint = sha(json.dumps(["brief-v3", docs, notes, task, budget], sort_keys=True).encode())
     if fingerprint == since:
         return dict(unchanged=True, scope="handoff_only", fingerprint=fingerprint)
     lines = [index[task], "当前焦点 "+focus[0], "先读 AGENTS.md，另核对授权、源码与验证证据。"]
@@ -261,21 +267,43 @@ def propose(root, data):
 def metrics(data):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
-    keys = ("input_tokens", "output_tokens", "minutes", "reads")
-    totals = {side:dict.fromkeys(keys, 0) for side in ("before", "after")}
-    need(samples and len({s["task"] for s in samples}) == len(samples), "sample_tasks")
+    source = data.get("source", "unspecified")
+    need(source in ("unspecified", "synthetic", "measured"), "sample_source")
+    need(isinstance(samples, list), "sample_format")
+    if not samples:
+        return dict(samples=0, source="unknown", before=None, after=None, saved=None)
+
+    tasks = set()
+    keys = ["input_tokens", "output_tokens", "minutes", "reads"]
+    sides = ("before", "after")
+    for optional in ("cached_input_tokens", "rework"):
+        if any(optional in s[side] for s in samples for side in sides):
+            keys.append(optional)
+    totals = {side:dict.fromkeys(keys, 0) for side in sides}
     for s in samples:
-        for side in totals:
+        need(s.get("source", source) == source, "mixed_source")
+        task = s["task"].strip()
+        need(task and task not in tasks, "sample_tasks")
+        tasks.add(task)
+        baseline = s["before"]
+        fields = ["model", "scope"]
+        if source == "measured" or any("acceptance" in s[side] for side in sides):
+            fields.append("acceptance")
+        for side in sides:
             point = s[side]
-            need(point["passed"] is True and point["model"] == s["before"]["model"]
-                 and point["scope"] == s["before"]["scope"] and point["model"].strip()
-                 and point["scope"].strip(), "incomparable")
+            need(point["passed"] is True and all(point.get(k) == baseline.get(k)
+                 and isinstance(point.get(k), str) and point[k].strip() for k in fields), "incomparable")
             for key in keys:
-                value = point[key]
+                value = point.get(key)
                 need(type(value) is int and value >= 0, "counter")
                 totals[side][key] += value
-    return dict(samples=len(samples), **totals,
-                saved={k:totals["before"][k]-totals["after"][k] for k in keys})
+            need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
+    for total in totals.values():
+        total["total_tokens"] = total["input_tokens"] + total["output_tokens"]
+        if "cached_input_tokens" in total:
+            total["uncached_input_tokens"] = total["input_tokens"] - total["cached_input_tokens"]
+    return dict(samples=len(samples), source=source, **totals,
+                saved={k:totals["before"][k]-totals["after"][k] for k in totals["before"]})
 
 
 def import_trace(root):
@@ -303,17 +331,34 @@ def import_trace(root):
 def select_tests(root, data):
     """Narrow local feedback only. Never modify CI or the required release plan."""
     rows = roadmap(root, verify=False)
-    changes = set(data["files"])
-    need(changes, "no_changes")
-    hits, mapped = {}, set()
+    files = data["files"]
+    need(isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files),
+         "no_changes")
+    changes = set(files)
+    hits, mapped, invalid = {}, set(), []
+    documents = {}
+
+    def read(name):
+        if name not in documents:
+            documents[name] = text(root, name)
+        return documents[name]
+
     for test, row in rows.items():
         overlap = changes & {row["implementation"], row["case"].partition("#")[0]}
-        if overlap:
+        if not overlap:
+            continue
+        mapped.update(overlap)
+        try:
+            valid = row["status"] == "verified" and has_case(read, row["implementation"], row["case"])
+        except (OSError, ValueError, RuntimeError):
+            valid = False
+        if valid:
             hits[test] = row["case"]
-            mapped.update(overlap)
+        else:
+            invalid.append(test)
     gaps = sorted(changes - mapped)
-    return dict(focus=hits, unmapped=gaps, local="full" if gaps or not all(hits.values())
-                else "targeted", full_gate_required=True)
+    return dict(focus=hits, cases=sorted(set(hits.values())), unmapped=gaps, invalid=invalid,
+                local="full" if gaps or invalid or not hits else "targeted", full_gate_required=True)
 
 
 def main():

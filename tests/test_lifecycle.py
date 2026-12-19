@@ -299,6 +299,83 @@ class Lifecycle(unittest.TestCase):
         self.write("IMPROVEMENTS.json", drafts)
         self.assertFalse(lc.propose(self.root, data)["drafts"])
 
+    def test_efficiency_rules(self):
+        target = self.root/"sample"
+        subprocess.check_output([sys.executable, "-B", KIT/"init_ai_kit.py", "--project-root", target,
+                                 "--stack", "general", "--all", "--skill-policy", "local"])
+        rules = (target/"AGENTS.md").read_text("utf8")
+        for marker in ("CONTEXT.md", "TASK_CONTEXT.md", "TASK_INDEX.md", "ARCHITECTURE.md",
+                       "VERIFICATION_CHEATSHEET.md", "ROADMAP.md", "L4", "授权", "手改", "恢复",
+                       "不得", "阈值", "客户签收", "Conventional Commits", "降级", "最小权限",
+                       "deploy/README_DEPLOY.md", "证据", "未执行", "按需", "强制"):
+            self.assertIn(marker, rules)
+        for skill in (target/".agents/skills").iterdir():
+            self.assertIn("$"+skill.name, rules)
+        self.assertLessEqual(len(rules), 2200)
+
+    def test_efficiency_fingerprint(self):
+        for name in ("AGENTS", "CONTEXT", "ARCHITECTURE"):
+            self.write(name+".md", "old")
+        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        first = lc.brief(self.root, None, 512, None)
+        self.write("ARCHITECTURE.md", "new")
+        updated = lc.brief(self.root, None, 512, first["fingerprint"])
+        self.assertNotIn("unchanged", updated)
+        self.assertTrue(lc.brief(self.root, None, 512, updated["fingerprint"])["unchanged"])
+        (self.root/"ARCHITECTURE.md").unlink()
+        self.assertNotIn("unchanged", lc.brief(self.root, None, 512, updated["fingerprint"]))
+
+    def test_efficiency_select(self):
+        self.write("test.py", "def test_ok_old(): pass")
+        def select():
+            result = lc.select_tests(self.root, {"files":["main.py", "main.py"]})
+            self.assertTrue(result["full_gate_required"])
+            return result
+        self.assertEqual(select()["local"], "full")
+        self.write("test.py", "def test_ok(): pass")
+        self.write("ROADMAP.md", self.route+self.route.splitlines()[-1].replace("TEST-1", "TEST-2")+"\n")
+        self.assertEqual(select()["cases"], ["test.py#test_ok"])
+        self.assertEqual(len(select()["focus"]), 2)
+        for change in (self.route.replace("verified", "blocked"),
+                       self.route.replace("test.py", "gone.py"), self.route.replace("test.py", "../x")):
+            self.write("ROADMAP.md", change)
+            self.assertEqual(select()["local"], "full")
+        with self.assertRaises(ValueError):
+            lc.select_tests(self.root, {"files":"main.py"})
+
+    def test_efficiency_metrics(self):
+        point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4, cached_input_tokens=20,
+                     rework=1, passed=True, model="test", scope="same", acceptance="suite-v1")
+        sample = dict(before=point, after=dict(point, input_tokens=100, output_tokens=220,
+                      rework=2, cached_input_tokens=60), task="TASK-1")
+        result = lc.metrics(dict(samples=[sample], source="synthetic"))
+        self.assertEqual(result["source"], "synthetic")
+        self.assertEqual(result["saved"]["total_tokens"], -20)
+        self.assertEqual(result["saved"]["uncached_input_tokens"], 140)
+        self.assertEqual(result["saved"]["rework"], -1)
+        self.assertEqual(lc.metrics(dict(samples=[]))["saved"], None)
+        self.assertEqual(lc.metrics(dict(samples=[sample]))["source"], "unspecified")
+        self.assertEqual(lc.metrics(dict(samples=[sample], source="measured"))["source"], "measured")
+        for change in (dict(acceptance="different"), dict(scope="changed"), dict(model="other"),
+                       dict(cached_input_tokens=101), dict(rework=True), dict(acceptance=" ")):
+            with self.assertRaises(ValueError):
+                lc.metrics(dict(source="measured", samples=[dict(sample, after=dict(sample["after"], **change))]))
+        with self.assertRaises(ValueError):
+            lc.metrics(dict(source="measured", samples=[dict(sample, source="synthetic")]))
+        with self.assertRaises(ValueError):
+            legacy = {k:v for k,v in point.items() if k != "acceptance"}
+            lc.metrics(dict(source="measured", samples=[dict(sample, before=legacy, after=legacy)]))
+        for field in ("rework", "cached_input_tokens", "acceptance"):
+            after = sample["after"].copy()
+            del after[field]
+            with self.assertRaises(ValueError):
+                lc.metrics(dict(source="measured", samples=[dict(sample, after=after)]))
+        with self.assertRaises(ValueError):
+            lc.metrics(dict(samples=[dict(sample, task=" ")]))
+        with self.assertRaises(ValueError):
+            lc.metrics(dict(samples=[sample, dict(sample, task="TASK-1 ")]))
+
     def test_metrics(self):
         point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4,
                      passed=True, model="test", scope="same")

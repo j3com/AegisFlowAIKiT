@@ -10,9 +10,9 @@ python -B scripts/lifecycle.py check
 python -B scripts/lifecycle.py status
 ```
 
-- 先读生效的 AGENTS.md。brief 从 TASK_CONTEXT.md 唯一未完成项读取任务，返回索引行、下一步、相关改进和路线。可指定 --task TASK-3。--budget 限制正文字符数，取 512 至 12000。仅当本会话仍有之前的摘要时，传 --since 上次 fingerprint。unchanged 仅表示交接资料可复用。它不会缓存源代码或审批。truncated、阻塞、授权、版本、接口和风险有疑问时按需打开原文。不要仅凭摘要作出高风险决策。摘要排除 Markdown 代码块中的交接示例，按状态列表头判断已关闭任务。升级检查器后先重新生成一次摘要。
+- 先读生效的 AGENTS.md。brief 从 TASK_CONTEXT.md 唯一未完成项读取任务，返回索引行、下一步、相关改进和路线。可指定 --task TASK-3。--budget 限制正文字符数，取 512 至 12000。仅当本会话仍有之前的摘要时，传 --since 上次 fingerprint。unchanged 仅表示交接资料可复用。它不会缓存源代码或审批。truncated、阻塞、授权、版本、接口和风险有疑问时按需打开原文。不要仅凭摘要作出高风险决策。摘要排除 Markdown 代码块中的交接示例，按状态列表头判断已关闭任务。指纹覆盖根目录 AGENTS、CONTEXT、TASK_CONTEXT、TASK_INDEX、ROADMAP、存在的 ARCHITECTURE 文档和关联反馈摘要。首次使用、新会话或升级后重新生成，不能省略必读文件。
 - check 检查路线和改进记录。status 同时运行严格交接并可汇总阶段证据。未接入业务阶段时显示 unrecorded。正常的开发中状态允许存在未完成路线，按 pending 查看。
-- `select --input changes.json` 接受 `{"files":["src/api.py"]}`，按路径返回优先运行的用例，未映射时建议完整回归。影响分析仍用 deploy/quality_gate.py --impact。不得用局部结果跳过已有门禁。复用已通过的结果前核对提交、环境、命令、输入和证据摘要。
+- `select --input changes.json` 接受 `{"files":["src/api.py"]}`，按路径匹配，focus 保留测试编号，cases 按文件和标识去重。未映射、状态非 verified、缺实现或失效用例时 local=full。invalid 列出无效映射。标识仅做文本核对，必须实际执行用例。影响分析仍用 deploy/quality_gate.py --impact。不得用局部结果跳过已有门禁。复用已通过的结果前核对提交、环境、命令、输入和证据摘要。
 - 失败时仅分享用例 ID、首个错误和必要上下文。长日志留在本地，勿反复粘贴。成功只记录结论和证据位置。换任务或换会话先核对阻塞和适用规则。
 
 ## 从需求到发布
@@ -34,7 +34,24 @@ ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.
 
 1. `propose --input failure.json` 输入含 owner 和 before 证据引用。日志行包含用例标识及 FAIL、FAILED 或 ERROR 时生成草稿，跳过同用例未关闭记录。工具只输出草稿。用户反馈也可人工录入。核实后将记录合并到根目录 IMPROVEMENTS.json 数组。每项含 id 如 FIX-1、test 如 TEST-4、owner、symptom、before、state=open。复发建新编号，保留原结论。
 2. 复现后补防复发用例，修订代码或项目规范。更新 state=review，填 cause、prevention、rollback、after 证据和 result=PASS。新报告须有同用例标识与 PASS 或 ok，不能同时有失败、错误或跳过。not ok、NOT PASS、NOT RUN 等否定判定会阻断关闭。独立复核后再填 reviewer、review 证据并转 closed。未关闭问题阻止对应版本发布。brief 对同任务或同实现文件显示提示。项目经验默认留在本地，跨项目抽象需脱敏和单独授权。
-3. `metrics --input samples.json` 比较真实工具计量。同一模型、验收范围、同任务成功样本成对记录。每项 task 唯一。before 与 after 均含 model、scope、passed=true、input_tokens、output_tokens、minutes、reads，计数为非负整数。根对象为 samples 数组。saved 是前减后，负数意味着开销增加。没有精确计量时只报字符数和读取次数，不推算 token 或节省工时。
+3. 用下方计量流程检查返工是否减少。若节省输入却增加返工或漏检，登记原因和防复发用例，保留原门禁。
+
+## 效率计量
+
+使用 `metrics --input samples.json`。先脱敏，原始计量留在获准的本机位置，不写会话正文、凭据或业务源码。没有样本用 `{"samples":[]}`，返回 source=unknown 和 saved=null。不要用零填补缺失值。
+
+- 每批根对象含 samples 数组和来源 source。真实记录用 measured，演练用 synthetic，旧格式省略来源返回 unspecified。不得混合来源。来源是填报声明，工具无法鉴别账单真伪。
+- 每项 task 去除首尾空白后非空且唯一。before 和 after 须同 model、scope、验收口径 acceptance，且均 passed=true。measured 强制提供两侧 acceptance。两组均保留全部强制材料与验证，不能挑选不同范围的成功记录。
+- 填入非负整数 input_tokens（含缓存）、output_tokens、minutes（同口径开发分钟）和 reads（读取次数）。可选 cached_input_tokens（不超过输入）和 rework（返工次数），每个可选计数在整批两侧同时提供或同时省略。
+- saved 为前减后，负数表示增加。total_tokens 为输入加输出，uncached_input_tokens 仅在提供缓存时计算。分别看总量、缓存、工时、读取与返工。离线分词和工具耗时不能推出账单或开发工时。
+
+以下仅用于验证格式。示例中输入减少 100，但总量增加 20，返工增加 1。
+
+```json
+{"source":"synthetic","samples":[{"task":"TASK-1",
+ "before":{"model":"demo","scope":"fixture","acceptance":"suite-v1","passed":true,"input_tokens":200,"output_tokens":100,"minutes":5,"reads":4,"rework":1},
+ "after":{"model":"demo","scope":"fixture","acceptance":"suite-v1","passed":true,"input_tokens":100,"output_tokens":220,"minutes":6,"reads":3,"rework":2}}]}
+```
 
 ## 按需启用的专项检查
 
