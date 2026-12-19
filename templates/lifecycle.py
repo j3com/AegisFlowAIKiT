@@ -397,7 +397,8 @@ def main():
         from . import portfolio, context_check
     else:
         import portfolio, context_check
-    if cmd == "modules":
+    if cmd == "modules" and (args.fingerprints or args.compare is not None):
+        need(getattr(portfolio, "MODULE_SCOPE", None) == "module_rules_v1", "module_helper_upgrade_required")
         previous = None
         if args.compare is not None:
             previous = load(root, args.compare)

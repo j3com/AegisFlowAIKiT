@@ -28,7 +28,7 @@ python -B scripts/lifecycle.py modules --input modules.json --fingerprints
 python -B scripts/lifecycle.py modules --input modules.json --compare rules-before.json
 ```
 
-1. 第一次运行第一条命令，检查成功后在本机把完整 JSON 按 UTF-8 保存成项目内未提交的 rules-before.json。脚本不自动写文件。先读生效规则，后续同会话用第二条命令比较。两种选项互斥。升级前先确认 lifecycle.py 和 portfolio.py 配套，旧调用不加参数时仍返回原有的根和模块规则清单。
+1. 第一次运行第一条命令，检查成功后在本机把完整 JSON 按 UTF-8 保存成项目内未提交的 rules-before.json。脚本不自动写文件。先读生效规则，后续同会话用第二条命令比较。两种选项互斥。升级前先确认 lifecycle.py 和 portfolio.py 配套，不加新参数时仍使用原有接口，返回根和模块规则清单。出现 module_helper_upgrade_required 时保留手改，备份后对照新版合并两份脚本，再重新核验。
 2. 快照 module_rules_v1 按模块相对路径、根与模块治理强度、独立标志、规则路径顺序及文件原始字节摘要计算指纹。继承模式从根到模块逐级包含存在的 AGENTS.md，独立模式只用自身文件。每次重新读取，命令内共享规则只读一次。换行变化也会触发重读。快照含相对路径和指纹，留在本地。
 3. 差异 module_changes_v1 中 changed 为新增或改变的模块，removed 为移出清单的模块，reread 是变化模块当前适用的去重规则。删除规则时弃用旧内容。退出码 0 表示比较成功，仍须检查三个列表。核实后按第一条命令另存新快照，差异不能充当快照。
 4. 比较不验证快照来源、权限、源码或测试。只在同一工作副本使用可信快照。根 brief 的 unchanged 仅限交接。换项目、换会话、切换模块、缺少旧上下文、工具升级或比较失败时，查当前生效原文并重新建快照。始终遵守必读要求、授权和完整门禁。不得凭模块清单覆盖更高层级规则。

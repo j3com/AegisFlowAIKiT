@@ -240,6 +240,10 @@ class Lifecycle(unittest.TestCase):
             self.assertNotIn(b"do not print", result.stdout)
             self.assertNotIn(b"Traceback", result.stderr)
             return json.loads(result.stdout)
+        # A project may have kept a customized two-argument pre-snapshot helper.
+        argv = ["lifecycle.py", "modules", "--root", str(self.root), "--input", "modules.json"]
+        with patch.object(sys, "argv", argv), patch.object(p, "modules", lambda root, data: {"modules":{}}):
+            self.assertEqual(lc.main(), {"modules":{}})
         self.assertEqual(set(call("modules")), {"modules"})
         snap = call("modules", "--fingerprints")
         self.write("snapshot.json", snap)
