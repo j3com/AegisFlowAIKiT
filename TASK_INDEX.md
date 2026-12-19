@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700C 同口径效率评估 | 待执行 | [样本要求](docs/verification/KIT-700B.md) |
+| KIT-700E 模块规则复用验证 | 待执行 | [方案与验收](docs/tasks/KIT-700E.md) |
+| KIT-700D 多模块续接边界 | 本地完成 | [隔离核对](docs/archive/KIT-700D.md) |
+| KIT-700C 同口径效率评估 | 本地完成，真实收益未知 | [结果](docs/verification/KIT-700C.md) · [归档](docs/archive/KIT-700C.md) |
 | KIT-700B 独立复核 | 本地完成 | [记录](docs/verification/KIT-700B.md) |
 | KIT-700 路线、效率及反馈 | 本地实现 | [路线](ROADMAP.md) · [验证](docs/archive/KIT-700.md) |
 | KIT-601B 候选复核 | 已完成 | [验证记录](docs/verification/KIT-601.md) |

@@ -42,6 +42,10 @@
 - [x] KIT-700 集成 [路线](ROADMAP.md)、持续改进、按需摘要和 [专项检查](templates/LIFECYCLE.md)。见[记录](docs/archive/KIT-700.md)。
 - [x] KIT-700B [独立复核](docs/verification/KIT-700B.md) 已通过本机回归、临时发布测试、隔离 SVN 及离线分词。模型账单与实际工时尚未计量。
 
+- [x] KIT-700C [本地验证](docs/verification/KIT-700C.md) 完成，修订 d0ebfa4，非归档 244/244，发布专项 16/16。无真实配对样本。
+
+- [x] KIT-700D [隔离模块核对](docs/archive/KIT-700D.md) 16 项符合预期。根指纹不保证子规则未变。
+
 ## 唯一下一步
 
-- [ ] KIT-700C 仅使用已授权的脱敏配对样本，按 templates/LIFECYCLE.md 核验实际 token 和工时。无样本时保留未知，未经新授权不得调用付费模型、推送、发布、调整全局或接入业务项目。
+- [ ] KIT-700E 按 docs/tasks/KIT-700E.md 在隔离副本验证模块规则指纹方案。保留根交接语义和强制门禁。真实收益未知，仅限本地，不调用付费模型、不推送、不发布、不改全局或业务项目，不检查 ZIP。
