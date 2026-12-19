@@ -1,0 +1,300 @@
+"""Offline lifecycle scenarios. No external projects or services."""
+import json
+import os
+import subprocess
+import sys
+import unittest
+from unittest.mock import patch
+from kit_sandbox import workspace
+from templates import lifecycle as lc, portfolio as p
+from pathlib import Path
+
+
+KIT = Path(__file__).resolve().parents[1]
+
+
+class Lifecycle(unittest.TestCase):
+    def setUp(self):
+        self.root = workspace(self)
+        self.seed = (KIT/"templates/roadmap.md").read_text("utf8")
+        self.route = self.seed+"|1.0.0|REQ-1|TASK-1|verified|returns value|main.py|TEST-1|test.py#test_ok|\n"
+        self.write("ROADMAP.md", self.route)
+        self.write("main.py", "value=1")
+        self.write("test.py", "def test_ok(): pass")
+        self.write("VERSION", "1.0.0")
+        self.rows = lc.roadmap(self.root)
+        self.record = self.write("result.txt", "test_ok PASS")
+        self.data = dict(version="1.0.0", revision="123", events=[])
+
+    def write(self, name, data):
+        f = self.root/name
+        f.parent.mkdir(parents=True, exist_ok=True)
+        s = data if isinstance(data, str) else json.dumps(data)
+        f.write_bytes(s.encode())
+        return dict(file=name, sha256=lc.sha(f.read_bytes()))
+
+    def git(self, root):
+        def run(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                            *args], cwd=root).decode().strip()
+        run("init", "-q")
+        run("add", "VERSION")
+        run("commit", "-qm", "chore: initial version")
+        run("add", "main.py")
+        run("commit", "-qm", "feat: REQ-1 TASK-1")
+        return run("rev-parse", "HEAD")
+
+    def test_roadmap(self):
+        self.assertEqual(lc.gate(self.root, "1.0.0")["items"], 1)
+        for bad in (self.seed, self.route*2, self.route.replace("verified", "active"),
+                    self.route.replace("main.py", "../main.py"), self.route.replace("test_ok", "test_missing")):
+            self.write("ROADMAP.md", bad)
+            with self.assertRaises(ValueError):
+                lc.gate(self.root, "1.0.0")
+
+    def test_install(self):
+        target = self.root/"sample"
+        cmd = [sys.executable, "-B", KIT/"init_ai_kit.py", "--project-root", target,
+               "--stack", "general", "--json", "--skill-policy", "local"]
+        subprocess.check_output(cmd)
+        self.assertTrue((target/".agents/skills/roadmap/SKILL.md").exists())
+        self.assertIn("lifecycle.py check", (target/".github/workflows/ci-quality-gate.yml").read_text("utf8"))
+        self.write("sample/ROADMAP.md", "personal")
+        subprocess.check_output(cmd)
+        self.assertEqual((target/"ROADMAP.md").read_bytes(), b"personal")
+        self.assertNotEqual(subprocess.run([sys.executable, "-B", "scripts/lifecycle.py", "check"],
+                                           cwd=target, capture_output=True).returncode, 0)
+
+    def test_brief(self):
+        self.write("AGENTS.md", "rules"*500)
+        self.write("CONTEXT.md", "history"*500)
+        self.write("TASK_INDEX.md", "|TASK-1|x|\n|TASK-2|unrelated|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        first = lc.brief(self.root, None, 512, None)
+        self.assertNotIn("unrelated", first["summary"])
+        self.assertLess(len(first["summary"]), first["input_chars"])
+        self.assertTrue(lc.brief(self.root, None, 512, first["fingerprint"])["unchanged"])
+        self.write("AGENTS.md", "new")
+        self.assertNotIn("unchanged", lc.brief(self.root, None, 512, first["fingerprint"]))
+
+    def test_adopt(self):
+        before = p.adopt(self.root, dict(mode="light"))
+        self.assertIn("ROADMAP.md", before["preserve"])
+        self.assertFalse((self.root/".ai-kit").exists())
+        self.write("AGENTS.md", "rules")
+        after = p.adopt(self.root, dict(mode="strict", before=before["inventory"]))
+        self.assertIn("AGENTS.md", after["changed"])
+        self.assertIn("deploy/config/trace.json", after["missing"])
+
+    def test_modules(self):
+        self.write("AGENTS.md", "parent")
+        self.write("api/AGENTS.md", "child")
+        item = dict(path="api")
+        data = dict(mode="standard", modules=[item])
+        self.assertEqual(len(p.modules(self.root, data)["modules"]["api"]["rules"]), 2)
+        item["independent"] = True
+        self.assertEqual(p.modules(self.root, data)["modules"]["api"]["rules"], ["api/AGENTS.md"])
+        item["mode"] = "light"
+        with self.assertRaises(ValueError):
+            p.modules(self.root, data)
+
+    def test_revisions(self):
+        oid = self.git(self.root)
+        self.assertEqual(p.revisions(self.root, dict(vcs="git", check=True))["revision"], oid)
+        self.write("log.xml", '<log><logentry revision="21"><paths><path>/app/main.py</path></paths>'
+                   '<msg>fix: TASK-1</msg></logentry></log>')
+        for rev in ("21", "22"):
+            with patch.object(p, "call", side_effect=['<info><entry revision="'+rev+'"/></info>',
+                                                     '<status><entry path="main.py"/></status>']):
+                data = dict(vcs="svn", check=True, log="log.xml")
+                if rev == "22":
+                    with self.assertRaises(ValueError):
+                        p.revisions(self.root, data)
+                else:
+                    self.assertEqual(p.revisions(self.root, data)["changes"], ["main.py"])
+
+    def test_svn_export(self):
+        self.write("info.xml", '<info><entry revision="21"/></info>')
+        self.write("status.xml", '<status><target path="."/></status>')
+        self.write("log.xml", '<log><logentry revision="21"><paths><path>/app/main.py</path></paths>'
+                   '<msg>fix: TASK-1</msg></logentry></log>')
+        data = dict(vcs="svn", info="info.xml", status="status.xml", log="log.xml",
+                    version="1.0.0", prefix="/app", check=True)
+        self.assertEqual(p.trace(self.root, data)["status"], "PASS")
+        data["prefix"] = "/other"
+        self.assertEqual(p.trace(self.root, data)["status"], "FAIL")
+
+    def test_system(self):
+        repos = []
+        for name in ("api", "ui"):
+            self.write(name+"/VERSION", "1.0.0")
+            self.write(name+"/main.py", "value=1")
+            pin = self.git(self.root/name)
+            old = subprocess.check_output(["git", "rev-parse", "HEAD^"], cwd=self.root/name).decode().strip()
+            repos.append(dict(id=name, path=name, version="1.0.0", pin=pin, vcs="git", rollback=old,
+                              needs=[], accepts={}))
+        repos[1].update(needs=["api"], accepts={"api":["1.0.0"]})
+        data = dict(repos=repos, joint=self.write("joint.json", dict(
+            pins={r["id"]:r["pin"] for r in repos}, result="PASS")))
+        self.assertEqual(p.system(self.root, data)["rollback"][0][0], "ui")
+        repos[1]["accepts"]["api"] = ["0.9.0"]
+        with self.assertRaises(ValueError):
+            p.system(self.root, data)
+
+    def test_claims(self):
+        first = dict(id="a", needs=[], owner="A", branch="work/a", paths=["src"], state="reviewed",
+                     reviewer="B", review=self.record)
+        other = dict(id="b", needs=["a"], owner="B", branch="work/b", paths=["ui"], state="claimed")
+        data = dict(tasks=[other, first])
+        self.assertEqual(p.claims(self.root, data)["ready"], ["a"])
+        other["paths"] = ["src/main"]
+        with self.assertRaises(ValueError):
+            p.claims(self.root, data)
+        other["paths"] = ["ui"]
+        first["reviewer"] = "A"
+        with self.assertRaises(ValueError):
+            p.claims(self.root, data)
+
+    def test_dependencies(self):
+        key = "node_modules/demo"
+        lock = self.write("package-lock.json", dict(packages={key:dict(version="1", license="MIT")}))
+        scan = dict(lock=lock["sha256"], tool="offline", result="PASS", findings=[])
+        review = dict(lock=lock["sha256"], changes=[key], result="approved", reviewer="QA")
+        data = dict(licenses=["MIT"], lock=lock["file"], scan=self.write("scan.json", scan),
+                    approval=self.write("approval.json", review))
+        self.assertEqual(p.dependencies(self.root, data)["sbom"]["components"][0]["name"], "demo")
+        data["scan"] = self.write("scan.json", dict(scan, findings=["high"]))
+        with self.assertRaises(ValueError):
+            p.dependencies(self.root, data)
+
+    def test_recovery(self):
+        backup = self.write("backup.dat", "business")
+        restored = "2026-01-01T10:01:00+00:00"
+        receipt = dict(site="lab", reviewer="QA", result="PASS", sha256=backup["sha256"], restored=restored)
+        data = dict(backup=backup, restored_data=self.write("restored.dat", "business"),
+                    receipt=self.write("receipt.json", receipt), custodian="ops", rpo=5, rto=60,
+                    restored=restored, checkpoint="2026-01-01T09:59:55+00:00",
+                    failure="2026-01-01T10:00:00+00:00", retain_until="2099-01-01T00:00:00+00:00")
+        self.assertEqual(p.recovery(self.root, data)["rpo"], 5)
+        data["rto"] = 59
+        with self.assertRaises(ValueError):
+            p.recovery(self.root, data)
+
+    def event(self, kind, **kw):
+        self.data["events"].append(dict(id=kind, kind=kind, version="1.0.0", owner="ops",
+                                        revision=self.data["revision"], tests=["TEST-1"], proof=self.record, **kw))
+
+    def test_state(self):
+        self.event("build")
+        self.event("risk")
+        self.assertEqual(lc.state(self.root, self.rows, self.data)["risks"], ["risk"])
+        self.event("release")
+        with self.assertRaises(ValueError):
+            lc.state(self.root, self.rows, self.data)
+
+    def test_release_history(self):
+        self.event("build")
+        self.write("LIFECYCLE.json", self.data)
+        self.assertEqual(lc.gate(self.root, "1.0.0")["items"], 1)
+        self.event("risk")
+        self.write("LIFECYCLE.json", self.data)
+        with self.assertRaisesRegex(ValueError, "release_history"):
+            lc.gate(self.root, "1.0.0")
+
+    def test_retire(self):
+        for kind in lc.PHASES[:-1]:
+            self.event(kind)
+        self.event("incident")
+        self.event("correct", ref="incident", cause="stale", action="refresh", result="PASS")
+        self.event("retire", migration=self.record, revocation=self.record, archive=self.record,
+                   notification=self.record)
+        self.assertEqual(lc.state(self.root, self.rows, self.data)["phase"], "retire")
+        del self.data["events"][2]
+        with self.assertRaises(ValueError):
+            lc.state(self.root, self.rows, self.data)
+
+    def test_trace(self):
+        self.data.update(revision=self.git(self.root), vcs="git")
+        self.event("build")
+        result = p.trace(self.root, self.data)
+        self.assertEqual(result["reverse"]["build"], ["TEST-1"])
+        self.assertEqual(result["status"], "PASS")
+        self.write("ROADMAP.md", self.route.replace("main.py", "test.py"))
+        self.assertEqual(p.trace(self.root, self.data)["gaps"], ["TEST-1"])
+
+    def test_improve(self):
+        before = self.write("before.txt", "test_ok FAIL")
+        data = dict(id="FIX-1", owner="dev", test="TEST-1", before=before, symptom="failure", state="open")
+        self.write("IMPROVEMENTS.json", [data])
+        with self.assertRaises(ValueError):
+            lc.gate(self.root, "1.0.0")
+        data.update(after=self.record, cause="drift", prevention="pin", rollback="restore", result="PASS",
+                    state="closed", reviewer="qa", review=self.write("review.txt", "accepted"))
+        self.write("IMPROVEMENTS.json", [data])
+        self.assertEqual(lc.gate(self.root, "1.0.0")["lessons"]["FIX-1"]["hint"], "pin")
+        self.write("result.txt", "FAIL")
+        with self.assertRaises(ValueError):
+            lc.gate(self.root)
+
+    def test_propose(self):
+        before = self.write("failure.txt", "test_ok FAIL")
+        data = dict(owner="dev", before=before)
+        drafts = lc.propose(self.root, data)["drafts"]
+        self.assertEqual(drafts[0]["test"], "TEST-1")
+        self.write("IMPROVEMENTS.json", drafts)
+        self.assertFalse(lc.propose(self.root, data)["drafts"])
+
+    def test_metrics(self):
+        point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4,
+                     passed=True, model="test", scope="same")
+        sample = dict(before=point, after=dict(point, input_tokens=100, minutes=8), task="TASK-1")
+        saved = lc.metrics(dict(samples=[sample]))["saved"]
+        self.assertEqual((saved["input_tokens"], saved["minutes"]), (100, -3))
+        sample["after"]["passed"] = False
+        with self.assertRaises(ValueError):
+            lc.metrics(dict(samples=[sample]))
+
+    def test_production_roadmap(self):
+        import test_governance as fixtures
+        g = fixtures.Governance()
+        self.addCleanup(g.doCleanups)
+        g.setUp()
+        g.file("ROADMAP.md", self.seed)
+        g.commit()
+        self.assertIn("empty_release", g.tool("quality_gate", "--prepare", ok=False)["reason"])
+        g.file("ROADMAP.md", self.route.replace("main.py", "make.py").replace("test.py#test_ok", "test_sample.py#test_case"))
+        g.commit()
+        self.assertIn("roadmap_trace_mismatch", g.tool("quality_gate", "--prepare", ok=False)["reason"])
+
+    def test_select_and_import(self):
+        plan = dict(version="1.0.0", trace=[dict(test="TEST-2", task="TASK-2",
+                    requirement="REQ-2", acceptance="case")])
+        self.write("deploy/config/trace.json", plan)
+        row, = lc.import_trace(self.root)["drafts"]
+        self.write("ROADMAP.md", self.route+row+"\n")
+        self.assertFalse(lc.import_trace(self.root)["drafts"])
+        self.assertEqual(lc.select_tests(self.root, {"files":["main.py"]})["local"], "targeted")
+        self.assertEqual(lc.select_tests(self.root, {"files":["main.py","other"]})["local"], "full")
+        self.write("ROADMAP.md", self.route)
+        with self.assertRaises(ValueError):
+            lc.roadmap(self.root, "1.0.0", [dict(test="TEST-1", task="TASK-1", requirement="REQ-1",
+                                                acceptance="different")])
+
+    def test_no_false_success(self):
+        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        self.write("AGENTS.md", "rules")
+        self.write("CONTEXT.md", "context")
+        self.write("test.py", "test_missing")
+        with self.assertRaises(ValueError):
+            lc.gate(self.root)
+        # A compact summary is for navigation only, never a gate result.
+        self.assertIn("TASK-1", lc.brief(self.root, None, 512, None)["summary"])
+        self.write("test.py", "def test_ok(): pass")
+        data = dict(id="FIX-1", owner="dev", test="TEST-1", before=self.write("before", "FAIL"),
+                    symptom="error", state="closed", after=self.write("after", "test_ok FAIL\ntest_ok PASS"),
+                    cause="wrong", prevention="check", rollback="restore", result="PASS",
+                    reviewer="qa", review=self.record)
+        self.write("IMPROVEMENTS.json", [data])
+        with self.assertRaises(ValueError):
+            lc.gate(self.root)

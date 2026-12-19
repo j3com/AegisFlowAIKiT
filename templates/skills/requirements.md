@@ -10,3 +10,5 @@ description: 在立项、需求不清、范围变动或准备验收时，识别�
 3. 用可度量的验收条件关联 TASK 与 TEST。变更时保留原条件、原因和影响版本，避免以实现结果倒推需求。
 
 只追问会影响安全、接口兼容或验收的未知条件，附建议及依据。核对数据来源、权限、时效、并发与恢复条件。已有 $grilling 时可按需复用。
+
+已接入路线管理时，使用 $roadmap 核对 ROADMAP.md 与改进记录，按任务读取摘要。结束前同步验收证据，未通过的项不得标记 verified。发布前运行 python -B scripts/lifecycle.py check --release X.Y.Z。

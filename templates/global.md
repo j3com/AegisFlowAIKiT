@@ -21,5 +21,6 @@
 - 按实际证据分别报告测试、构建、安装、设备行为和现场性能。检查未执行时写明原因。
 - 开发前核对任务索引和当前上下文。对长期任务使用 `$task-plan`，回归使用 `$regression-check`，审查与发版前分别使用 `$project-audit` 和 `$release-check`。
 - 正式构建用 `$release-build`，现场部署用 `$deploy`，验收用 `$deploy-verify`，离线交付用 `$delivery`。先核对项目脚本和授权范围，区分文件安装、服务可用和业务验收。
+已接入路线管理的项目先用 $roadmap 读取任务摘要、核对 ROADMAP.md，按需展开证据，复盘后沉淀防复发用例。
 <!-- CONDUCT -->
 <!-- <<< AI_ENGINEERING_GLOBAL_KIT_END <<< -->

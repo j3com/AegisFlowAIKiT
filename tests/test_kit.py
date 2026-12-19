@@ -137,7 +137,7 @@ class KitTest(unittest.TestCase):
         self.kit(INIT, "--stack", "general", "--all")
         rows = self.registration(False)
         self.assertEqual((rows[0]["registration"], rows[0]["covered"], rows[0]["required"]),
-                         ("partial", 12, 13))
+                         ("partial", 14, 15))
         self.assertTrue(any(r.get("path") == name and r["record"] == "unregistered"
                             and r["template"] == "different" for r in rows))
         args = (MANAGE, "--upgrade", "--backup")
@@ -156,7 +156,7 @@ class KitTest(unittest.TestCase):
         self.kit(INIT, "--stack", "general")
         name = "scripts/context_check.py"
         path = self.root/name
-        self.assertEqual(self.registration()[0]["required"], 13)
+        self.assertEqual(self.registration()[0]["required"], 15)
         original = path.read_bytes()
         path.write_bytes(original.replace(b"\n", b"\r\n"))
         self.assertEqual(self.registration()[1]["template"], "eol")
@@ -314,7 +314,7 @@ class KitTest(unittest.TestCase):
         (self.root/"README.md").write_bytes(b"local notes\n")
         rows = self.registration()
         self.assertEqual(rows[0]["status"], "WARN")
-        self.assertEqual(rows[0]["covered"], 13)
+        self.assertEqual(rows[0]["covered"], 15)
         name = "deploy/config/governance.json"
         path = self.root/name
         conf = json.loads(path.read_bytes())
@@ -495,7 +495,7 @@ class KitTest(unittest.TestCase):
         self.assertEqual((self.root/"AGENTS.md").read_bytes(), old)
         self.assertEqual(len(list((self.root/".ai-kit/backups").glob("*.json"))), 1)
         self.assertIn(".ui-audit/", (self.root/".gitignore").read_text())
-        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 25)
+        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 26)
 
     def test_global(self):
         home = self.root/"home"
@@ -504,7 +504,7 @@ class KitTest(unittest.TestCase):
         self.kit("install_global_codex")
         self.kit("install_handover_skill", "--scope", "global")
         self.kit("install_ui_verify_skill", "--scope", "global")
-        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 25)
+        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 26)
         self.assertIn(b"custom", (home/"AGENTS.md").read_bytes())
         self.kit(MANAGE, "--scope", "global", "--uninstall")
         self.assertEqual((home/"AGENTS.md").read_text(), "custom")

@@ -1,0 +1,30 @@
+# AegisFlowAIKiT 路线
+
+验收条件前的编号为功能分组，统一在 7.0.0 候选核对。verified 仅代表本地用例验证，产品发布、服务与客户签收另计。
+
+用 $roadmap 维护。每个验收点一行，状态 planned / active / blocked / verified。空表只允许初始化，发布须有目标版本和可核验的实现、测试。示例见 templates/LIFECYCLE.md。
+
+|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|
+|---|---|---|---|---|---|---|---|
+|7.0.0|REQ-1|KIT-700|verified|5.4.2 验收矛盾拒绝|templates/deploy/acceptance.py|TEST-1|tests/test_validation.py#test_conflicting_signoff|
+|7.0.0|REQ-2|KIT-700|verified|5.4.2 统计跳过与执行数|templates/deploy/test_counts.py|TEST-2|tests/test_validation.py#test_junit_skips|
+|7.0.0|REQ-3|KIT-700|verified|5.4.2 CTest多配置选择|templates/verify.py|TEST-3|tests/test_validation.py#test_cmake_config|
+|7.0.0|REQ-4|KIT-700|verified|5.4.2 追溯预检拒绝错版|templates/deploy/quality_gate.py|TEST-4|tests/test_validation.py#test_trace_preflight|
+|7.0.0|REQ-5|KIT-700|verified|5.5.0 风险按路径分级|templates/deploy/risk.py|TEST-5|tests/test_governance_tools.py#test_risk_paths|
+|7.0.0|REQ-6|KIT-700|verified|5.5.0 体检按场景执行|doctor_release.py|TEST-6|tests/test_governance_tools.py#test_doctor_modes|
+|7.0.0|REQ-7|KIT-700|verified|5.5.0 变更影响与风险范围一致|templates/deploy/risk.py|TEST-7|tests/test_governance_tools.py#test_impact|
+|7.0.0|REQ-8|KIT-700|verified|5.5.0 交接发现状态矛盾|templates/context_check.py|TEST-8|tests/test_governance_tools.py#test_context|
+|7.0.0|REQ-9|KIT-700|verified|6.1.0 只读接入对比并保留手改|templates/portfolio.py|TEST-9|tests/test_lifecycle.py#test_adopt|
+|7.0.0|REQ-10|KIT-700|verified|6.1.0 子项目继承下限并隔离范围|templates/portfolio.py|TEST-10|tests/test_lifecycle.py#test_modules|
+|7.0.0|REQ-11|KIT-700|verified|6.2.0 Git与SVN识别修订和改动|templates/portfolio.py|TEST-11|tests/test_lifecycle.py#test_revisions|
+|7.0.0|REQ-12|KIT-700|verified|6.3.0 多仓锁版联合验证和逆序回退|templates/portfolio.py|TEST-12|tests/test_lifecycle.py#test_system|
+|7.0.0|REQ-13|KIT-700|verified|6.4.0 并行任务冲突与交叉评审|templates/portfolio.py|TEST-13|tests/test_lifecycle.py#test_claims|
+|7.0.0|REQ-14|KIT-700|verified|6.5.0 依赖清单及离线漏洞审批|templates/portfolio.py|TEST-14|tests/test_lifecycle.py#test_dependencies|
+|7.0.0|REQ-15|KIT-700|verified|5.4.0 交付证据留存审查|templates/deploy/evidence_review.py|TEST-15|tests/test_assurance.py#test_retention_review|
+|7.0.0|REQ-16|KIT-700|verified|6.6.0 隔离恢复核实数据与时间目标|templates/portfolio.py|TEST-16|tests/test_lifecycle.py#test_recovery|
+|7.0.0|REQ-17|KIT-700|verified|6.7.0 阶段状态汇总及风险阻断|templates/lifecycle.py|TEST-17|tests/test_lifecycle.py#test_state|
+|7.0.0|REQ-18|KIT-700|verified|6.8.0 提交到验收双向追溯|templates/lifecycle.py|TEST-18|tests/test_lifecycle.py#test_trace|
+|7.0.0|REQ-19|KIT-700|verified|7.0.0 运维纠正和退役顺序约束|templates/lifecycle.py|TEST-19|tests/test_lifecycle.py#test_retire|
+|7.0.0|REQ-20|KIT-700|verified|7.0.0 路线随项目接入并阻断遗漏|templates/lifecycle.py|TEST-20|tests/test_lifecycle.py#test_roadmap|
+|7.0.0|REQ-21|KIT-700|verified|7.0.0 复现到纠正及防复发|templates/lifecycle.py|TEST-21|tests/test_lifecycle.py#test_improve|
+|7.0.0|REQ-22|KIT-700|verified|7.0.0 限长续接与未变去重|templates/lifecycle.py|TEST-22|tests/test_lifecycle.py#test_brief|

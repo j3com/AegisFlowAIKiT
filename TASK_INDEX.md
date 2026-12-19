@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-601B 候选复核 | 待执行 | [验证记录](docs/verification/KIT-601.md) |
+| KIT-700B 独立复核 | 待执行 | [检查范围](docs/archive/KIT-700.md) |
+| KIT-700 路线、效率及反馈 | 本地实现 | [路线](ROADMAP.md) · [验证](docs/archive/KIT-700.md) |
+| KIT-601B 候选复核 | 已完成 | [验证记录](docs/verification/KIT-601.md) |
 | KIT-601 登记与迁移提示 | 本地候选 | [任务](docs/archive/KIT-601.md) |
 | KIT-600G 分步迁移检查 | 已完成 | [发现与修订](docs/archive/KIT-601.md) |
 | KIT-600F 发布依据复核 | 已完成 | [PR #11](https://github.com/j3com/AegisFlowAIKiT/pull/11) |

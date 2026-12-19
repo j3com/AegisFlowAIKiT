@@ -10,7 +10,7 @@ from common.profiles import compose, enrich, examples
 from common.governance import ADDITIONS, MODES, UI, seed, discover
 
 TEMPLATES = KIT / "templates"
-EXTRA = ("project-audit", "task-plan", "regression-check", "release-check",
+EXTRA = ("roadmap", "project-audit", "task-plan", "regression-check", "release-check",
          "release-build", "deploy", "deploy-verify", "delivery", *ADDITIONS)
 TARGETS = ("claude", "cursor", "trae", "windsurf", "copilot")
 DEFAULTS = TARGETS[:3]
@@ -42,7 +42,7 @@ def docset(stack, profile, theme):
         "README.md": f"""# 项目工程说明
 
 技术栈 {tech}，附加规范 {profile or '无'}，主题 {theme if stack in ('android','web') else '不适用'}。
-先阅读 AGENTS.md、TASK_INDEX.md 和 TASK_CONTEXT.md。
+先读 AGENTS.md，运行 python -B scripts/lifecycle.py brief，核对 ROADMAP.md、TASK_INDEX.md 和 TASK_CONTEXT.md。
 在 Git 根目录用 python scripts/install-git-hooks.py 启用本地检查。
 运行 python scripts/verify.py，核对 VERIFICATION_CHEATSHEET.md 和 CI 环境。""",
         "ARCHITECTURE.md": f"""# 系统架构
@@ -55,6 +55,8 @@ def docset(stack, profile, theme):
         "CONTEXT.md": "# 项目上下文\n\n<!-- handoff-phase: source -->\n\n## 当前目标\n建立可验证的工程基线。\n\n## 已确认决策与约束\n\n## 入口与依赖",
         "TASK_CONTEXT.md": "# 当前任务\n\n## 进行中\n- [ ] TASK-1 核实项目构建与测试命令\n\n## 已验证与未验证\n\n## 阻塞及下一步",
         "TASK_INDEX.md": "# 任务索引\n\n|编号|目标|状态|详情与证据|\n|---|---|---|---|\n|TASK-1|核实项目构建与测试命令|待执行|[验证说明](VERIFICATION_CHEATSHEET.md)|\n",
+        "ROADMAP.md": template("roadmap.md"),
+        "LIFECYCLE.md": template("LIFECYCLE.md"),
         "CHANGELOG.md": "# Changelog\n",
         "VERIFICATION_CHEATSHEET.md": f"""# {tech} 验证
 
@@ -77,6 +79,8 @@ def gate_assets(stack, keys):
         ".githooks/pre-commit": template("hook.sh"),
         ".githooks/check.py": template("check.py"),
         "scripts/install-git-hooks.py": template("install-git-hooks.py"),
+        "scripts/lifecycle.py": template("lifecycle.py"),
+        "scripts/portfolio.py": template("portfolio.py"),
         "scripts/ci_check.py": template("ci_check.py"),
         "scripts/context_check.py": template("context_check.py"),
         "scripts/verify.py": template("verify.py").replace("__STACK__", stack),
@@ -127,6 +131,7 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
 ## 任务与验证
+使用 $roadmap 核对 ROADMAP.md 与反馈，日常先运行 python -B scripts/lifecycle.py brief。
 读取 TASK_INDEX.md 和当前任务详情。用 $task-plan 拆解任务，$project-audit 检查完整性，
 $regression-check 核查回归，$release-check 预检发版。任务结束前更新索引、证据和未验证范围。
 跨模块变更用 $change-impact 核对影响范围，交接前用 $context-check 检查任务状态与下一步。
@@ -159,6 +164,10 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
     else:
         asset(plan, "AGENTS.md", rules, "project")
     docs = docset(stack, profile, theme)
+    from templates.lifecycle import HEADER
+    original = plan.get("ROADMAP.md")
+    if original is not None and HEADER.encode() not in original:
+        plan.log("WARN", "保留既有 ROADMAP.md，请独立备份并参照 LIFECYCLE.md 迁移，合并前运行 lifecycle.py check")
     if vue:
         docs = {p: text.replace(ui.STACKS[stack], tech) for p, text in docs.items()}
     strict = enrich(plan, docs, sections, template("skills/strict-engineering.md"))
@@ -219,7 +228,7 @@ def warn_handoff(plan, assets):
     """Check the proposed project state with the trusted kit, never the project's Python."""
     from templates import context_check
 
-    for rel in ("scripts/context_check.py", ".github/workflows/ci-quality-gate.yml"):
+    for rel in ("scripts/lifecycle.py", "scripts/portfolio.py", "scripts/context_check.py", ".github/workflows/ci-quality-gate.yml"):
         expected = (assets[rel].rstrip() + "\n").encode("utf-8")
         if rel not in plan.files:
             plan.log("WARN", f"{rel} 未登记，未纳入项目快照，请独立备份并核对 --strict 交接步骤")
