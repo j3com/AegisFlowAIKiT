@@ -40,7 +40,8 @@
 
 - [x] KIT-601B 与 KIT-601C 完成，PR #12 正式提交 f8c371e。旧版授权已用完。
 - [x] KIT-700 集成 [路线](ROADMAP.md)、持续改进、按需摘要和 [专项检查](templates/LIFECYCLE.md)。见[记录](docs/archive/KIT-700.md)。
+- [x] KIT-700B [独立复核](docs/verification/KIT-700B.md) 已通过本机回归、临时发布测试、隔离 SVN 及离线分词。模型账单与实际工时尚未计量。
 
 ## 唯一下一步
 
-- [ ] KIT-700B 独立复核路线与迁移，优先使用隔离 SVN 和同口径效率样本。外部操作、正式发布和全局切换另行确认。
+- [ ] KIT-700C 仅使用已授权的脱敏配对样本，按 templates/LIFECYCLE.md 核验实际 token 和工时。无样本时保留未知，未经新授权不得调用付费模型、推送、发布、调整全局或接入业务项目。

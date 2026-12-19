@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700B 独立复核 | 待执行 | [检查范围](docs/archive/KIT-700.md) |
+| KIT-700C 同口径效率评估 | 待执行 | [样本要求](docs/verification/KIT-700B.md) |
+| KIT-700B 独立复核 | 本地完成 | [记录](docs/verification/KIT-700B.md) |
 | KIT-700 路线、效率及反馈 | 本地实现 | [路线](ROADMAP.md) · [验证](docs/archive/KIT-700.md) |
 | KIT-601B 候选复核 | 已完成 | [验证记录](docs/verification/KIT-601.md) |
 | KIT-601 登记与迁移提示 | 本地候选 | [任务](docs/archive/KIT-601.md) |
