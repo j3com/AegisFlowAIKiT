@@ -1,10 +1,28 @@
-# AI Kit 6.0.0 · AI 全生命周期软件工程治理套件
+# AI Kit 6.0.1 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v6.0.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v6.0.1 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
-## v6.0.0 接入前必读
+## v6.0.1 迁移与登记变化
+
+完整项目的关键路径从 12 项增加到 13 项，包含 `scripts/context_check.py`。自动化使用者请同步更新[登记诊断示例](REGISTRATION.md)。旧版的 PASS 12/12 无法证明项目检查器可用。手改脚本与标准模板不一致会报告 FAIL，即使项目命令实测成功，也需审核差异。仅安装独立技能的检查范围不变。
+
+从 v5.5.0 或 v6.0.0 迁移时，先保留项目级独立备份。项目快照只覆盖登记和本次计划修改的路径。首次安装前就存在的同名文件可能从未登记。升级管理器不自动接管，未登记的脚本和工作流需另外备份。不可用强制覆盖或改写清单来消除差异。
+
+1. 先在副本上用旧工具记录现状。在新版套件根目录用 `manage_ai_kit.py --upgrade --backup --dry-run` 指定副本，查看 PLAN 和 WARN。升级预览按计划中的文档做严格检查，不执行被检查项目的 Python。发现问题以 WARN 提示，升级仍可能返回 0。
+2. 核对阶段、索引和焦点。missing_phase 表示缺少阶段，missing_focus_id 表示当前待办未以编号开头，unknown_focus 表示该编号未在索引中登记。保留真实任务和验收历史。
+3. 在副本完成升级与必要的人工合并后，先从可信套件运行下面的第一条 Python 命令。审阅项目脚本后再运行第二条，对照实际脚本与当前模板。若脚本不识别 --strict，先协调版本。最后确认工作流在依赖安装前执行严格检查。
+4. 运行第三条 Python 命令核对 13 个关键路径的登记与模板。登记失败、交接失败、工作流没有检查步骤分别处理。核实手改和备份后再决定是否推广。回退前保全快照后的改动，用生成快照的工具预览恢复，未登记文件从独立备份核对。
+
+```powershell
+$Project = (Resolve-Path -LiteralPath (Read-Host "隔离项目根目录") -ErrorAction Stop).Path
+python -B templates/context_check.py --project-root "$Project" --strict --json
+python -B "$Project/scripts/context_check.py" --project-root "$Project" --strict --json
+python -B manage_ai_kit.py --project-root "$Project" --registration --json
+```
+
+## v6 交接约定
 
 新版 CI 在安装依赖前校验交接。原命令仍可检查旧文档。严格模式要求在 CONTEXT.md 声明一个阶段，并在 TASK_CONTEXT.md 留一个以索引编号开头的待办。首次接入从 TASK-1 核实项目命令开始。切换任务时更新索引和交接，不要把同一个编号同时放在已完成和待办行首。已完成子步骤可引用父任务，但行首用独立编号或普通说明。历史示例放入围栏代码块。
 
@@ -84,7 +102,7 @@ python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --
 
 ### 从 v4.2、v4.3、v5.0、v5.1 或 v5.2.x 迁移
 
-先保留原版本目录，完整复制 v6.0.0。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
+先保留原版本目录，完整复制 v6.0.1。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
 
 ```powershell
 $Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path
@@ -270,14 +288,14 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --clean --targets curso
 
 ## 六、升级、恢复和卸载
 
-v6.0.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
+v6.0.1 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
 
 - 预览和执行均按最终待写入内容列出 PLAN，每个根目录内同一路径最多一条。没有文件变更时仍需查看 WARN 和 INFO。显式要求备份时，即使没有 PLAN，执行也可以生成快照。
 - 管理器单独执行 `--backup` 按当前登记建立完整快照，保留原清单版本、格式和文件字节。预览中的 INFO 显示快照项数。`--upgrade --backup` 则在升级时扩展快照范围。恢复升级请使用**本次升级输出的快照 ID**，单独备份记录的 after 摘要对应备份时的状态。
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v6.0.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v6.0.1 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -345,7 +363,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v6.0.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v6.0.1 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'

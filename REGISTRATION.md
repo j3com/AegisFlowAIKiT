@@ -12,6 +12,12 @@ $LASTEXITCODE
 
 省略 `--json` 可阅读文字结果。命令只检查项目，不运行项目脚本，不备份、修改或接管文件。支持 `--dry-run`，拒绝 `--backup`、`--force` 及全局或双作用域。其他管理操作需单独执行。恢复请完整拼写 `--restore`，旧版可识别的 `--r` 和 `--re` 现在有歧义。
 
+## v6.0.1 诊断范围
+
+完整项目从 12 项改为 13 项，新增 scripts/context_check.py。所有者应按配套工具核实预期范围。旧版固定要求 12 项的脚本会拒绝新版结果，新版示例也拒绝 12 项结果。不要放宽为只比较 covered 与 required 相等。单独组件的 2、4、5 项范围不变。
+
+升级预览会提示未登记的检查器或工作流需独立备份。即使文件内容与模板相同，只要未登记，诊断仍报告 partial。已登记且模板不同会在 covered 状态下返回 FAIL。升级提示是 WARN，不会替维护者确认兼容性或执行项目脚本。详见[迁移步骤](README_AI_KIT.md)。
+
 ## 先看退出码和状态
 
 |退出码|汇总 status|处理方式|
@@ -28,13 +34,13 @@ $LASTEXITCODE
 |absent|缺少本机清单，registered 为 0，不返回 covered 或 required。团队新检出目录常见这种情况。|
 |empty|已有项目配置，登记文件数为零。|
 |partial|登记文件数大于零，关键路径未全部登记。|
-|covered|12 个关键路径均有登记。模板有差异时仍会返回 FAIL。|
+|covered|13 个关键路径均有登记。模板有差异时仍会返回 FAIL。|
 |components_only|仅检查独立组件。components 是组件名数组。完整匹配也只返回 WARN，缺项或模板变化会返回 FAIL。|
 
-`registered` 是整体登记路径数。`covered` 是已登记的关键路径数，`required` 是检查范围内的关键路径总数。三个计数均为整数。完整项目的 12 个关键路径包括以下文件。
+`registered` 是整体登记路径数。`covered` 是已登记的关键路径数，`required` 是检查范围内的关键路径总数。三个计数均为整数。完整项目的 13 个关键路径包括以下文件。
 
 - `.githooks/` 下的 commit-msg、pre-commit、check.py
-- `scripts/` 下的 install-git-hooks.py、ci_check.py、verify.py
+- `scripts/` 下的 install-git-hooks.py、ci_check.py、context_check.py、verify.py
 - `.github/workflows/ci-quality-gate.yml`
 - `deploy/` 下的 config/governance.json、quality_gate.py、risk.py、test_counts.py、kit_core.py
 
@@ -48,7 +54,7 @@ $LASTEXITCODE
 
 ## 自动化读取示例
 
-下方 Python 函数只接受完整项目的明确通过结果，允许附带普通换行提示。输入为进程退出码和 UTF-8 标准输出。示例锁定当前 12 项范围，遇到未知状态、缺字段、其他检查范围或异常输出时返回 False，提示人工核对。可忽略额外字段。仅安装组件的项目按组件需求单独评估。
+下方 Python 函数只接受完整项目的明确通过结果，允许附带普通换行提示。输入为进程退出码和 UTF-8 标准输出。示例锁定当前 13 项范围，遇到未知状态、缺字段、其他检查范围或异常输出时返回 False，提示人工核对。可忽略额外字段。仅安装组件的项目按组件需求单独评估。
 
 ```python
 import json
@@ -72,7 +78,7 @@ def project_registration_ok(exit_code, stdout):
     if not all(type(count) is int for count in counts):
         return False
     registered, covered, required = counts
-    if not (registered >= covered == required == 12):
+    if not (registered >= covered == required == 13):
         return False
     return all(row.get("status") == "INFO" and row.get("record") in ("match", "eol")
                and row.get("template") in ("match", "eol", "unchecked")

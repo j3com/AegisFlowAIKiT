@@ -149,7 +149,20 @@ def verify_handoff(root, documents, issue, strict, expected_phase, expected_vers
 
 
 def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
-            expect_commit=None, expect_evidence_sha256=None):
+            expect_commit=None, expect_evidence_sha256=None, planned=None):
+    # The installer passes its in-memory writes when previewing an upgrade.
+    planned = {} if planned is None else planned
+
+    def exists(path):
+        name = path.relative_to(root).as_posix()
+        return planned[name] is not None if name in planned else path.exists()
+
+    def document(path):
+        name = path.relative_to(root).as_posix()
+        if name in planned:
+            return outside_fences(planned[name].decode("utf-8-sig"))
+        return markdown(path)
+
     strict = strict or any(value is not None for value in
                            (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
     issues = []
@@ -173,9 +186,10 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             except ValueError:
                 issue("unsafe_link", path, key)
                 continue
-            if not ref.exists():
+            if not exists(ref):
                 issue("missing_link", path, key)
-            elif (key and ref.suffix.lower() == ".md" and ref.is_file()
+            elif (key and ref.suffix.lower() == ".md"
+                  and (ref.is_file() or ref.relative_to(root).as_posix() in planned)
                   and ref.is_relative_to(root/"docs/tasks")):
                 read_details.setdefault(key, []).append(ref)
 
@@ -184,10 +198,10 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
     status_column = 2  # Installed project index. The kit itself uses a compact table.
     for filename in ("AGENTS.md", "CONTEXT.md", "TASK_INDEX.md", "TASK_CONTEXT.md"):
         path = local_path(root, root/"entry", filename)
-        if not path.is_file():
+        if not exists(path) or (filename not in planned and not path.is_file()):
             issue("missing_document", path)
             continue
-        text = markdown(path)
+        text = document(path)
         documents[path] = text
         if not text.strip():
             issue("empty_document", path)
@@ -212,7 +226,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             links(path, line, key)
 
     for key, (state, line) in tasks.items():
-        details = {p: markdown(p) for p in sorted(set(read_details.get(key, [])))}
+        details = {p: document(p) for p in sorted(set(read_details.get(key, [])))}
         if state in BLOCKED and not re.search(r"(?:解除条件|恢复条件|resume_when)\s*[:：]\s*\S",
                                               "\n".join([line, *details.values()]), re.I):
             issue("no_resume", index, key)
