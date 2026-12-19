@@ -128,6 +128,108 @@ class KitTest(unittest.TestCase):
             self.kit(MANAGE, "--upgrade")
             self.assertEqual(json.loads(path.read_bytes())["version"], VERSION)
 
+    def test_handoff_gate_unregistered(self):
+        name = "scripts/context_check.py"
+        path = self.root/name
+        path.parent.mkdir()
+        original = b"from pathlib import Path\nPath('must-not-run').touch()\n# private-marker\n"
+        path.write_bytes(original)
+        self.kit(INIT, "--stack", "general", "--all")
+        rows = self.registration(False)
+        self.assertEqual((rows[0]["registration"], rows[0]["covered"], rows[0]["required"]),
+                         ("partial", 12, 13))
+        self.assertTrue(any(r.get("path") == name and r["record"] == "unregistered"
+                            and r["template"] == "different" for r in rows))
+        args = (MANAGE, "--upgrade", "--backup")
+        preview = self.kit(*args, "--dry-run")
+        actual = self.kit(*args)
+        self.assertEqual(preview[:-1], actual[:-1])
+        self.assertTrue(any(r["status"] == "WARN" and name in r["message"]
+                            and "独立备份" in r["message"] for r in preview))
+        key = actual[-1]["message"].split()[-1]
+        self.assertNotIn(name, json.loads((self.root/f".ai-kit/backups/{key}.json").read_bytes()))
+        self.assertEqual(path.read_bytes(), original)
+        self.assertFalse((self.root/"must-not-run").exists())
+        self.assertNotIn("private-marker", str(rows + actual))
+
+    def test_handoff_gate_drift(self):
+        self.kit(INIT, "--stack", "general")
+        name = "scripts/context_check.py"
+        path = self.root/name
+        self.assertEqual(self.registration()[0]["required"], 13)
+        original = path.read_bytes()
+        path.write_bytes(original.replace(b"\n", b"\r\n"))
+        self.assertEqual(self.registration()[1]["template"], "eol")
+        path.write_bytes(b"# old checker\n")
+        rows = self.registration(False)
+        self.assertEqual(rows[1]["template"], "different")
+        self.assertEqual(rows[1]["status"], "FAIL")
+        path.unlink()
+        self.assertEqual(self.registration(False)[1]["template"], "missing")
+        path.write_bytes(original)
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        del saved["files"][name]
+        state.write_text(json.dumps(saved), encoding="utf-8")
+        rows = self.registration(False)
+        self.assertEqual(rows[1]["record"], "unregistered")
+        self.assertEqual(rows[1]["template"], "match")
+        self.assertTrue(any("独立备份" in r["message"] for r in self.kit(MANAGE, "--upgrade", "--dry-run")))
+
+    def test_handoff_gate_legacy_eol(self):
+        self.kit(INIT, "--stack", "general")
+        name = "scripts/context_check.py"
+        path = self.root/name
+        current = path.read_bytes()
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        legacy = b"# legacy checker\n"
+        saved["files"][name]["sha"] = hashlib.sha256(legacy).hexdigest()
+        state.write_text(json.dumps(saved), encoding="utf-8")
+        for raw, warn in ((legacy, True), (current, False)):
+            path.write_bytes(raw.replace(b"\n", b"\r\n"))
+            rows = self.kit(MANAGE, "--upgrade", "--dry-run")
+            self.assertEqual(any(name in r["message"] and "--strict" in r["message"]
+                                 for r in rows if r["status"] == "WARN"), warn)
+            if warn:
+                self.assertEqual(self.registration(False)[1]["record"], "eol")
+
+    def test_handoff_gate_retained_files(self):
+        self.kit(INIT, "--stack", "general")
+        files = {"TASK_INDEX.md": "|编号|目标|状态|详情|\n|---|---|---|---|\n|TASK-42|private-marker|待执行||",
+                 "CONTEXT.md": "# private-marker",
+                 "scripts/context_check.py": "# private-marker",
+                 ".github/workflows/ci-quality-gate.yml": "# private-marker"}
+        for name, value in files.items():
+            (self.root/name).write_text(value, encoding="utf-8")
+        plan = self.kit(MANAGE, "--upgrade", "--dry-run")
+        warnings = "\n".join(r["message"] for r in plan if r["status"] == "WARN")
+        for token in ("missing_phase", "unknown_focus", "--strict", "ci-quality-gate.yml", "context_check.py"):
+            self.assertIn(token, warnings)
+        self.assertNotIn("private-marker", warnings)
+        self.assertEqual(plan, self.kit(MANAGE, "--upgrade"))
+        for name, value in files.items():
+            self.assertEqual((self.root/name).read_text(encoding="utf-8"), value)
+
+    def test_handoff_gate_planned_docs(self):
+        self.kit(INIT, "--stack", "general")
+        state = self.root/".ai-kit/manifest.json"
+        saved = json.loads(state.read_bytes())
+        for name in ("CONTEXT.md", "TASK_INDEX.md", "TASK_CONTEXT.md"):
+            raw = b"# older seed\n"
+            (self.root/name).write_bytes(raw)
+            saved["files"][name]["sha"] = hashlib.sha256(raw).hexdigest()
+        state.write_text(json.dumps(saved), encoding="utf-8")
+        (self.root/"VERIFICATION_CHEATSHEET.md").unlink()
+        plan = self.kit(MANAGE, "--upgrade", "--dry-run")
+        self.assertFalse(any("交接预检" in r["message"] for r in plan))
+        self.assertEqual((self.root/"CONTEXT.md").read_bytes(), b"# older seed\n")
+        (self.root/"TASK_CONTEXT.md").write_bytes(b"- [ ] original task\n")
+        preview = self.kit(MANAGE, "--upgrade", "--dry-run")
+        self.assertIn("missing_focus_id", str(preview))
+        self.assertNotIn("missing_phase", str(preview))
+        self.assertNotIn("missing_link", str(preview))
+
     def test_registration_absent_and_empty(self):
         self.assertEqual(self.registration(False)[0]["registration"], "absent")
         self.kit(INIT, "--stack", "general", "--all")
@@ -212,7 +314,7 @@ class KitTest(unittest.TestCase):
         (self.root/"README.md").write_bytes(b"local notes\n")
         rows = self.registration()
         self.assertEqual(rows[0]["status"], "WARN")
-        self.assertEqual(rows[0]["covered"], 12)
+        self.assertEqual(rows[0]["covered"], 13)
         name = "deploy/config/governance.json"
         path = self.root/name
         conf = json.loads(path.read_bytes())

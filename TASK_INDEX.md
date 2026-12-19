@@ -4,7 +4,10 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-600F 发布依据复核 | 待执行 | [核对范围](docs/archive/KIT-600.md) |
+| KIT-601B 候选复核 | 待执行 | [验证记录](docs/verification/KIT-601.md) |
+| KIT-601 登记与迁移提示 | 本地候选 | [任务](docs/archive/KIT-601.md) |
+| KIT-600G 分步迁移检查 | 已完成 | [发现与修订](docs/archive/KIT-601.md) |
+| KIT-600F 发布依据复核 | 已完成 | [PR #11](https://github.com/j3com/AegisFlowAIKiT/pull/11) |
 | KIT-600 可核验交接 | 已完成 | [验收条件](docs/archive/KIT-600.md) · [验证记录](docs/verification/KIT-600.md) |
 | KIT-550J 交接状态检查边界 | 已完成 | [复核](docs/archive/KIT-550J.md) |
 | KIT-550I 共享交接更新 | 已完成 | [v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md) |

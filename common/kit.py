@@ -78,6 +78,7 @@ def gate_assets(stack, keys):
         ".githooks/check.py": template("check.py"),
         "scripts/install-git-hooks.py": template("install-git-hooks.py"),
         "scripts/ci_check.py": template("ci_check.py"),
+        "scripts/context_check.py": template("context_check.py"),
         "scripts/verify.py": template("verify.py").replace("__STACK__", stack),
         ".github/workflows/ci-quality-gate.yml": template("workflows/ci-quality-gate.yml").replace("__PROFILE__", " + ".join(keys or [stack])),
     }
@@ -171,7 +172,6 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
         if plan.get(rel) is None or (item.get("owner") == "seed" and digest(plan.get(rel)) == item["sha"]):
             plan.put(rel, text, "seed")
     assets = gate_assets(stack, keys)
-    assets["scripts/context_check.py"] = template("context_check.py")
     if stack in ("web", "android"):
         designer = template("vue.md") if vue else ui.generate_ui_designer_skill(stack, theme)
         skill(plan, "project", "ui-designer", designer, "project")
@@ -189,6 +189,7 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
     assets.update(examples(keys))
     for rel, text in assets.items():
         asset(plan, rel, text.replace("__PACKAGE__", package), "project")
+    return assets
 
 
 def component(plan, scope, name):
@@ -212,6 +213,28 @@ def component(plan, scope, name):
     components = plan.config.setdefault("components", [])
     if name not in components:
         components.append(name)
+
+
+def warn_handoff(plan, assets):
+    """Check the proposed project state with the trusted kit, never the project's Python."""
+    from templates import context_check
+
+    for rel in ("scripts/context_check.py", ".github/workflows/ci-quality-gate.yml"):
+        expected = (assets[rel].rstrip() + "\n").encode("utf-8")
+        if rel not in plan.files:
+            plan.log("WARN", f"{rel} 未登记，未纳入项目快照，请独立备份并核对 --strict 交接步骤")
+        elif (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
+            plan.log("WARN", f"{rel} 与当前模板不同，请核对脚本和工作流是否配套支持 --strict")
+
+    try:
+        report = context_check.inspect(plan.root, strict=True, planned=plan.pending)
+        codes = sorted({row["code"] for row in report["issues"]})
+    except (OSError, ValueError, RuntimeError):
+        codes = ["unreadable_or_unsafe_document"]
+    if codes:
+        plan.log("WARN", "交接预检 " + ", ".join(codes)
+                 + "。请核对 CONTEXT.md、TASK_INDEX.md、TASK_CONTEXT.md，合并前运行 "
+                 "python -B scripts/context_check.py --strict --json")
 
 
 def warn_global_default(plan):

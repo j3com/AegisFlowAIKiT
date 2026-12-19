@@ -16,7 +16,8 @@
 │   ├── AegisFlowAIKiT-v5.4.0/  历史发布目录
 │   ├── AegisFlowAIKiT-v5.4.1/  历史发布目录
 │   ├── AegisFlowAIKiT-v5.5.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v6.0.0/  v6 发布目标
+│   ├── AegisFlowAIKiT-v6.0.0/  正式基线
+│   ├── AegisFlowAIKiT-v6.0.1/  后续发布目标
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
@@ -67,3 +68,7 @@ deploy/risk.py 共享风险范围和追溯解析器。quality_gate.py 的 --impa
 ## v6.0.0 交接与证据边界
 
 common/kit.py 提供初始索引和交接。templates/context_check.py 同时供套件与生成项目使用。两套 CI 都在依赖安装前运行严格检查。共享源码使用 source，声明 VERSION 和维护焦点。发布完成后，发布方另用 released 和独立记录核验实际制品，避免通过提交自身声明未来的合并编号。历史核验使用发布时的清单。[迁移与回退](README_AI_KIT.md) 包含手改保留及旧工作流处理。
+
+## v6.0.1 登记与预览
+
+安装和登记共用 common/kit.py 的 gate_assets。完整项目新增检查器为第 13 个关键路径。manage_ai_kit.py 在合并组件与同步计划后，交给套件自带的 templates/context_check.py 只读检查。待写入的根文档和链接目标优先采用内存中的计划。此时不运行项目脚本。诊断、升级告警和真实 CI 各自独立。见[登记说明](REGISTRATION.md)。

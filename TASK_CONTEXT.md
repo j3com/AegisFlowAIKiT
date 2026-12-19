@@ -30,6 +30,12 @@
 - [x] KIT-600 已新增阶段、独立预期、发布依据和严格 CI 检查。[验证范围](docs/verification/KIT-600.md)
 - 本页随源码分发。不得从源码版本推断当前机器已安装或业务项目已验收。
 
+## v6.0.1 本地候选
+
+- [x] KIT-600F 对应的 [PR #11](https://github.com/j3com/AegisFlowAIKiT/pull/11) 已合并，[正式作业](https://github.com/j3com/AegisFlowAIKiT/actions/runs/50398334046) 通过。v6.0.0 发布提交为 e735359。
+- [x] KIT-600G 复现未登记旧脚本漏检。[KIT-601](docs/archive/KIT-601.md) 更新关键路径、预览与迁移说明。
+- 本地验证详见[验证记录](docs/verification/KIT-601.md)。无新依赖或持久环境变量。未授权推送、托管验证或正式切换。
+
 ## 唯一下一步
 
-- [ ] KIT-600F 按[验收条件](docs/archive/KIT-600.md)只读核对 v6.0.0 的发布依据。对照正式 main、双平台作业、原始 BASELINE.json 和本机记录，分别报告缺口，不自动重发或切换。
+- [ ] KIT-601B 复核 [13 项登记契约](REGISTRATION.md) 与本地验证记录，核对远端验证授权后再安排下一阶段。

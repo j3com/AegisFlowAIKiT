@@ -13,6 +13,11 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_kit.KitTest.test_handoff_gate_unregistered",
+    "test_kit.KitTest.test_handoff_gate_drift",
+    "test_kit.KitTest.test_handoff_gate_legacy_eol",
+    "test_kit.KitTest.test_handoff_gate_retained_files",
+    "test_kit.KitTest.test_handoff_gate_planned_docs",
     "test_handoff.Handoff.test_conflicting_focus",
     "test_handoff.Handoff.test_strict_and_legacy",
     "test_handoff.Handoff.test_phase_and_version",

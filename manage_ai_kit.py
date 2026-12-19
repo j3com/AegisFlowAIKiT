@@ -1,6 +1,6 @@
 from common.environment import VERSION, options, run
 from common.governance import installed
-from common.kit import component, distribute, project, scoped_plans, warn_global_default
+from common.kit import component, distribute, project, scoped_plans, warn_global_default, warn_handoff
 from common.git_ops import git
 
 
@@ -27,12 +27,13 @@ def main(args):
         if args.upgrade:
             if scope == "global":
                 warn_global_default(plan)
-            if "project" in plan.config:
-                project(plan, **plan.config["project"])
+            assets = project(plan, **plan.config["project"]) if "project" in plan.config else None
             for name in sorted(plan.config.get("components", [])):
                 component(plan, scope, name)
             if plan.config.get("targets"):
                 distribute(plan, plan.config["targets"])
+            if scope == "project" and assets is not None:
+                warn_handoff(plan, assets)
         elif args.uninstall:
             if ".githooks/pre-commit" in plan.files and (root / ".git").exists():
                 result = git(root, "config", "--local", "--get", "core.hooksPath", allowed=(0, 1))
