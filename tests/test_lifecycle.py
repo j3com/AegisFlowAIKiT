@@ -298,3 +298,25 @@ class Lifecycle(unittest.TestCase):
         self.write("IMPROVEMENTS.json", [data])
         with self.assertRaises(ValueError):
             lc.gate(self.root)
+
+    def test_inheritance(self):
+        base = self.git(self.root)
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                            *args], cwd=self.root).decode().strip()
+        git("add", "test.py")
+        git("commit", "-qm", "test: TASK-1 coverage")
+        plan = dict(vcs="git", base=base, version="1.0.0")
+        self.assertEqual(p.trace(self.root, plan)["gaps"], ["TEST-1"])
+        plan["inherited"] = {"TEST-1":base}
+        report = p.trace(self.root, plan)
+        self.assertEqual(report["status"], "PASS")
+        self.assertTrue(report["matrix"]["TEST-1"]["commits"][0]["inherited"])
+        plan["inherited"]["TEST-1"] = git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(ValueError, "inheritance_origin"):
+            p.trace(self.root, plan)
+        plan["inherited"]["TEST-1"] = base
+        self.write("main.py", "value=2")
+        git("commit", "-qam", "feat: unrelated")
+        with self.assertRaisesRegex(ValueError, "inheritance_drift"):
+            p.trace(self.root, plan)

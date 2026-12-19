@@ -51,6 +51,8 @@ ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.
 |recovery|backup、restored_data 分别引用备份与隔离恢复文件。checkpoint、failure、restored、retain_until 使用带时区 ISO 时间，rpo 和 rto 为秒，custodian 为保管人。receipt 引用含 site、reviewer、result=PASS、sha256 备份摘要及 restored 的验收 JSON。核对数据和时间，不操作真实服务。|
 |trace|在 revisions 参数外给 version，可加下节事件。SVN 须明示 prefix 如 /trunk/app。提交 ID 与实现路径联合匹配，返回按 TEST 编号的矩阵、反向索引和缺口。仅覆盖所选提交范围，不能证明代码语义或现场行为。|
 
+对范围内没有对应修改的 Git 历史功能，可以在 trace 输入指定完整 base 和 inherited 对象，将 TEST 编号映射到基线中最后一次修改该实现文件的非合并提交全长 ID。仅当它确实位于基线历史、文件对象与基线及当前提交一致、范围内没有重新修改该路径时才返回 inherited=true。需要完整历史，独立复核需求语义和实际测试。不要用继承掩盖新改动缺失的任务编号。
+
 ## 阶段记录
 
 可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 证据。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。

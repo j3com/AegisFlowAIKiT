@@ -253,6 +253,26 @@ def recovery(root, data):
     return dict(rpo=rpo, rto=rto, checked="records_only")
 
 
+def inherited_change(root, data, head, test, implementation):
+    """Only explicit, unchanged, pre-range Git sources may bridge old commit messages."""
+    source = data["inherited"][test]
+    base = data.get("base")
+    need(data["vcs"] == "git" and base and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", source),
+         "inheritance_base")
+
+    def git(*args):
+        return call(root, "git", "--literal-pathspecs", *args).strip()
+
+    origin = git("log", "-1", "--no-merges", "--format=%H", base, "--", implementation)
+    need(origin == source, "inheritance_origin")
+    obj = git("rev-parse", "--verify", source+":"+implementation)
+    need(obj == git("rev-parse", "--verify", base+":"+implementation)
+         == git("rev-parse", "--verify", head+":"+implementation), "inheritance_drift")
+    need(not git("log", "-1", "--format=%H", base+".."+head, "--", implementation),
+         "modified_in_range")
+    return dict(revision=source, ids=[], files=[implementation], inherited=True, blob=obj)
+
+
 def trace(root, data):
     rev = revisions(root, data)
     rows = roadmap(root)
@@ -260,11 +280,17 @@ def trace(root, data):
     if history:
         need(history["revision"] == rev["revision"], "stale_history")
     matrix, gaps, reverse = {}, [], {}
+    inherited = data.get("inherited", {})
+    need(isinstance(inherited, dict) and inherited.keys() <= {
+        k for k, row in rows.items() if row["version"] == data["version"]}, "unknown_inheritance")
     for k, r in rows.items():
         if r["version"] != data["version"]:
             continue
         hits = [c for c in rev["commits"] if set(c["ids"]) & {r["task"], k, r["requirement"]}
                 and any(f == r["implementation"] or (data["vcs"] == "svn" and f == data["prefix"].rstrip("/")+"/"+r["implementation"]) for f in c["files"])]
+        if k in inherited:
+            need(not hits, "unexpected_inheritance")
+            hits = [inherited_change(root, data, rev["revision"], k, r["implementation"])]
         events = [e for e, tests in (history or {}).get("events", {}).items() if k in tests]
         matrix[k] = dict(**r, commits=hits, events=events)
         for ref in events + [c["revision"] for c in hits]:
