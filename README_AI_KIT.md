@@ -290,6 +290,28 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --clean --targets curso
 
 默认 Claude Code、Cursor、Trae，all 增加 Windsurf 和 Copilot。Copilot 接收主规则。源文件为 AGENTS.md 和 .agents/skills/*/SKILL.md。技能名请使用 ASCII 字母、数字、短横线或下划线，描述使用单行。清理只处理清单中未手改的目标文件，不递归删除目录。未登记的旧版同步文件默认保留。使用 --force 前务必核对预览。
 
+### 按目标选择技能读取方式
+
+默认保持原格式。希望缩短 Windsurf 入口或 Claude 的命令列表时，先确认工具可读取项目内的技能文件，再针对相应目标预览。下例只改变这两种工具。
+
+```powershell
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --skill-mode on-demand --dry-run
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --skill-mode on-demand --backup
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf --skill-mode default --dry-run
+```
+
+|目标|on-demand 的技能来源|
+|---|---|
+|Claude Code|保留 .claude/commands/ 下各命令，主文件改为短列表和路线入口|
+|Cursor、Trae|保留原分文件，在主规则追加路线位置和命名约定|
+|Windsurf、Copilot|从 .agents/skills/ 的实际项目目录读取，主文件提供名称和路径，Windsurf 不再嵌入全部正文|
+
+两种模式都保留完整项目规则。按需模式要求先读适用规范和相关技能，强制检查照常执行。Cursor、Trae 和 Copilot 的入口会变长，收益是能直接定位路线技能。实际加载方式取决于客户端。若工具无法访问目标文件或需要离线单文件，使用默认模式。不要把同步文件长度当作会话费用。
+
+选择保存在本机 .ai-kit/manifest.json 的 config.on_demand_targets 中，后续同步和升级按目标沿用。省略 --skill-mode 时新目标使用原格式。用 --skill-mode default 切回原格式，去掉示例最后一行的 --dry-run 后才写入。--clean 只清除指定目标的同步登记和未手改派生文件，不能与 --skill-mode 同用。还原整次操作见下节的快照恢复。
+
+同步只使用项目技能。缺少 roadmap、正文为空或仅在用户环境复用时查看 WARN，核实 .agents/skills 和对应工具的实际文件，再按需用 --skill-policy local 预览补齐。名称归一化后冲突会阻止写入。手改文件保留并告警，清单中的模式仅代表所选方式，实际内容须另行核对。Windsurf 和 Copilot 按需索引引用自定义目录时，目录名仅可包含文字、数字、下划线、点、空格或短横线。
+
 ## 六、升级、恢复和卸载
 
 v7.0.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。

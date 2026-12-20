@@ -35,3 +35,6 @@
 |7.0.0|REQ-27|KIT-700E|verified|模块规则指纹绑定路径顺序内容和治理强度|templates/portfolio.py|TEST-27|tests/test_lifecycle.py#test_module_fingerprints|
 |7.0.0|REQ-28|KIT-700E|verified|隔离同名模块并拒绝无效快照|templates/portfolio.py|TEST-28|tests/test_lifecycle.py#test_module_snapshot_boundaries|
 |7.0.0|REQ-29|KIT-700E|verified|兼容旧调用并只读输出模块变化|templates/lifecycle.py|TEST-29|tests/test_lifecycle.py#test_module_snapshot_cli|
+|7.0.0|REQ-30|KIT-700F|verified|按需展开五类同步入口并保留默认输出|templates/sync.py|TEST-30|tests/test_kit.py#test_sync_on_demand|
+|7.0.0|REQ-31|KIT-700F|verified|按目标保存同步选择并支持恢复和清理|common/kit.py|TEST-31|tests/test_kit.py#test_sync_mode_scope|
+|7.0.0|REQ-32|KIT-700F|verified|识别缺失和复用技能并拒绝命名冲突|common/kit.py|TEST-32|tests/test_kit.py#test_sync_skill_sources|

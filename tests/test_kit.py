@@ -519,6 +519,89 @@ class KitTest(unittest.TestCase):
         self.kit(MANAGE, "--uninstall")
         self.assertEqual(file.read_text(), "more")
 
+    def test_sync_on_demand(self):
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all")
+        entries = {"CLAUDE.md":".claude/commands/roadmap.md",
+                   ".cursor/rules/project-rules.mdc":".cursor/rules/skill-roadmap.mdc",
+                   ".trae/rules/project_rules.md":".trae/rules/skill_roadmap.md",
+                   ".windsurfrules":".agents/skills/roadmap/SKILL.md",
+                   ".github/copilot-instructions.md":".agents/skills/roadmap/SKILL.md"}
+        def snapshot():
+            return {p:p.read_bytes() for p in self.root.rglob("*") if p.is_file() and "backups" not in p.parts}
+        original = snapshot()
+        self.assertIn(b"--fingerprints", original[self.root/".windsurfrules"])
+        args = ("--targets", "all", "--skill-mode", "on-demand")
+        self.kit(SYNC, *args, "--dry-run")
+        self.assertEqual(original, snapshot())
+        self.kit(SYNC, *args)
+        short = snapshot()
+        for name, location in entries.items():
+            body = short[self.root/name]
+            self.assertIn(original[self.root/"AGENTS.md"].strip(), body)
+            self.assertIn(location.encode(), body)
+            self.assertIn(b"--fingerprints", short[self.root/location])
+            self.assertNotIn(b"--fingerprints", body)
+        for name in (".windsurfrules", "CLAUDE.md"):
+            self.assertLess(len(short[self.root/name]), len(original[self.root/name]))
+        self.kit(SYNC, "--targets", "all")
+        self.kit(MANAGE, "--upgrade")
+        self.assertEqual(snapshot(), short)
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "default")
+        self.assertEqual(snapshot(), original)
+
+    def test_sync_mode_scope(self):
+        self.kit(INIT, *WEB)
+        self.kit(SYNC, "--targets", "all")
+        manifest = self.root/".ai-kit/manifest.json"
+        def modes():
+            return json.loads(manifest.read_bytes())["config"].get("on_demand_targets", [])
+        wind = self.root/".windsurfrules"
+        original = wind.read_bytes()
+        rows = self.kit(SYNC, "--targets", "windsurf", "--skill-mode", "on-demand", "--backup")
+        self.assertEqual(modes(), ["windsurf"])
+        self.assertNotEqual(wind.read_bytes(), original)
+        self.kit(MANAGE, "--restore", rows[-1]["message"].split()[-1])
+        self.assertEqual(modes(), [])
+        self.assertEqual(wind.read_bytes(), original)
+        self.kit(SYNC, "--targets", "windsurf", "copilot", "--skill-mode", "on-demand")
+        self.kit(SYNC, "--targets", "copilot", "--clean")
+        self.assertEqual(modes(), ["windsurf"])
+        self.assertFalse((self.root/".github/copilot-instructions.md").exists())
+        self.kit(SYNC, "--clean", "--skill-mode", "default", ok=False)
+        wind.write_bytes(b"personal")
+        self.kit(SYNC, "--targets", "windsurf", "--skill-mode", "default")
+        self.kit(SYNC, "--clean")
+        self.assertEqual(wind.read_bytes(), b"personal")
+        self.assertFalse(modes())
+
+    def test_sync_skill_sources(self):
+        external = self.root/"home/skills/code-review/SKILL.md"
+        external.parent.mkdir(parents=True)
+        external.write_bytes(b"---\nname: code-review\ndescription: private\n---\nprivate-global\n")
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "reuse")
+        route = self.root/".agents/skills/roadmap/SKILL.md"
+        content = route.read_bytes()
+        route.unlink()
+        warnings = self.kit(SYNC, "--targets", "all", "--dry-run")
+        self.assertTrue(any(x["status"]=="WARN" and "roadmap" in x["message"] for x in warnings))
+        args = ("--targets", "all", "--skill-mode", "on-demand")
+        warnings = self.kit(SYNC, *args)
+        self.assertTrue(any(x["status"]=="WARN" and "code-review" in x["message"] for x in warnings))
+        wind = self.root/".windsurfrules"
+        self.assertNotIn(b"private-global", wind.read_bytes())
+        self.assertNotIn(b"roadmap/SKILL.md", wind.read_bytes())
+        custom = route.parent.parent/"path-alias/SKILL.md"
+        custom.parent.mkdir()
+        custom.write_bytes(content)
+        self.kit(SYNC, *args)
+        self.assertIn(b".agents/skills/path-alias/SKILL.md", wind.read_bytes())
+        self.assertIn(b".claude/commands/roadmap.md", (self.root/"CLAUDE.md").read_bytes())
+        before = wind.read_bytes()
+        route.write_bytes(content)
+        self.kit(SYNC, *args, ok=False)
+        self.assertEqual(wind.read_bytes(), before)
+
     def test_sync(self):
         self.kit(INIT, *WEB)
         custom = self.root/"CLAUDE.md"

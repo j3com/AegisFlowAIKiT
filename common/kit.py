@@ -289,9 +289,23 @@ def install(args, name):
     return rows
 
 
-def distribute(plan, targets, clean=False):
+def distribute(plan, targets, clean=False, *, skill_mode=None):
     if not set(targets).issubset(TARGETS):
         raise ValueError("不支持的同步目标")
+    saved = plan.config.get("on_demand_targets", [])
+    if not isinstance(saved, list) or not all(t in TARGETS for t in saved):
+        raise ValueError("无效的按需同步目标")
+    if skill_mode not in (None, "default", "on-demand"):
+        raise ValueError("无效的技能同步模式")
+    enabled = set(saved)
+    if clean or skill_mode == "default":
+        enabled.difference_update(targets)
+    elif skill_mode == "on-demand":
+        enabled.update(targets)
+    if enabled:
+        plan.config["on_demand_targets"] = sorted(enabled)
+    else:
+        plan.config.pop("on_demand_targets", None)
     if clean:
         plan.remove({"sync-" + t for t in targets})
         plan.config["targets"] = sorted(set(plan.config.get("targets", [])) - set(targets))
@@ -300,18 +314,27 @@ def distribute(plan, targets, clean=False):
     if not agents:
         raise ValueError("请先初始化 AGENTS.md")
     skills = []
+    sources = {}
     folder = safe(plan.root, ".agents/skills")
     paths = {p.relative_to(plan.root).as_posix() for p in folder.glob("*/SKILL.md")}
     paths.update(p for p in plan.pending if p.startswith(".agents/skills/") and plan.pending[p])
     for rel in sorted(paths):
         path = safe(plan.root, rel)
-        skills.append(sync.parse_skill_md(path, plan.get(rel).decode("utf-8-sig")))
+        skill = sync.parse_skill_md(path, plan.get(rel).decode("utf-8-sig"))
+        skills.append(skill)
+        name, _, body = skill
+        if body:
+            sources[name] = rel
+        else:
+            plan.log("WARN", f"技能 {name} 的正文为空，请核对项目技能")
     names = [name.casefold().replace("-", "_") for name, _, _ in skills]
     if "project" in plan.config:
-        missing = [k for k in ADDITIONS if k.replace("-", "_") not in names]
+        missing = [k for k in EXTRA if k not in sources]
         if missing:
             plan.log("WARN", "以下技能仅在用户环境可用或缺失，未分发 " + ", ".join(missing)
                      + "。跨机使用请预览 init_ai_kit.py --skill-policy local 并重新同步")
+    elif "roadmap" not in sources and enabled.intersection(targets):
+        plan.log("WARN", "缺少本地 roadmap 技能")
     if len(set(names)) != len(names):
         raise ValueError("存在重复或规范化后冲突的技能名称")
     for target in targets:
@@ -321,8 +344,15 @@ def distribute(plan, targets, clean=False):
         def emit(path, content):
             outputs[path.relative_to(plan.root).as_posix()] = content
 
-        params = (emit, plan.root, agents.decode("utf-8-sig"))
-        if target == "copilot":
+        text = agents.decode("utf-8-sig")
+        if target in enabled:
+            text = text.rstrip() + "\n" + sync.skill_guide(target, sources)
+        params = (emit, plan.root, text)
+        if target == "claude":
+            sync.sync_claude(*params, skills, on_demand=target in enabled)
+        elif target == "windsurf" and target in enabled:
+            sync.sync_windsurf(*params, [])
+        elif target == "copilot":
             sync.sync_copilot(*params)
         else:
             getattr(sync, "sync_" + target)(*params, skills)
