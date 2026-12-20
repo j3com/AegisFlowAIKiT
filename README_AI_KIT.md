@@ -324,6 +324,19 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf clau
 
 检查不会自动添加文件、更新忽略规则、写入项目、连接远端或启动客户端。缺项先查项目忽略策略和技能来源。确认可共享后再决定是否纳入版本控制。不能共享时保留默认方式或另行安排本地接入。个人技能、密钥、私有登记清单和备份不得上传。核对通过只证明本地提交中的选定文件符合预期，不能证明远端、客户端自动发现或实际模型开销。使用其他版本控制工具时单独核对其提交清单。
 
+### 在新检出中核对完整项目资料
+
+团队约定采用完整 v7 治理资料时，从可信套件目录运行下列命令。维护者和接收方都可以对照同一个本地提交，不需要在项目安装套件、共享 .ai-kit 清单或配置某种 AI 工具。
+
+```powershell
+python -B "$Kit\sync_ai_rules.py" --project-root "$Project" --check-project --json
+```
+
+- 核对七份根文档 AGENTS.md、CONTEXT.md、TASK_INDEX.md、TASK_CONTEXT.md、ARCHITECTURE.md、ROADMAP.md、LIFECYCLE.md，以及 scripts/ 下的 context_check.py、lifecycle.py、portfolio.py。
+- 要求工作区和本地 Git HEAD 都有对应常规文件。工作区资料须为非空 UTF-8 文本，每份不超过 16 MiB，允许 UTF-8 BOM。比较允许整份 LF 与 CRLF 转换。缺项、仅暂存的新内容、未提交手改或无有效提交时返回非零。按提示核对相对路径、忽略规则和本地提交，先保全手改，再由维护者决定如何修复。
+- 命令只读，独立使用。不读取私有登记、不运行项目脚本、不连接远端。不会验证文档语义、脚本来源、技能可用性或项目是否验收。按需工具引用另用 --check-shared。已确认可信的项目再按 LIFECYCLE.md 运行交接和路线检查。
+- 旧项目或部分接入项目继续按实际范围核验，无需补空文档。旧版工具无此选项，先用 --help 核对。省略该选项即可继续原流程。
+
 ## 六、升级、恢复和卸载
 
 v7.0.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。

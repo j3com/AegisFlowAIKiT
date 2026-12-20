@@ -602,6 +602,80 @@ class KitTest(unittest.TestCase):
         self.kit(SYNC, *args, ok=False)
         self.assertEqual(wind.read_bytes(), before)
 
+    def test_check_project_materials(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "claude", "--skill-mode", "on-demand")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: full project")
+        self.kit(SYNC, "--check-project")
+        names = ("AGENTS.md", "CONTEXT.md", "TASK_INDEX.md", "TASK_CONTEXT.md",
+                 "ARCHITECTURE.md", "ROADMAP.md", "LIFECYCLE.md",
+                 "scripts/lifecycle.py", "scripts/context_check.py", "scripts/portfolio.py")
+        for name in names:
+            with self.subTest(path=name):
+                path = self.root/name
+                raw = path.read_bytes()
+                path.unlink()
+                rows = self.kit(SYNC, "--check-project", ok=False)
+                self.assertIn(name, str(rows))
+                self.assertFalse(path.exists())
+                path.write_bytes(raw)
+        self.git("rm", "--cached", "ARCHITECTURE.md", "LIFECYCLE.md")
+        self.git("commit", "-qm", "test: omit two documents")
+        self.kit(SYNC, "--check-shared", "--targets", "claude")
+        rows = self.kit(SYNC, "--check-project", ok=False)
+        for name in ("ARCHITECTURE.md", "LIFECYCLE.md"):
+            self.assertIn(name, str(rows))
+
+    def test_check_project_checkout(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all")
+        script = self.root/"scripts/lifecycle.py"
+        script.write_bytes(b"from pathlib import Path\nPath('unexpected').touch()\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: shared material")
+        copy = self.root/"consumer"
+        self.git("clone", "--quiet", "--local", ".", str(copy))
+        def verify(ok=True):
+            def inventory():
+                return {p:p.read_bytes() for p in copy.rglob("*") if p.is_file() and ".git" not in p.parts}
+            before = inventory()
+            rows = self.kit(SYNC, "--project-root", copy, "--check-project", ok=ok)
+            self.assertEqual(inventory(), before)
+            self.assertEqual(rows[-1]["status"], "PASS" if ok else "FAIL")
+            return str(rows)
+        self.assertFalse((copy/".ai-kit").exists())
+        self.assertIn(self.git("rev-parse", "HEAD"), verify())
+        doc = copy/"LIFECYCLE.md"
+        raw = doc.read_bytes().replace(b"\r\n", b"\n")
+        doc.write_bytes(raw.replace(b"\n", b"\r\n"))
+        verify()
+        doc.write_bytes(raw + b"private-change\n")
+        self.assertIn(doc.name, verify(False))
+        self.git("-C", str(copy), "add", doc.name)
+        self.assertNotIn("private-change", verify(False))
+        self.assertFalse((copy/".ai-kit").exists())
+
+    def test_check_project_boundaries(self):
+        self.seed()
+        self.assertIn("ROADMAP.md", str(self.kit(SYNC, "--check-project", ok=False)))
+        self.assertFalse((self.root/".ai-kit").exists())
+        self.kit(INIT, "--stack", "general", "--all")
+        (self.root/"LIFECYCLE.md").write_bytes(b"\xef\xbb\xbf \t\n")
+        (self.root/"ARCHITECTURE.md").write_bytes(b"\xff")
+        (self.root/"scripts/portfolio.py").write_bytes(b"x\x00")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: invalid text")
+        rows = self.kit(SYNC, "--check-project", "--dry-run", ok=False)
+        for name in ("LIFECYCLE.md", "ARCHITECTURE.md", "scripts/portfolio.py"):
+            self.assertIn(name, str(rows))
+        for args in [("--clean",), ("--backup",), ("--force",), ("--targets", "all"),
+                     ("--skill-mode", "on-demand"), ("--check-shared",)]:
+            rows = self.kit(SYNC, "--check-project", *args, ok=False)
+            self.assertIn("--check-project", str(rows))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
     def test_sync_shared_commit(self):
         self.seed()
         self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")

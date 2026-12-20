@@ -40,3 +40,6 @@
 |7.0.0|REQ-32|KIT-700F|verified|识别缺失和复用技能并拒绝命名冲突|common/kit.py|TEST-32|tests/test_kit.py#test_sync_skill_sources|
 |7.0.0|REQ-33|KIT-700G|verified|只读核对已提交按需入口和技能内容|sync_ai_rules.py|TEST-33|tests/test_kit.py#test_sync_shared_commit|
 |7.0.0|REQ-34|KIT-700G|verified|按目标识别未入库和手改的技能引用|common/kit.py|TEST-34|tests/test_kit.py#test_sync_shared_ignored|
+|7.0.0|REQ-35|KIT-700I|verified|完整资料逐项缺失及现有共享检查兼容|sync_ai_rules.py|TEST-35|tests/test_kit.py#test_check_project_materials|
+|7.0.0|REQ-36|KIT-700I|verified|无私有登记只读比对本地提交和工作区|common/git_ops.py|TEST-36|tests/test_kit.py#test_check_project_checkout|
+|7.0.0|REQ-37|KIT-700I|verified|拒绝无效文本和冲突选项|sync_ai_rules.py|TEST-37|tests/test_kit.py#test_check_project_boundaries|

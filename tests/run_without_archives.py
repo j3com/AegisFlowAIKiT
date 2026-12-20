@@ -13,6 +13,9 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_kit.KitTest.test_check_project_materials",
+    "test_kit.KitTest.test_check_project_checkout",
+    "test_kit.KitTest.test_check_project_boundaries",
     "test_kit.KitTest.test_sync_shared_commit",
     "test_kit.KitTest.test_sync_shared_ignored",
     "test_kit.KitTest.test_sync_on_demand",
