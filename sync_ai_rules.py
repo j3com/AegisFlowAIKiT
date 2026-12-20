@@ -16,7 +16,7 @@ def main(args):
             raise ValueError("--check-project 独立检查完整项目资料，不能组合共享、同步或写入选项")
         # A fresh checkout has no private registration. Do not construct a Plan.
         from common.git_ops import check_shared
-        head, issues = check_shared(args.project_root, dict.fromkeys(PROJECT_MATERIALS))
+        head, issues = check_shared(args.project_root, {}, project_files=PROJECT_MATERIALS)
         rows = [{"status": "FAIL", "message": issue} for issue in issues]
         message = f"完整项目资料核对 {head}，共 {len(PROJECT_MATERIALS)} 个路径"
         if issues:

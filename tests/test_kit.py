@@ -657,6 +657,30 @@ class KitTest(unittest.TestCase):
         self.assertNotIn("private-change", verify(False))
         self.assertFalse((copy/".ai-kit").exists())
 
+    def test_check_project_index(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: project materials")
+        doc = self.root/"LIFECYCLE.md"
+        raw = doc.read_bytes()
+        with self.subTest("mixed line endings"):
+            doc.write_bytes(raw.replace(b"\n", b"\r\n", 1))
+            self.assertIn(doc.name, str(self.kit(SYNC, "--check-project", ok=False)))
+        doc.write_bytes(raw + b"staged-only\n")
+        self.git("add", doc.name)
+        doc.write_bytes(raw)
+        index = self.git("ls-files", "-s")
+        with self.subTest("staged only"):
+            rows = self.kit(SYNC, "--check-project", ok=False)
+            self.assertIn("暂存", str(rows))
+            self.assertNotIn("staged-only", str(rows))
+            self.assertEqual(self.git("ls-files", "-s"), index)
+        self.git("add", doc.name)
+        (self.root/"unrelated").write_bytes(b"change")
+        self.git("add", "unrelated")
+        self.kit(SYNC, "--check-project")
+
     def test_check_project_boundaries(self):
         self.seed()
         self.assertIn("ROADMAP.md", str(self.kit(SYNC, "--check-project", ok=False)))

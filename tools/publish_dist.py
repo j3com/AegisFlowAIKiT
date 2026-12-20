@@ -59,7 +59,7 @@ def snapshot(root):
         raise ValueError("VERSION 须为 X.Y.Z")
     from templates.lifecycle import roadmap
     route = roadmap(root, version, files=files)
-    required = {f"REQ-{n}" for n in range(1, 40)}
+    required = {f"REQ-{n}" for n in range(1, 41)}
     if not required <= {row["requirement"] for row in route.values()}:
         raise ValueError("缺少已登记的基线路线")
     from templates.lifecycle import lessons
