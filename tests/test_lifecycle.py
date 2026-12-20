@@ -380,6 +380,48 @@ class Lifecycle(unittest.TestCase):
         self.write("ROADMAP.md", self.route.replace("main.py", "test.py"))
         self.assertEqual(p.trace(self.root, self.data)["gaps"], ["TEST-1"])
 
+    def test_feedback_pin(self):
+        def check(*args, expected=0):
+            p = subprocess.run([sys.executable, "-B", KIT/"templates/lifecycle.py",
+                                "check", "--root", self.root, *args], capture_output=True)
+            self.assertEqual(p.returncode, expected, p.stdout)
+            return json.loads(p.stdout)
+
+        name = "IMPROVEMENTS.json"
+        failure = self.write("before.txt", "test_ok FAIL")
+        data = dict(id="FIX-1", owner="dev", test="TEST-1", before=failure,
+                    symptom="private symptom", state="open")
+        pin = self.write(name, [data])["sha256"]
+        args = ("--expect-feedback-sha256", pin)
+        self.assertEqual(check(*args)["lessons"], {"FIX-1": "open"})
+        self.assertEqual(check(*args, "--release", "1.0.0", expected=1)["reason"], "unresolved_feedback")
+        self.event("build")
+        self.event("release")
+        self.write("LIFECYCLE.json", self.data)
+        self.assertEqual(check("--expect-feedback-sha256", "0"*64, "--release", "1.0.0",
+                               expected=1)["reason"], "feedback_digest_mismatch")
+        self.write(name, [])
+        self.assertEqual(check(*args, expected=1)["reason"], "feedback_digest_mismatch")
+        (self.root/name).unlink()
+        self.assertEqual(check("--release", "1.0.0")["lessons"], {})
+        self.assertEqual(check(*args, "--release", "1.0.0", expected=1)["reason"], "missing_feedback")
+
+    def test_feedback_pin_boundaries(self):
+        name = "IMPROVEMENTS.json"
+        pin = self.write(name, "\ufeff[\r\n]\r\n")["sha256"]
+        self.assertEqual(lc.gate(self.root, "1.0.0", expect_feedback_sha256=pin)["lessons"], {})
+        self.write(name, "[\n]\n")
+        for bad in ("", "1"*63, "Z"*64, pin):
+            with self.assertRaisesRegex(ValueError, "feedback_digest"):
+                lc.gate(self.root, expect_feedback_sha256=bad)
+        pin = self.write(name, '[{"id":1,"id":2}]')["sha256"]
+        with self.assertRaisesRegex(ValueError, "duplicate_field"):
+            lc.gate(self.root, expect_feedback_sha256=pin)
+        p = subprocess.run([sys.executable, "-B", KIT/"templates/lifecycle.py", "brief",
+                            "--root", self.root, "--expect-feedback-sha256", pin], capture_output=True)
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(json.loads(p.stdout)["reason"], "feedback_digest_option")
+
     def test_improve(self):
         before = self.write("before.txt", "test_ok FAIL")
         data = dict(id="FIX-1", owner="dev", test="TEST-1", before=before, symptom="failure", state="open")

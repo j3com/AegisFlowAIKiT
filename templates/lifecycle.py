@@ -113,9 +113,17 @@ NEGATIVE_RESULT = re.compile(
     r"\b(?:fail(?:ed|ure)?|error|skip(?:ped)?|not[ _-]+(?:ok|pass(?:ed)?|run)|no[ _-]+pass)\b", re.I)
 
 
-def lessons(root, rows, release=None):
+def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     name = "IMPROVEMENTS.json"
-    records = load(root, name) if path(root, name).exists() else []
+    if expect_feedback_sha256 is not None:
+        need(re.fullmatch(r"[0-9a-f]{64}", expect_feedback_sha256), "invalid_feedback_digest")
+        need(path(root, name).is_file(), "missing_feedback")
+        # Parse exactly the bytes checked against the independently supplied digest.
+        data = raw(root, name)
+        need(sha(data) == expect_feedback_sha256, "feedback_digest_mismatch")
+        records = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
+    else:
+        records = load(root, name) if path(root, name).exists() else []
     need(isinstance(records, list), "feedback_format")
     result = {}
     for item in records:
@@ -147,15 +155,15 @@ def lessons(root, rows, release=None):
     return result
 
 
-def gate(root, release=None, trace=None):
+def gate(root, release=None, trace=None, *, expect_feedback_sha256=None):
     rows = roadmap(root, release, trace)
     if release and path(root, "LIFECYCLE.json").exists():
         history = load(root, "LIFECYCLE.json")
         need(history["version"] == release, "release_history_version")
-        report = state(root, rows, history)
+        report = state(root, rows, history, expect_feedback_sha256=expect_feedback_sha256)
         need(not report["risks"] and report["phase"] not in ("source", "retire"), "release_history")
     return dict(items=len(rows), pending=[k for k, r in rows.items() if r["status"] != "verified"],
-                lessons=lessons(root, rows, release))
+                lessons=lessons(root, rows, release, expect_feedback_sha256=expect_feedback_sha256))
 
 
 def brief(root, task, budget, since):
@@ -210,7 +218,7 @@ def brief(root, task, budget, since):
 PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
 
 
-def state(root, rows, data):
+def state(root, rows, data, *, expect_feedback_sha256=None):
     v = data["version"]
     need(data["revision"].strip() and text(root, "VERSION").strip() == v, "state_version")
     phases, open_risks, links = [], set(), {}
@@ -234,7 +242,7 @@ def state(root, rows, data):
             need(not open_risks and kind == PHASES[len(phases)], "phase_order_or_risk")
             need(set(tests) == {k for k,r in rows.items() if r["version"] == v}, "partial_stage")
             if kind != "build":
-                lessons(root, roadmap(root, v), v)
+                lessons(root, roadmap(root, v), v, expect_feedback_sha256=expect_feedback_sha256)
             if kind == "retire":
                 for key in ("migration", "revocation", "archive", "notification"):
                     proof(root, e[key])
@@ -367,6 +375,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
+    parser.add_argument("--expect-feedback-sha256", metavar="HEX",
+                        help="check: require IMPROVEMENTS.json matching an independently reviewed SHA-256")
     parser.add_argument("--task")
     parser.add_argument("--budget", type=int, default=1800)
     parser.add_argument("--since")
@@ -375,6 +385,7 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     cmd = args.command
+    need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
     need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
     need(not (args.fingerprints and args.compare is not None), "module_options")
@@ -390,7 +401,8 @@ def main():
     if cmd == "brief":
         return brief(root, args.task, args.budget, args.since)
     if cmd == "check":
-        report = gate(root, text(root, "VERSION").strip() if args.release == "current" else args.release)
+        release = text(root, "VERSION").strip() if args.release == "current" else args.release
+        report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256)
         report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
         return report
     if __package__:

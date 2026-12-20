@@ -43,3 +43,5 @@
 |7.0.0|REQ-35|KIT-700I|verified|完整资料逐项缺失及现有共享检查兼容|sync_ai_rules.py|TEST-35|tests/test_kit.py#test_check_project_materials|
 |7.0.0|REQ-36|KIT-700I|verified|无私有登记只读比对本地提交和工作区|common/git_ops.py|TEST-36|tests/test_kit.py#test_check_project_checkout|
 |7.0.0|REQ-37|KIT-700I|verified|拒绝无效文本和冲突选项|sync_ai_rules.py|TEST-37|tests/test_kit.py#test_check_project_boundaries|
+|7.0.0|REQ-38|KIT-700J|verified|按独立摘要阻断漏交及替换的反馈记录|templates/lifecycle.py|TEST-38|tests/test_lifecycle.py#test_feedback_pin|
+|7.0.0|REQ-39|KIT-700J|verified|反馈按原始字节核对并保留重复字段检查|templates/lifecycle.py|TEST-39|tests/test_lifecycle.py#test_feedback_pin_boundaries|

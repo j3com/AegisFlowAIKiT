@@ -54,6 +54,19 @@ ROADMAP.md 是版本承诺清单，TASK_INDEX.md 管任务状态，TASK_CONTEXT.
 2. 复现后补防复发用例，修订代码或项目规范。更新 state=review，填 cause、prevention、rollback、after 证据和 result=PASS。新报告须有同用例标识与 PASS 或 ok，不能同时有失败、错误或跳过。not ok、NOT PASS、NOT RUN 等否定判定会阻断关闭。独立复核后再填 reviewer、review 证据并转 closed。未关闭问题阻止对应版本发布。brief 对同任务或同实现文件显示提示。项目经验默认留在本地，跨项目抽象需脱敏和单独授权。
 3. 用下方计量流程检查返工是否减少。若节省输入却增加返工或漏检，登记原因和防复发用例，保留原门禁。
 
+### 团队交接时核对改进记录
+
+默认允许未建立 IMPROVEMENTS.json 的项目运行检查。如果团队已约定共享改进记录，维护者和接收方应使用同一份经独立审核的预期 SHA-256。该值来自审核人确认的脱敏原件，不能在待验目录临时计算并作为自己的预期。私有原文、用户配置和未经授权的证据保留在获准环境中。没有可共享的记录时，须在原环境独立复核并保留阻塞条件。
+
+```powershell
+python -B scripts/lifecycle.py check --expect-feedback-sha256 "$ReviewedDigest"
+python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$ReviewedDigest"
+```
+
+将版本改为真实目标。仅 check 支持此选项，旧工具先核对 --help。要求文件存在，预期值为 64 位小写十六进制。按原始字节核对，BOM 和换行均计入摘要。建议在审核前为该文件及其脱敏证据约定固定换行或逐文件使用 Git 属性 -text，只固定证据文件时，记录本身仍可能被自动转换。变更后重新审核。缺失返回 missing_feedback，摘要不符返回 feedback_digest_mismatch。仍检查记录内容与证据，未关闭项目在对应发布检查中返回 unresolved_feedback。
+
+预期值只在本次命令生效。采用该约定的团队须在交接和发布流程中显式执行，并在失败时停止。通过只表示所检资料满足约定，不能替代独立审核、提交对应关系、生产批准或实际验收。普通 check、status 和现有 CI 不会自动获取外部预期。
+
 ## 效率计量
 
 使用 `metrics --input samples.json`。先脱敏，原始计量留在获准的本机位置，不写会话正文、凭据或业务源码。没有样本用 `{"samples":[]}`，返回 source=unknown 和 saved=null。不要用零填补缺失值。
