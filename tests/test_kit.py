@@ -602,6 +602,58 @@ class KitTest(unittest.TestCase):
         self.kit(SYNC, *args, ok=False)
         self.assertEqual(wind.read_bytes(), before)
 
+    def test_sync_shared_commit(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "on-demand")
+        def inventory():
+            return {p:p.read_bytes() for p in self.root.rglob("*") if p.is_file() and ".git" not in p.parts}
+        def verify(target, ok):
+            before = inventory()
+            result = self.kit(SYNC, "--check-shared", "--targets", target, ok=ok)
+            self.assertEqual(inventory(), before)
+            return result
+        self.git("add", ".")
+        verify("all", False)  # staged files are not in HEAD
+        self.git("commit", "-qm", "test: shared rules")
+        rows = verify("all", True)
+        self.assertIn(self.git("rev-parse", "HEAD"), rows[-1]["message"])
+        path = self.root/".agents/skills/roadmap/SKILL.md"
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        verify("windsurf", True)
+        path.write_bytes(path.read_bytes()+b"\nlocal adjustment\n")
+        rows = verify("copilot", False)
+        self.assertIn("roadmap/SKILL.md", str(rows))
+        self.assertNotIn("local adjustment", str(rows))
+        self.kit(SYNC, "--check-shared", "--clean", ok=False)
+        self.kit(SYNC, "--check-shared", "--backup", ok=False)
+        self.kit(SYNC, "--check-shared", "--force", ok=False)
+
+    def test_sync_shared_ignored(self):
+        self.seed()
+        (self.root/".gitignore").write_bytes(b".agents/\n")
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "on-demand")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: omit local skill files")
+        self.kit(SYNC, "--check-shared", "--targets", "claude", "cursor", "trae")
+        for target in ("windsurf", "copilot"):
+            rows = self.kit(SYNC, "--check-shared", "--targets", target, ok=False)
+            self.assertIn("roadmap/SKILL.md", str(rows))
+        self.assertEqual(self.git("status","--porcelain"), "")
+        entry = self.root/".claude/commands/roadmap.md"
+        entry.write_bytes(b"personal copy")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: preserve a custom command")
+        self.kit(SYNC, "--check-shared", "--targets", "claude", ok=False)
+        self.assertEqual(entry.read_bytes(), b"personal copy")
+        (self.root/".agents/skills/strict-engineering/SKILL.md").unlink()
+        self.kit(SYNC, "--targets", "cursor")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: remove required skill")
+        rows = self.kit(SYNC, "--check-shared", "--targets", "cursor", ok=False)
+        self.assertIn("strict-engineering", str(rows))
+
     def test_sync(self):
         self.kit(INIT, *WEB)
         custom = self.root/"CLAUDE.md"

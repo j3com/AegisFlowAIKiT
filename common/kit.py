@@ -289,7 +289,7 @@ def install(args, name):
     return rows
 
 
-def distribute(plan, targets, clean=False, *, skill_mode=None):
+def distribute(plan, targets, clean=False, *, skill_mode=None, check_shared=False):
     if not set(targets).issubset(TARGETS):
         raise ValueError("不支持的同步目标")
     saved = plan.config.get("on_demand_targets", [])
@@ -328,8 +328,12 @@ def distribute(plan, targets, clean=False, *, skill_mode=None):
         else:
             plan.log("WARN", f"技能 {name} 的正文为空，请核对项目技能")
     names = [name.casefold().replace("-", "_") for name, _, _ in skills]
-    if "project" in plan.config:
-        missing = [k for k in EXTRA if k not in sources]
+    if "project" in plan.config or check_shared:
+        required = set(EXTRA) | {"strict-engineering"}
+        optional = {"ui-designer", "ui-verify", "handover"}
+        mentioned = set(re.findall(r"\$([a-z][a-z0-9_-]*)", agents.decode("utf-8-sig")))
+        required.update(optional & mentioned)
+        missing = sorted(required - sources.keys())
         if missing:
             plan.log("WARN", "以下技能仅在用户环境可用或缺失，未分发 " + ", ".join(missing)
                      + "。跨机使用请预览 init_ai_kit.py --skill-policy local 并重新同步")
@@ -337,6 +341,9 @@ def distribute(plan, targets, clean=False, *, skill_mode=None):
         plan.log("WARN", "缺少本地 roadmap 技能")
     if len(set(names)) != len(names):
         raise ValueError("存在重复或规范化后冲突的技能名称")
+    expected = {"AGENTS.md": agents}
+    if check_shared and {"windsurf", "copilot"}.intersection(targets):
+        expected.update({rel:plan.get(rel) for rel in sources.values()})
     for target in targets:
         owner = "sync-" + target
         outputs = {}
@@ -356,7 +363,12 @@ def distribute(plan, targets, clean=False, *, skill_mode=None):
             sync.sync_copilot(*params)
         else:
             getattr(sync, "sync_" + target)(*params, skills)
-        for rel, content in outputs.items():
-            plan.put(rel, content, owner)
-        plan.remove({owner}, keep=outputs)
+        if check_shared:
+            expected.update({rel:(content.rstrip() + "\n").encode() for rel, content in outputs.items()})
+        else:
+            for rel, content in outputs.items():
+                plan.put(rel, content, owner)
+            plan.remove({owner}, keep=outputs)
+    if check_shared:
+        return expected
     plan.config["targets"] = sorted(set(plan.config.get("targets", [])) | set(targets))

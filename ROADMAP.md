@@ -38,3 +38,5 @@
 |7.0.0|REQ-30|KIT-700F|verified|按需展开五类同步入口并保留默认输出|templates/sync.py|TEST-30|tests/test_kit.py#test_sync_on_demand|
 |7.0.0|REQ-31|KIT-700F|verified|按目标保存同步选择并支持恢复和清理|common/kit.py|TEST-31|tests/test_kit.py#test_sync_mode_scope|
 |7.0.0|REQ-32|KIT-700F|verified|识别缺失和复用技能并拒绝命名冲突|common/kit.py|TEST-32|tests/test_kit.py#test_sync_skill_sources|
+|7.0.0|REQ-33|KIT-700G|verified|只读核对已提交按需入口和技能内容|sync_ai_rules.py|TEST-33|tests/test_kit.py#test_sync_shared_commit|
+|7.0.0|REQ-34|KIT-700G|verified|按目标识别未入库和手改的技能引用|common/kit.py|TEST-34|tests/test_kit.py#test_sync_shared_ignored|

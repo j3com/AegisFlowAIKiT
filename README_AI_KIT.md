@@ -312,6 +312,18 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf --sk
 
 同步只使用项目技能。缺少 roadmap、正文为空或仅在用户环境复用时查看 WARN，核实 .agents/skills 和对应工具的实际文件，再按需用 --skill-policy local 预览补齐。名称归一化后冲突会阻止写入。手改文件保留并告警，清单中的模式仅代表所选方式，实际内容须另行核对。Windsurf 和 Copilot 按需索引引用自定义目录时，目录名仅可包含文字、数字、下划线、点、空格或短横线。
 
+### 在本地提交后检查团队共享范围
+
+采用按需模式的项目可在维护者工作副本只读核对相应目标。只选已启用按需模式的工具。省略 --targets 时与同步一样选择 Claude Code、Cursor 和 Trae。
+
+```powershell
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --check-shared
+```
+
+命令在可信 Git 根目录用本机技能重新计算期望输出，对照工作区和同一个本地 HEAD。检查 AGENTS.md、对应主入口及技能文件。Claude、Cursor、Trae 需要各自派生的技能文件，Windsurf 和 Copilot 需要项目内的 .agents/skills 文件。维护者须有完整项目技能。仅暂存、文件被忽略而未入库、缺少必要技能、保留手改导致内容不同或核对期间 HEAD 改变时返回非零。允许 LF 与 CRLF 差异。
+
+检查不会自动添加文件、更新忽略规则、写入项目、连接远端或启动客户端。缺项先查项目忽略策略和技能来源。确认可共享后再决定是否纳入版本控制。不能共享时保留默认方式或另行安排本地接入。个人技能、密钥、私有登记清单和备份不得上传。核对通过只证明本地提交中的选定文件符合预期，不能证明远端、客户端自动发现或实际模型开销。使用其他版本控制工具时单独核对其提交清单。
+
 ## 六、升级、恢复和卸载
 
 v7.0.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
