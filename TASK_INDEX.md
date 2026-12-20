@@ -4,7 +4,10 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700I 完整项目的共享资料预检 | 待执行 | [任务](docs/tasks/KIT-700I.md) |
+| KIT-700L 候选发布前的本地独立复核 | 待执行 | [任务](docs/tasks/KIT-700L.md) |
+| KIT-700K 暂存区与换行边界 | 本地完成 | [验证](docs/verification/KIT-700I.md) |
+| KIT-700J 改进记录的独立预期 | 本地完成 | [决策](docs/decisions/ADR-700I.md) · [验证](docs/verification/KIT-700I.md) |
+| KIT-700I 完整项目的共享资料预检 | 本地完成 | [归档](docs/archive/KIT-700I.md) · [验证](docs/verification/KIT-700I.md) |
 | KIT-700H 干净检出后的团队接入复核 | 本地完成 | [记录](docs/archive/KIT-700H.md) |
 | KIT-700G 团队共享核对 | 本地完成 | [验证](docs/verification/KIT-700F.md) |
 | KIT-700F 多工具技能按需读取 | 本地完成 | [归档](docs/archive/KIT-700F.md) · [验证](docs/verification/KIT-700F.md) |

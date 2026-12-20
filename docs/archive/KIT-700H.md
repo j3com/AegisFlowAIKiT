@@ -38,4 +38,4 @@ python -B scripts/lifecycle.py brief --budget 1200
 |scripts/lifecycle.py|通过|无法启动|无法启动|无法启动|
 |scripts/context_check.py|无法启动|通过|失败|失败|
 
-ARCHITECTURE.md 允许在部分项目中缺省。LIFECYCLE.md 是路线技能引用的反馈说明。完整项目漏交这两份文件时，需额外检查。现有共享核对仅检查规则与技能，不能据此签署完整接入或自动批准发布。下一步见 [KIT-700I](../tasks/KIT-700I.md)。
+ARCHITECTURE.md 允许在部分项目中缺省。LIFECYCLE.md 是路线技能引用的反馈说明。完整项目漏交这两份文件时，需额外检查。现有共享核对仅检查规则与技能，不能据此签署完整接入或自动批准发布。后续见 [KIT-700I](KIT-700I.md)。
