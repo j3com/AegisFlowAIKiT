@@ -230,6 +230,15 @@ class Distribution(unittest.TestCase):
         self.assertEqual((self.dist / "AegisFlowAIKiT-v0.0.1" / "VERSION").read_bytes(), b"0.0.1")
         self.assertEqual(len(list(self.dist.iterdir())), 2)
 
+    def test_evidence_guard_legacy(self):
+        from templates import lifecycle as lc
+        historical = (self.root/"docs/verification/KIT-701-after.md").read_bytes()
+        for case in ("test_metrics_point_source", "test_metrics_point_task", "test_metrics_identity_cli",
+                     "test_efficiency_metrics", "test_metrics"):
+            with self.subTest(case=case):
+                self.assertTrue(lc.passed_case(historical, case))
+                self.assertFalse(lc.passed_case(historical+b" ", case))
+
     def test_roadmap_omission(self):
         route = self.root / "ROADMAP.md"
         route.write_text("\n".join(route.read_text("utf8").splitlines()[:-1])+"\n", encoding="utf8")

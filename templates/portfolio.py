@@ -1,4 +1,5 @@
 """Read local metadata and independently exported reports, never run project scripts."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -7,11 +8,14 @@ import subprocess
 from xml.etree import ElementTree
 
 if __package__:
+    from . import lifecycle
     from .lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 else:
+    import lifecycle
     from lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 
 
+ROUTE_ID = getattr(lifecycle, "ROUTE_ID", None)
 MODES = ("light", "standard", "strict")
 
 
@@ -183,6 +187,7 @@ def xml(data):
 
 
 def revisions(root, data):
+    need(ROUTE_ID is not None, "trace_helper_upgrade_required")
     log = []
     if data["vcs"] == "git":
         def git(*args):
@@ -230,7 +235,7 @@ def revisions(root, data):
         need(log and head in {x[0] for x in log}, "svn_log_incomplete")
     records = []
     for oid, msg, files in log:
-        ids = sorted(set(re.findall(r"\b(?:REQ|KIT|TASK|TEST)-[\w-]+", msg)))
+        ids = sorted(set(ROUTE_ID.findall(msg)))
         if data.get("check"):
             need(re.match(r"[\w-]+(?:\([^)]+\))?!?: \S", msg) and ids, "commit_policy")
         records.append(dict(revision=oid, ids=ids, files=files))
@@ -270,7 +275,8 @@ def system(root, data):
 
 def dependencies(root, data):
     def assets(name):
-        lock = load(root, name)
+        content = raw(root, name)
+        lock = json.loads(content.decode("utf-8-sig"), object_pairs_hook=unique)
         packages = {}
         for key, entry in lock["packages"].items():
             if not key:
@@ -281,16 +287,24 @@ def dependencies(root, data):
             packages[key] = dict(type="library", name=name, version=entry["version"],
                                  licenses=[{"license": {"name": entry["license"]}}])
         need(packages, "empty_inventory")
-        return packages
-    digest = sha(raw(root, data["lock"]))
-    current = assets(data["lock"])
-    old = assets(data["previous"]) if data.get("previous") else {}
-    delta = sorted(k for k in current.keys() | old.keys() if current.get(k) != old.get(k))
+        # Compare complete entries, but keep URLs and lock metadata out of the SBOM.
+        entries = {k: json.dumps(v, sort_keys=True) for k, v in lock["packages"].items() if k}
+        metadata = {k:v for k, v in lock.items() if k != "packages"}
+        return packages, entries, json.dumps([lock["packages"].get(""), metadata], sort_keys=True), sha(content)
+
+    current, entries, metadata, digest = assets(data["lock"])
+    old, previous = {}, metadata
+    if data.get("previous"):
+        _, old, previous, _ = assets(data["previous"])
+    delta = sorted(k for k in entries.keys() | old.keys() if entries.get(k) != old.get(k))
+    if metadata != previous:
+        delta.insert(0, "")  # npm uses the empty package path for the root.
     need(digest == sha(raw(root, data["lock"])), "lock_changed")
     scan = json.loads(proof(root, data["scan"]), object_pairs_hook=unique)
     need(scan["lock"] == digest and scan["tool"].strip() and scan["result"] == "PASS"
          and scan["findings"] == [], "scan_failed")
     if delta:
+        need(isinstance(data.get("approval"), dict), "dependency_review")
         review = json.loads(proof(root, data["approval"]), object_pairs_hook=unique)
         need(review["lock"] == digest and review["changes"] == delta and review["reviewer"].strip()
              and review["result"] == "approved", "dependency_review")
@@ -335,6 +349,36 @@ def inherited_change(root, data, head, test, implementation):
     return dict(revision=source, ids=[], files=[implementation], inherited=True, blob=obj)
 
 
+def uncommitted_inputs(root, revision, inputs):
+    """Match regular files against the target tree, even when Git status hides them."""
+    names = sorted(inputs)
+    objects = {}
+    for start in range(0, len(names), 64):
+        records = call(root, "git", "--no-replace-objects", "--literal-pathspecs", "ls-tree",
+                       "-z", revision, "--", *names[start:start+64])
+        for record in records.split("\0"):
+            if record:
+                meta, name = record.split("\t", 1)
+                mode, kind, oid = meta.split()
+                if mode in ("100644", "100755") and kind == "blob":
+                    objects[name] = oid
+
+    def matches(name):
+        if name not in objects:
+            return False
+        data = raw(root, name)
+        # Compare Git blob IDs without executing clean filters. Permit text checkout EOLs.
+        for value in (data, data.replace(b"\r\n", b"\n")):
+            digest = hashlib.sha1() if len(revision) == 40 else hashlib.sha256()
+            digest.update(b"blob %d\0" % len(value))
+            digest.update(value)
+            if digest.hexdigest() == objects[name]:
+                return True
+        return False
+
+    return {name for name in names if not matches(name)}
+
+
 def trace(root, data):
     rev = revisions(root, data)
     rows = roadmap(root)
@@ -353,6 +397,15 @@ def trace(root, data):
         target = normalized(name)
         return any(target == c or target.startswith(c + os.sep) for c in changed)
 
+    mismatches = set()
+    if data["vcs"] == "git" and data.get("check"):
+        inputs = {"ROADMAP.md", "VERSION"}
+        for row in rows.values():
+            if row["version"] == data["version"] and row["status"] == "verified":
+                inputs.update((row["implementation"], row["case"].partition("#")[0]))
+        mismatches = uncommitted_inputs(root, rev["revision"], inputs)
+        if "VERSION" not in mismatches and text(root, "VERSION").strip() != data["version"]:
+            mismatches.add("VERSION")
     dirty_inputs = set()
     inherited = data.get("inherited", {})
     need(isinstance(inherited, dict) and inherited.keys() <= {
@@ -370,7 +423,7 @@ def trace(root, data):
         for ref in events + [c["revision"] for c in hits]:
             reverse.setdefault(ref, []).append(k)
         inputs = ("ROADMAP.md", "VERSION", r["implementation"], r["case"].partition("#")[0])
-        modified = {f for f in inputs if f and dirty(f)}
+        modified = {f for f in inputs if f and (f in mismatches or dirty(f))}
         dirty_inputs.update(modified)
         if modified or not hits or r["status"] != "verified":
             gaps.append(k)

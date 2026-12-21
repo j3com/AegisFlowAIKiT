@@ -8,4 +8,4 @@ description: 维护 ROADMAP.md，按任务压缩续接信息，处理用户反�
 3. 用户纠正、漏检、返工或事故先脱敏。按 LIFECYCLE.md 在 IMPROVEMENTS.json 登记 open，复发另编号关联历史。查根因，补测试、实现、规则及恢复方式，复验转 review，独立复核再 closed，禁止自批。跨项目仅提脱敏建议，不自动上传、覆盖技能或改全局。
 4. 运行 check 和 status，更新 TASK_CONTEXT.md 唯一下一步。发布前 check --release X.Y.Z，核对实测、追溯和审批。缺证据阻塞，通过不等于已发布。
 
-草稿用 import-trace、propose。metrics 同口径比较总用量、读取、返工和工时，计入完整规范和必要展开资料。离线分词不能证明真实收益。输入输出须脱敏，套件说明见 templates/LIFECYCLE.md。
+草稿用 import-trace、propose。新运行用稳定 run_id 区分复发。按 LIFECYCLE.md 使用 read-plan，失效全读，强制资料和门禁始终保留。study 分组报告失配与失败，真实收益缺证据时写未知。仅经明确同意使用 exchange 生成本地目录提案，独立审查、回归、迁移和撤回均留存台账。metrics 同口径比较总用量、读取、返工和工时，计入完整规范和必要展开资料。离线分词不能证明真实收益。输入输出须脱敏，套件说明见 templates/LIFECYCLE.md。

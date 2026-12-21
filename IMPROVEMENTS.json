@@ -22,5 +22,197 @@
       "file": "docs/verification/KIT-700M-review.md",
       "sha256": "d7393f572c46f7bd72bab0034df0ef8a6ac31fcae926809e4d8bfa8c9e54a9f9"
     }
+  },
+  {
+    "id": "FIX-701",
+    "owner": "kit-maintainer",
+    "test": "TEST-42",
+    "symptom": "计量接受单侧冲突的来源或任务，可能把演练计入实测",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-701-before.md",
+      "sha256": "fa721316c72b0f8b4c2626fc71cdf11785869d8f3953858a16e30578e0a0b877"
+    },
+    "result": "PASS",
+    "cause": "仅核对批次和样本层，忽略两侧显式声明",
+    "prevention": "在累计前逐侧核对来源与任务，整批拒绝冲突，并强制运行两侧及 CLI 用例",
+    "rollback": "恢复前一版快照，停用冲突样本结果，按原记录人工核对两侧身份后再统计",
+    "after": {
+      "file": "docs/verification/KIT-701-after.md",
+      "sha256": "6682e29c814b2fe5220ad72d26efbeaede8d44a85903c79b1076080c5fdc52cf"
+    },
+    "reviewer": "review701_spec + review701_standards",
+    "review": {
+      "file": "docs/verification/KIT-701-review.md",
+      "sha256": "00c7d50249f6954b9e69d0cc2deedd9bdcbf897a978e697f29c15a06539c40d9"
+    }
+  },
+  {
+    "id": "FIX-701B-1",
+    "owner": "kit-maintainer",
+    "test": "TEST-44",
+    "symptom": "计数和冲突回执能关闭反馈",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-701B-before.md",
+      "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
+    },
+    "after": {
+      "file": "docs/verification/KIT-701B-after.md",
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
+    },
+    "cause": "把成功词当作完整结论",
+    "prevention": "逐行校验用例与结果，审批草稿覆盖计数和冲突反例",
+    "result": "PASS",
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
+  },
+  {
+    "id": "FIX-701B-2",
+    "owner": "kit-maintainer",
+    "test": "TEST-45",
+    "symptom": "对象和重复编号被当成阶段覆盖",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-701B-before.md",
+      "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
+    },
+    "after": {
+      "file": "docs/verification/KIT-701B-after.md",
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
+    },
+    "cause": "按可迭代对象处理清单",
+    "prevention": "逐事件先核对类型、归属和唯一性，再检查覆盖与顺序",
+    "result": "PASS",
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
+  },
+  {
+    "id": "FIX-701B-3",
+    "owner": "kit-maintainer",
+    "test": "TEST-46",
+    "symptom": "点分提交误配父任务",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-701B-before.md",
+      "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
+    },
+    "after": {
+      "file": "docs/verification/KIT-701B-after.md",
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
+    },
+    "cause": "提交抽取在点号处截断",
+    "prevention": "路线与提交共用完整编号，Git 和 SVN XML 双向验证",
+    "result": "PASS",
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
+  },
+  {
+    "id": "FIX-720-47",
+    "owner": "kit-maintainer",
+    "test": "TEST-47",
+    "symptom": "Git 忽略的本地用例支撑追溯",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅使用工作区状态推断输入存在",
+    "prevention": "核对目标提交的普通文件和内容，覆盖忽略和索引隐藏",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据",
+    "reviewer": "review720_standards + review720_spec",
+    "review": {
+      "file": "docs/verification/KIT-720-review.md",
+      "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
+    }
+  },
+  {
+    "id": "FIX-720-48",
+    "owner": "kit-maintainer",
+    "test": "TEST-48",
+    "symptom": "同版本来源或安装信息变更未触发审批",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅比较清单投影",
+    "prevention": "锁文件按完整包条目比较，变更要求原始摘要绑定的审批",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据",
+    "reviewer": "review720_standards + review720_spec",
+    "review": {
+      "file": "docs/verification/KIT-720-review.md",
+      "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
+    }
+  },
+  {
+    "id": "FIX-720-49",
+    "owner": "kit-maintainer",
+    "test": "TEST-49",
+    "symptom": "新运行复发与旧证据重放难区分",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "只按相同失败内容去重",
+    "prevention": "按测试及运行号去重，在新运行引用已关闭记录",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据",
+    "reviewer": "review720_standards + review720_spec",
+    "review": {
+      "file": "docs/verification/KIT-720-review.md",
+      "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
+    }
+  },
+  {
+    "id": "FIX-720-50",
+    "owner": "kit-maintainer",
+    "test": "TEST-50",
+    "symptom": "路线与实际测试及版本依据可能漂移",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅确认发现与运行集合一致",
+    "prevention": "核对每个路线的实际成功 ID，并在维护 CI 比对发布与维护依据",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据",
+    "reviewer": "review720_standards + review720_spec",
+    "review": {
+      "file": "docs/verification/KIT-720-review.md",
+      "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
+    }
   }
 ]

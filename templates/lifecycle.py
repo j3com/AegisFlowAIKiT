@@ -64,6 +64,11 @@ def version(v):
 HEADER = "|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|"
 
 
+# Dots separate nonempty segments. A single sentence-ending period is punctuation.
+ROUTE_ID = re.compile(r"(?<![\w.-])(?:REQ|KIT|TASK|TEST)-[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
+                      r"(?![\w-]|\.[\w.-])")
+
+
 def has_case(read, implementation, case):
     source, _, marker = case.partition("#")
     return bool(marker and read(implementation).strip() and
@@ -90,8 +95,8 @@ def roadmap(root, release=None, trace=None, files=None, verify=True, document=No
              "roadmap_columns_"+str(number))
         v, req, task, status, ac, impl, test, case = (s.strip() for s in line[1:-1].split("|"))
         version(v)
-        need(re.fullmatch(r"REQ-[A-Za-z0-9._-]+", req) and re.fullmatch(r"(TASK|KIT)-[A-Za-z0-9._-]+", task)
-             and re.fullmatch(r"TEST-[A-Za-z0-9._-]+", test) and test not in rows and ac
+        need(req.startswith("REQ-") and task.startswith(("TASK-", "KIT-")) and test.startswith("TEST-")
+             and all(ROUTE_ID.fullmatch(token) for token in (req, task, test)) and test not in rows and ac
              and status in ("planned", "active", "blocked", "verified"), "roadmap_row_"+str(number))
         if verify and status == "verified":
             need(has_case(read, impl, case), "missing_case_"+test)
@@ -113,6 +118,37 @@ NEGATIVE_RESULT = re.compile(
     r"\b(?:fail(?:ed|ure)?|error|skip(?:ped)?|not[ _-]+(?:ok|pass(?:ed)?|run)|no[ _-]+pass)\b", re.I)
 
 
+def passed_case(report, marker):
+    """Require a definite verdict on every line that names this case."""
+    if not marker:
+        return False
+    # Only the independently reviewed KIT-701 report used inline coverage notes.
+    # This permits its original wording, never a new or edited free-form verdict.
+    legacy = sha(report) == "6682e29c814b2fe5220ad72d26efbeaede8d44a85903c79b1076080c5fdc52cf"
+    name = re.escape(marker)
+    mentions = re.compile(r"(?<![A-Za-z0-9_])" + name + r"(?![A-Za-z0-9_])")
+    receipt = re.compile(r"(?:- +)?" + name + r"[ \t]+(?:PASS|ok)")
+    unittest_ok = re.compile(name + r" \((?:\w+\.)*" + name + r"\) \.\.\. ok")
+    found = False
+    for line in report.decode("utf-8-sig").splitlines():
+        if not mentions.search(line):
+            continue
+        value = line.strip()
+        if legacy:
+            value = value.partition("，")[0]
+        if not (receipt.fullmatch(value) or unittest_ok.fullmatch(value)):
+            return False
+        found = True
+    return found
+
+
+def run_identity(data):
+    if "run_id" in data:
+        value = data["run_id"]
+        need(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", value), "run_id")
+        return value
+
+
 def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     name = "IMPROVEMENTS.json"
     if expect_feedback_sha256 is not None:
@@ -125,24 +161,28 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     else:
         records = load(root, name) if path(root, name).exists() else []
     need(isinstance(records, list), "feedback_format")
-    result = {}
+    result, runs = {}, set()
     for item in records:
         key, test = item["id"], item["test"]
-        need(re.fullmatch(r"FIX-[\w-]+", key) and key not in result and test in rows
+        need(re.fullmatch(r"FIX-[\w-]+(?:\.[\w-]+)*", key) and key not in result and test in rows
              and item["symptom"].strip() and item["owner"].strip(), "feedback_identity")
         row = rows[test]
         state = item["state"]
         need(state in ("open", "review", "closed"), "feedback_state")
+        run = run_identity(item)
+        if run:
+            need((test, run) not in runs, "run_conflict")
+            runs.add((test, run))
+        if "recurrence_of" in item:
+            prior = result.get(item["recurrence_of"])
+            need(run and prior and prior["test"] == test and prior["state"] == "closed", "recurrence")
         before = proof(root, item["before"])
         if state != "open":
             after = proof(root, item["after"])
             marker = row["case"].partition("#")[2]
-            matches = [line for line in after.decode("utf8").splitlines()
-                       if re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", line)]
             need(before != after and item["cause"].strip() and item["prevention"].strip()
-                 and item["rollback"].strip() and marker and item["result"] == "PASS"
-                 and any(re.search(r"\b(PASS|ok)\b", s) for s in matches)
-                 and not any(NEGATIVE_RESULT.search(s) for s in matches),
+                 and item["rollback"].strip() and item["result"] == "PASS"
+                 and passed_case(after, marker),
                  "feedback_regression")
         if state == "closed":
             need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())
@@ -227,8 +267,10 @@ def state(root, rows, data, *, expect_feedback_sha256=None):
         need(e["version"] == v and e["revision"] == data["revision"] and e["id"] not in links
              and e["owner"].strip() and e["id"].strip(), "event_identity")
         proof(root, e["proof"])
-        tests = e["tests"]
-        need(tests and all(rows[t]["version"] == v for t in tests), "event_scope")
+        tests = e.get("tests")
+        need(isinstance(tests, list) and tests
+             and all(isinstance(t, str) and t in rows and rows[t]["version"] == v for t in tests)
+             and len(set(tests)) == len(tests), "event_scope")
         links[e["id"]] = tests
         need(phases != PHASES, "retired")
         if kind in ("incident", "risk"):
@@ -255,6 +297,8 @@ def propose(root, data):
     """Deduplicate observed failures. Return a draft, never accept or apply a fix."""
     rows = roadmap(root, verify=False)
     existing = lessons(root, rows)
+    run = run_identity(data)
+    records = load(root, "IMPROVEMENTS.json") if existing else []
     report = proof(root, data["before"]).decode("utf-8-sig")
     drafts = []
     for test, row in rows.items():
@@ -263,13 +307,44 @@ def propose(root, data):
                                  and NEGATIVE_RESULT.search(line)
                                  for line in report.splitlines()):
             continue
-        if any(n["test"] == test and n["state"] != "closed" for n in existing.values()):
+        prior = [k for k, item in existing.items() if item["test"] == test]
+        if not run and any(r["test"] == test and r["before"]["sha256"] == data["before"]["sha256"]
+                           for r in records):
             continue
-        key = "FIX-"+test+"-"+data["before"]["sha256"][:12]
+        replay = next((r for r in records if run and r["test"] == test and r.get("run_id") == run), None)
+        if replay:
+            need(replay["before"]["sha256"] == data["before"]["sha256"], "run_conflict")
+            continue
+        if any(existing[k]["state"] != "closed" for k in prior):
+            continue
+        digest = data["before"]["sha256"]
+        key = "FIX-"+test+"-"+digest[:12]
+        extra = {}
+        if run:
+            key += "-"+sha(run.encode())[:16]
+            need(key not in existing, "run_conflict")
+            extra["run_id"] = run
+            if prior:
+                extra["recurrence_of"] = prior[-1]
         if key not in existing:
             drafts.append(dict(id=key, state="open", test=test, owner=data["owner"],
-                               symptom=marker+" regression", before=data["before"]))
+                               symptom=marker+" regression", before=data["before"], **extra))
     return dict(drafts=drafts)
+
+
+def metrics_task(value):
+    need(isinstance(value, str) and value.strip(), "sample_tasks")
+    return value.strip()
+
+
+def counters(point, keys):
+    counts = {}
+    for key in keys:
+        value = point.get(key)
+        need(type(value) is int and value >= 0, "counter")
+        counts[key] = value
+    need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
+    return counts
 
 
 def metrics(data):
@@ -290,8 +365,8 @@ def metrics(data):
     totals = {side:dict.fromkeys(keys, 0) for side in sides}
     for s in samples:
         need(s.get("source", source) == source, "mixed_source")
-        task = s["task"].strip()
-        need(task and task not in tasks, "sample_tasks")
+        task = metrics_task(s.get("task"))
+        need(task not in tasks, "sample_tasks")
         tasks.add(task)
         baseline = s["before"]
         fields = ["model", "scope"]
@@ -299,19 +374,164 @@ def metrics(data):
             fields.append("acceptance")
         for side in sides:
             point = s[side]
+            need(point.get("source", source) == source, "mixed_source")
+            need(metrics_task(point.get("task", task)) == task, "sample_tasks")
             need(point["passed"] is True and all(point.get(k) == baseline.get(k)
                  and isinstance(point.get(k), str) and point[k].strip() for k in fields), "incomparable")
-            for key in keys:
-                value = point.get(key)
-                need(type(value) is int and value >= 0, "counter")
+            for key, value in counters(point, keys).items():
                 totals[side][key] += value
-            need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
     for total in totals.values():
         total["total_tokens"] = total["input_tokens"] + total["output_tokens"]
         if "cached_input_tokens" in total:
             total["uncached_input_tokens"] = total["input_tokens"] - total["cached_input_tokens"]
     return dict(samples=len(samples), source=source, **totals,
                 saved={k:totals["before"][k]-totals["after"][k] for k in totals["before"]})
+
+
+def study(data):
+    """Report all observed work separately from comparable successful pairs."""
+    from statistics import median
+    cohort, source, samples = data["cohort"], data["source"], data["samples"]
+    need(cohort in ("kit", "project") and source in ("measured", "synthetic"), "study_scope")
+    need(isinstance(samples, list), "sample_format")
+    sides = ("before", "after")
+    keys = ("input_tokens", "output_tokens", "minutes", "reads", "cached_input_tokens", "rework")
+    failed = dict.fromkeys(sides, 0)
+    observed = {side:dict.fromkeys((*keys, "total_tokens", "points"), 0) for side in sides}
+    seen, pairs, deltas = set(), [], []
+    unpaired = 0
+    for sample in samples:
+        task = metrics_task(sample.get("task"))
+        need(task not in seen, "sample_tasks")
+        seen.add(task)
+        present = [side for side in sides if sample[side] is not None]
+        need(present, "empty_sample")
+        baseline = sample[present[0]]
+        for obj in [sample] + [sample[k] for k in present]:
+            need(obj.get("cohort", cohort) == cohort and obj.get("source", source) == source, "study_scope")
+            need(metrics_task(obj.get("task", task)) == task, "sample_tasks")
+        for side in present:
+            point = sample[side]
+            need(type(point.get("passed")) is bool and all(
+                isinstance(point.get(k), str) and point[k].strip() and point[k] == baseline.get(k)
+                for k in ("model", "scope", "acceptance")), "incomparable")
+            failed[side] += int(not point["passed"])
+            for key, value in counters(point, keys).items():
+                observed[side][key] += value
+            observed[side]["points"] += 1
+            observed[side]["total_tokens"] += point["input_tokens"] + point["output_tokens"]
+        if len(present) < 2:
+            unpaired += 1
+        elif all(sample[k]["passed"] for k in sides):
+            pairs.append(sample)
+            deltas.append(metrics(dict(source=source, samples=[sample]))["saved"])
+    middle = {k:median(d[k] for d in deltas) for k in deltas[0]} if deltas else None
+    return dict(cohort=cohort, source=source if samples else "unknown", included=len(pairs),
+                excluded=len(samples)-len(pairs), unpaired=unpaired, failed=failed, observed=observed,
+                paired=metrics(dict(source=source, samples=pairs)), median_saved=middle,
+                benefit="unknown" if source != "measured" or not pairs or len(pairs) != len(samples)
+                else "review_required")
+
+
+def read_plan(root, data):
+    """Only defer optional reading when a complete same-session input set still matches."""
+    summary = brief(root, None, 1200, None)
+    selected = select_tests(root, data)
+    risk = data["risk"]
+    need(risk in ("L0", "L1", "L2", "L3", "L4"), "risk")
+    required = {"AGENTS.md", "CONTEXT.md", "TASK_CONTEXT.md", "TASK_INDEX.md", "ROADMAP.md"}
+    for name in ("ARCHITECTURE.md", "VERIFICATION_CHEATSHEET.md", "VERSION", "IMPROVEMENTS.json",
+                 "LIFECYCLE.json", "docs/engineering/WORKFLOW.md", "docs/engineering/PROFILE.md"):
+        if path(root, name).exists():
+            required.add(name)
+    for field in ("required", "optional"):
+        names = data[field]
+        need(isinstance(names, list) and all(isinstance(n, str) and n.strip() for n in names), "reading_list")
+    required.update(data["files"])
+    required.update(data["required"])
+    rows = roadmap(root, verify=False)
+    for test in selected["focus"]:
+        required.add(rows[test]["implementation"])
+        required.add(rows[test]["case"].partition("#")[0])
+    optional = set(data["optional"])
+    for name in required | optional:
+        path(root, name)
+        parts = name.split("/")
+        for i in range(len(parts)):
+            rule = "/".join(parts[:i]+["AGENTS.md"])
+            if path(root, rule).exists():
+                required.add(rule)
+    all_files = sorted(required | optional)
+    sizes, hashes = {}, {}
+    for name in all_files:
+        content = raw(root, name)
+        sizes[name] = len(content.decode("utf-8-sig"))
+        hashes[name] = sha(content)
+    fingerprint = sha(json.dumps(["read-v1", summary["fingerprint"], risk, sorted(required),
+                                  selected, hashes], sort_keys=True).encode())
+    reuse = (data.get("same_session") is True and data.get("since") == fingerprint
+             and not summary["truncated"] and selected["local"] == "targeted" and risk in ("L0","L1","L2"))
+    chosen = sorted(required) if reuse else all_files
+    return dict(mode="targeted" if reuse else "full", fingerprint=fingerprint,
+                read=chosen, full_chars=sum(sizes.values()), read_chars=sum(sizes[k] for k in chosen),
+                cases=selected["cases"], full_gate_required=True)
+
+
+PATTERNS = {
+    "test-verdict": "Require an explicit verdict for every named regression.",
+    "commit-evidence": "Bind route and test evidence to a committed revision.",
+    "lock-review": "Review changes to the complete dependency lock entry.",
+    "restore-check": "Test restoration after an unsuccessful health check.",
+}
+
+
+def exchange(root, data):
+    """Emit a catalog reference or a reviewed local draft. Never transfer files or apply rules."""
+    need(data.get("consent") is True, "exchange_consent")
+    action = data["action"]
+    if action == "export":
+        notes = lessons(root, roadmap(root))
+        need(data["pattern"] in PATTERNS and notes.get(data["fix"], {}).get("state") == "closed",
+             "exchange_source")
+        return dict(schema=1, pattern=data["pattern"])
+
+    proposal = data["proposal"]
+    need(set(proposal) == {"schema", "pattern"} and type(proposal["schema"]) is int
+         and proposal["schema"] == 1 and proposal["pattern"] in PATTERNS, "exchange_schema")
+    pattern = proposal["pattern"]
+    previous = raw(root, "EXCHANGE.json")
+    ledger = json.loads(previous.decode("utf-8-sig"), object_pairs_hook=unique)
+    need(isinstance(ledger, dict) and set(ledger) <= PATTERNS.keys(), "exchange_ledger")
+    for entry in ledger.values():
+        need(entry["state"] in ("active", "withdrawn") and version(entry["version"])
+             and re.fullmatch("[a-f0-9]{64}", entry["review"]), "exchange_ledger")
+    current = text(root, "VERSION").strip()
+    version(current)
+    prior = ledger.get(pattern)
+    if prior:
+        need(prior["state"] == "active" and
+             (action == "withdraw" or action == "migrate" and version(current) > version(prior["version"])),
+             "exchange_transition")
+    else:
+        need(action == "adopt", "exchange_transition")
+
+    review = json.loads(proof(root, data["review"]), object_pairs_hook=unique)
+    owner, reviewer = review["owner"].strip(), review["reviewer"].strip()
+    need(owner and reviewer and owner.casefold() != reviewer.casefold(), "self_review")
+    need(review["action"] == action and review["version"] == current and review["pattern"] == pattern
+         and review["decision"] == "approved" and review["previous"] == sha(previous)
+         and review["regression"] == data["regression"]["sha256"], "exchange_review")
+    row = roadmap(root).get(review["test"])
+    need(row and row["version"] == current and row["status"] == "verified", "exchange_test")
+    receipt = json.loads(proof(root, data["regression"]), object_pairs_hook=unique)
+    need(isinstance(receipt, dict) and all(receipt.get(k) == review[k] for k in
+         ("action", "version", "test", "pattern", "previous")), "exchange_receipt")
+    verdict = receipt.get("verdict")
+    need(isinstance(verdict, str) and passed_case(verdict.encode("utf8"), row["case"].partition("#")[2]),
+         "feedback_regression")
+    ledger[pattern] = dict(state="withdrawn" if action == "withdraw" else "active",
+                           version=current, review=data["review"]["sha256"])
+    return dict(status="DRAFT", pattern=pattern, guidance=PATTERNS[pattern], ledger=ledger)
 
 
 def import_trace(root):
@@ -371,7 +591,7 @@ def select_tests(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief status propose metrics import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief status propose metrics study read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
@@ -396,6 +616,12 @@ def main():
         return select_tests(root, load(root, args.input))
     if cmd == "propose":
         return propose(root, load(root, args.input))
+    if cmd == "exchange":
+        return exchange(root, load(root, args.input))
+    if cmd == "study":
+        return study(load(root, args.input))
+    if cmd == "read-plan":
+        return read_plan(root, load(root, args.input))
     if cmd == "metrics":
         return metrics(load(root, args.input))
     if cmd == "brief":
@@ -409,6 +635,8 @@ def main():
         from . import portfolio, context_check
     else:
         import portfolio, context_check
+    if cmd in ("trace", "revisions", "system"):
+        need(getattr(portfolio, "ROUTE_ID", None) == ROUTE_ID, "trace_helper_upgrade_required")
     if cmd == "modules" and (args.fingerprints or args.compare is not None):
         need(getattr(portfolio, "MODULE_SCOPE", None) == "module_rules_v1", "module_helper_upgrade_required")
         previous = None

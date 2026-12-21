@@ -46,6 +46,78 @@ class Lifecycle(unittest.TestCase):
         run("commit", "-qm", "feat: REQ-1 TASK-1")
         return run("rev-parse", "HEAD")
 
+    def test_evolution_trace(self):
+        self.git(self.root)
+        def git(*args):
+            subprocess.check_call(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                   *args], cwd=self.root)
+        self.write(".gitignore", "test.py\n*.local\n")
+        self.write("notes.local", "unrelated")
+        git("rm", "--cached", "-q", "test.py")
+        git("add", ".gitignore")
+        git("commit", "-qm", "test: TASK-1 omit case")
+        plan = dict(vcs="git", version="1.0.0", check=True)
+        self.assertIn("test.py", p.trace(self.root, plan)["dirty_inputs"])
+        git("add", "-f", "test.py")
+        self.write("main.py", "value=2")
+        git("commit", "-qam", "fix: TASK-1 restore case")
+        self.assertEqual(p.trace(self.root, plan)["status"], "PASS")
+        git("update-index", "--assume-unchanged", "test.py")
+        self.write("test.py", "def test_ok(): assert False")
+        self.assertEqual(p.trace(self.root, plan)["status"], "FAIL")
+
+    def test_evolution_dependencies(self):
+        key = "node_modules/demo"
+        entry = dict(version="1", license="MIT", resolved="https://example.invalid/a", integrity="abc")
+        self.write("old", dict(lockfileVersion=3, packages={key:entry}))
+        for change in ({}, dict(version="2"), dict(resolved="https://example.invalid/b"),
+                       dict(integrity="def"), dict(hasInstallScript=True), dict(optional=True),
+                       dict(dependencies={"other": "1"})):
+            with self.subTest(change=change):
+                lock = self.write("new", dict(lockfileVersion=3, packages={key:dict(entry, **change)}))
+                scan = dict(lock=lock["sha256"], tool="offline", result="PASS", findings=[])
+                data = dict(lock="new", previous="old", licenses=["MIT"], scan=self.write("scan", scan))
+                if change:
+                    with self.assertRaisesRegex(ValueError, "dependency_review"):
+                        p.dependencies(self.root, data)
+                    review = dict(lock="0"*64, changes=[key], result="approved", reviewer="QA")
+                    data["approval"] = self.write("approval", review)
+                    with self.assertRaisesRegex(ValueError, "dependency_review"):
+                        p.dependencies(self.root, data)
+                    data["approval"] = self.write("approval", dict(review, lock=lock["sha256"]))
+                result = p.dependencies(self.root, data)
+                self.assertEqual(result["changes"], [key] if change else [])
+                self.assertNotIn("example.invalid", json.dumps(result))
+
+    def test_evolution_recurrence(self):
+        data = dict(owner="dev", before=self.write("failure", "test_ok FAIL"), run_id="run-1")
+        first, = lc.propose(self.root, data)["drafts"]
+        self.assertEqual(first["run_id"], "run-1")
+        self.write("IMPROVEMENTS.json", [first])
+        other = dict(data, run_id="run-2")
+        self.assertFalse(lc.propose(self.root, other)["drafts"])
+        first.update(state="closed", after=self.record, cause="drift", prevention="pin",
+                     rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
+        self.write("IMPROVEMENTS.json", [first])
+        self.assertFalse(lc.propose(self.root, data)["drafts"])
+        with self.subTest(replay="no run_id"):
+            self.assertFalse(lc.propose(self.root, dict(owner="dev", before=data["before"]))["drafts"])
+        again, = lc.propose(self.root, other)["drafts"]
+        self.assertEqual(again["recurrence_of"], first["id"])
+        self.assertNotEqual(again["id"], first["id"])
+        self.assertEqual(lc.load(self.root, "IMPROVEMENTS.json"), [first])
+        for bad in ("", "a/b", None, 1):
+            with self.assertRaisesRegex(ValueError, "run_id"):
+                lc.propose(self.root, dict(data, run_id=bad))
+        with self.assertRaisesRegex(ValueError, "run_conflict"):
+            lc.propose(self.root, dict(data, before=self.write("different", "test_ok FAIL again")))
+
+        self.write("ROADMAP.md", self.route.replace("TEST-1", "TEST-7.1"))
+        self.write("IMPROVEMENTS.json", [])
+        dotted, = lc.propose(self.root, data)["drafts"]
+        self.write("IMPROVEMENTS.json", [dotted])
+        self.assertFalse(lc.propose(self.root, data)["drafts"])
+
     def test_trace_dirty_source(self):
         self.git(self.root)
         plan = dict(vcs="git", version="1.0.0")
@@ -83,6 +155,85 @@ class Lifecycle(unittest.TestCase):
                 self.write("IMPROVEMENTS.json", [item])
                 with self.assertRaisesRegex(ValueError, "feedback_regression"):
                     lc.gate(self.root, "1.0.0")
+
+    def test_evidence_guard_feedback(self):
+        item = dict(id="FIX-1", owner="dev", test="TEST-1", before=self.write("before", "FAIL"),
+                    symptom="error", state="closed", cause="wrong", prevention="check",
+                    rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
+        good = ("test_ok PASS", "test_ok ok", "- test_ok PASS",
+                "test_ok (suite.Case.test_ok) ... ok", "test_ok PASS\ntest_other FAIL")
+        bad = ("test_ok PASS，尚待执行。", "test_ok PASS，结果作废。", "test_ok PASS，执行中断。",
+               "test_ok PASS，实际没有通过。", "test_ok PASS，已略过。", "test_ok PASS=0", "test_ok PASS: 1", "test_ok ok=0", "test_ok NOT\tOK",
+               "test_ok NOT PASS", "test_ok and test_other PASS", "test_ok_old PASS",
+               "test_ok PASS\ntest_ok未执行", "test_ok PASS，未通过", "test_ok PASS，FAIL", "test_ok PASS，PASS=0",
+               "test_ok (suite.Case.test_other) ... ok", "test_other (suite.Case.test_ok) ... ok")
+        for verdict in (*good, *bad, *("test_ok PASS\ntest_ok "+result for result in
+                                      ("not tested", "NOT\tRUN", "FAIL", "SKIPPED", "PASS=0", "UNKNOWN"))):
+            with self.subTest(verdict=verdict):
+                self.write("IMPROVEMENTS.json", [dict(item, after=self.write("after", verdict))])
+                if verdict in good:
+                    self.assertEqual(lc.gate(self.root, "1.0.0")["lessons"]["FIX-1"]["state"], "closed")
+                else:
+                    with self.assertRaisesRegex(ValueError, "feedback_regression"):
+                        lc.gate(self.root, "1.0.0")
+
+    def test_evidence_guard_events(self):
+        self.rows["TEST-2"] = dict(self.rows["TEST-1"], version="2.0.0")
+        for kind in (*lc.PHASES, "risk", "incident", "correct"):
+            self.data["events"] = []
+            self.event(kind)
+            event = self.data["events"][0]
+            for tests in (None, {}, {"TEST-1": False}, "TEST-1", 1, [], [False], [[]], [{}],
+                          [""], ["TEST-1", "TEST-1"], ["TEST-2"], ["TEST-9"], ["TEST-1", 1]):
+                with self.subTest(kind=kind, tests=tests):
+                    event["tests"] = tests
+                    with self.assertRaisesRegex(ValueError, "event_scope"):
+                        lc.state(self.root, self.rows, self.data)
+            del event["tests"]
+            with self.assertRaisesRegex(ValueError, "event_scope"):
+                lc.state(self.root, self.rows, self.data)
+
+    def test_evidence_guard_trace(self):
+        self.write("info.xml", '<info><entry revision="21"/></info>')
+        self.write("status.xml", '<status><target path="."/></status>')
+        svn = dict(vcs="svn", info="info.xml", status="status.xml", log="log.xml",
+                   version="1.0.0", prefix="/app", check=True)
+        self.git(self.root)
+        for i, (task, message, passed) in enumerate((
+                ("TASK-7", "TASK-7", True), ("TASK-7.1", "TASK-7.1", True),
+                ("TASK-7", "TASK-7.1", False), ("TASK-7.1", "TASK-7.1.", True),
+                ("TASK-7.1", "TASK-7.10", False), ("TASK-7.1", "TASK-7", False),
+                ("TASK-7", "TASK-7，KIT-2。", True), ("TASK-7", "TASK-7-aux", False),
+                ("TASK-7.1", "[TASK-7.1], TEST-9", True), ("TASK-7", "REQ-2 X-TASK-7", False),
+                ("TASK-7", "REQ-2 TASK-7..1", False), ("TASK-7", "TASK-8", False))):
+            self.write("ROADMAP.md", self.route.replace("TASK-1", task))
+            self.write("main.py", "value="+str(i))
+            subprocess.check_call(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                   "commit", "-qam", "fix: "+message], cwd=self.root)
+            self.write("log.xml", '<log><logentry revision="21"><paths><path>/app/main.py</path></paths>'
+                       '<msg>fix: '+message+'</msg></logentry></log>')
+            for plan in (dict(vcs="git", version="1.0.0", check=True), svn):
+                with self.subTest(task=task, message=message, vcs=plan["vcs"]):
+                    result = p.trace(self.root, plan)
+                    self.assertEqual(result["status"], "PASS" if passed else "FAIL")
+                    self.assertEqual(result["gaps"], [] if passed else ["TEST-1"])
+        for task in ("TASK-7.", "TASK-.1", "TASK-7..1"):
+            self.write("ROADMAP.md", self.route.replace("TASK-1", task))
+            with self.subTest(task=task), self.assertRaisesRegex(ValueError, "roadmap_row"):
+                lc.roadmap(self.root)
+
+    def test_evidence_guard_helpers(self):
+        for name in ("lifecycle", "context_check"):
+            self.write(name+".py", (KIT/"templates"/(name+".py")).read_text("utf8"))
+        self.write("portfolio.py", "def trace(root, data): return {'status': 'PASS'}")
+        self.write("plan.json", {})
+        for cmd in ("trace", "revisions", "system"):
+            proc = subprocess.run([sys.executable, "-B", "lifecycle.py", cmd, "--input", "plan.json"],
+                                  cwd=self.root, capture_output=True)
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(json.loads(proc.stdout)["reason"], "trace_helper_upgrade_required")
+        with patch.object(p, "ROUTE_ID", None), self.assertRaisesRegex(ValueError, "trace_helper_upgrade"):
+            p.revisions(self.root, dict(vcs="git"))
 
     def test_brief_index_parity(self):
         self.write("AGENTS.md", "rules")
@@ -489,6 +640,57 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             lc.select_tests(self.root, {"files":"main.py"})
 
+    def metrics_pair(self):
+        point = dict(input_tokens=20, output_tokens=8, minutes=2, reads=1, passed=True,
+                     model="demo", scope="fixture", acceptance="case-v1")
+        return dict(task=" CASE-1 ", before=point, after=dict(point, input_tokens=15))
+
+    def test_metrics_point_source(self):
+        for source in ("measured", "synthetic", "unspecified"):
+            pair = self.metrics_pair()
+            data = dict(source=source, samples=[pair])
+            expected = lc.metrics(data)
+            pair["source"] = pair["before"]["source"] = pair["after"]["source"] = source
+            self.assertEqual(lc.metrics(data), expected)
+            for side in ("before", "after"):
+                for invalid in ("synthetic" if source == "measured" else "measured", None, "", 1):
+                    bad = dict(pair, **{side: dict(pair[side], source=invalid)})
+                    with self.subTest(source=source, side=side, invalid=invalid):
+                        with self.assertRaisesRegex(ValueError, "mixed_source"):
+                            lc.metrics(dict(source=source, samples=[bad]))
+        legacy = self.metrics_pair()
+        legacy["before"]["source"] = "measured"
+        with self.assertRaisesRegex(ValueError, "mixed_source"):
+            lc.metrics(dict(samples=[legacy]))
+
+    def test_metrics_point_task(self):
+        pair = self.metrics_pair()
+        expected = lc.metrics(dict(samples=[pair]))
+        pair["before"]["task"] = "CASE-1"
+        pair["after"]["task"] = " CASE-1"
+        self.assertEqual(lc.metrics(dict(samples=[pair])), expected)
+        for side in ("before", "after"):
+            for invalid in ("CASE-2", "case-1", "CASE-1.1", None, " ", 1):
+                bad = dict(pair, **{side: dict(pair[side], task=invalid)})
+                with self.subTest(side=side, invalid=invalid):
+                    with self.assertRaisesRegex(ValueError, "sample_tasks"):
+                        lc.metrics(dict(samples=[bad]))
+        for invalid in ("CASE-2", None, 1):
+            with self.assertRaisesRegex(ValueError, "sample_tasks"):
+                lc.metrics(dict(samples=[dict(pair, task=invalid)]))
+
+    def test_metrics_identity_cli(self):
+        first = self.metrics_pair()
+        second = dict(self.metrics_pair(), task="CASE-2")
+        for field, value, reason in [("source", "synthetic", "mixed_source"),
+                                     ("task", "CASE-1", "sample_tasks")]:
+            bad = dict(second, after=dict(second["after"], **{field: value}))
+            self.write("batch.json", dict(source="measured", samples=[first, bad]))
+            result = subprocess.run([sys.executable, "-B", KIT/"templates/lifecycle.py", "metrics",
+                                     "--input", "batch.json"], cwd=self.root, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout), dict(status="FAIL", reason=reason))
+
     def test_efficiency_metrics(self):
         point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4, cached_input_tokens=20,
                      rework=1, passed=True, model="test", scope="same", acceptance="suite-v1")
@@ -520,6 +722,128 @@ class Lifecycle(unittest.TestCase):
             lc.metrics(dict(samples=[dict(sample, task=" ")]))
         with self.assertRaises(ValueError):
             lc.metrics(dict(samples=[sample, dict(sample, task="TASK-1 ")]))
+
+    def test_evolution_study(self):
+        point = dict(model="fixture", scope="start-a", acceptance="suite-v1", passed=True,
+                     input_tokens=100, output_tokens=20, cached_input_tokens=60, minutes=15, reads=5, rework=1)
+        pair = dict(task="T1", before=point, after=dict(point, input_tokens=70, minutes=10))
+        plan = dict(source="synthetic", cohort="kit", samples=[pair,
+                    dict(pair, task="T2", after=dict(point, input_tokens=110, minutes=20)),
+                    dict(pair, task="T3", after=dict(point, passed=False, rework=3)),
+                    dict(pair, task="T4", before=None)])
+        report = lc.study(plan)
+        self.assertEqual((report["included"], report["excluded"], report["unpaired"]), (2, 2, 1))
+        self.assertEqual(report["failed"], {"before":0, "after":1})
+        self.assertEqual(report["observed"]["after"]["rework"], 6)
+        self.assertEqual(report["paired"]["saved"]["total_tokens"], 20)
+        self.assertEqual(report["median_saved"]["total_tokens"], 10)
+        self.assertEqual(report["median_saved"]["minutes"], 0)
+        self.assertEqual(report["paired"]["before"]["cached_input_tokens"], 120)
+        self.assertEqual(report["benefit"], "unknown")
+        for cohort in ("kit", "project"):
+            empty = lc.study(dict(source="measured", cohort=cohort, samples=[]))
+            self.assertEqual(empty["benefit"], "unknown")
+            self.assertIsNone(empty["median_saved"])
+        for bad in (dict(pair, source="measured"), dict(pair, cohort="project"),
+                    dict(pair, after=dict(point, model="different")),
+                    dict(pair, before=dict(point, cached_input_tokens=150)),
+                    dict(pair, after=dict(point, passed=0)), dict(pair, after=dict(point, rework=None)),
+                    dict(pair, after=dict(point, passed=False, task="other"))):
+            with self.assertRaises(ValueError):
+                lc.study(dict(plan, samples=[bad]))
+        with self.assertRaisesRegex(ValueError, "sample_tasks"):
+            lc.study(dict(plan, samples=[pair, pair]))
+
+    def test_evolution_read_plan(self):
+        for name in ("AGENTS", "CONTEXT", "ARCHITECTURE", "VERIFICATION_CHEATSHEET"):
+            self.write(name+".md", "required")
+        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        self.write("lib/AGENTS.md", "subrules")
+        self.write("lib/read.md", "must read")
+        self.write("history.md", "old "*1000)
+        data = dict(files=["main.py"], required=["lib/read.md"], optional=["history.md"], risk="L2")
+        first = lc.read_plan(self.root, data)
+        self.assertEqual(first["mode"], "full")
+        self.assertIn("lib/AGENTS.md", first["read"])
+        self.assertIn("test.py", first["read"])
+        warm = dict(data, same_session=True, since=first["fingerprint"])
+        next_read = lc.read_plan(self.root, warm)
+        self.assertEqual(next_read["mode"], "targeted")
+        self.assertEqual(set(first["read"])-set(next_read["read"]), {"history.md"})
+        self.assertEqual(next_read["full_chars"]-next_read["read_chars"], 4000)
+        self.assertTrue(next_read["full_gate_required"])
+        self.assertEqual(lc.read_plan(self.root, dict(warm, risk="L4"))["mode"], "full")
+        for name in ("lib/AGENTS.md", "history.md", "main.py", "test.py", "CONTEXT.md"):
+            original = lc.text(self.root, name)
+            self.write(name, original+" changed")
+            self.assertEqual(lc.read_plan(self.root, warm)["mode"], "full")
+            self.write(name, original)
+        with self.assertRaises(ValueError):
+            lc.read_plan(self.root, dict(warm, optional=["../outside"]))
+        self.write("unmapped.py", "other")
+        self.assertEqual(lc.read_plan(self.root, dict(warm, files=["unmapped.py"]))["mode"], "full")
+
+    def test_evolution_exchange(self):
+        item = dict(id="FIX-1", owner="dev", test="TEST-1", symptom="private symptom",
+                    before=self.write("bad", "test_ok FAIL"), after=self.record, cause="drift",
+                    prevention="private text", rollback="restore", result="PASS", state="closed",
+                    reviewer="qa", review=self.write("review", "reviewed"))
+        self.write("IMPROVEMENTS.json", [item])
+        request = dict(action="export", fix="FIX-1", pattern="test-verdict", consent=True)
+        for bad in (dict(request, consent=1), dict(request, pattern="private text"), dict(request, fix="FIX-2")):
+            with self.assertRaises(ValueError):
+                lc.exchange(self.root, bad)
+        proposal = lc.exchange(self.root, request)
+        self.assertEqual(proposal, {"schema":1, "pattern":"test-verdict"})
+        target = self.root/"recipient"
+        self.write("recipient/VERSION", "1.0.0")
+        self.write("recipient/ROADMAP.md", self.route)
+        self.write("recipient/main.py", "answer = 42")
+        self.write("recipient/test.py", "def test_ok(): pass")
+        ledger = self.write("recipient/EXCHANGE.json", {})
+        def plan(action, version, test, reviewer="qa", verdict="test_ok PASS", reuse=None):
+            context = dict(action=action, version=version, test=test, pattern=proposal["pattern"],
+                           previous=ledger["sha256"])
+            name = action+".json"
+            result = reuse or self.write("recipient/"+name, dict(context, verdict=verdict))
+            result["file"] = name if not reuse else reuse["file"]
+            record = dict(context, owner="author", reviewer=reviewer,
+                          regression=result["sha256"], decision="approved")
+            review = self.write("recipient/review", record)
+            review["file"] = "review"
+            return dict(action=action, proposal=proposal, consent=True, review=review, regression=result)
+
+        data = plan("adopt", "1.0.0", "TEST-1", "Author")
+        with self.assertRaisesRegex(ValueError, "self_review"):
+            lc.exchange(target, data)
+        data = plan("adopt", "1.0.0", "TEST-1")
+        for bad in (dict(data, consent=False), dict(data, proposal=dict(proposal, note="secret")),
+                    dict(data, action="withdraw")):
+            with self.assertRaises(ValueError):
+                lc.exchange(target, bad)
+        active = lc.exchange(target, data)
+        self.assertEqual(active["status"], "DRAFT")
+        self.assertEqual(lc.load(target, "EXCHANGE.json"), {})
+        ledger = self.write("recipient/EXCHANGE.json", active["ledger"])
+        with self.assertRaises(ValueError):
+            lc.exchange(target, data)
+        self.write("recipient/VERSION", "1.1.0")
+        self.write("recipient/ROADMAP.md", self.route.replace("1.0.0", "1.1.0").replace("TEST-1", "TEST-2"))
+        with self.assertRaisesRegex(ValueError, "exchange_receipt"):
+            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", reuse=data["regression"]))
+        with self.assertRaisesRegex(ValueError, "feedback_regression"):
+            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", verdict="test_ok FAIL"))
+        migration = plan("migrate", "1.1.0", "TEST-2")
+        migrated = lc.exchange(target, migration)
+        ledger = self.write("recipient/EXCHANGE.json", migrated["ledger"])
+        with self.assertRaisesRegex(ValueError, "exchange_receipt"):
+            lc.exchange(target, plan("withdraw", "1.1.0", "TEST-2", reuse=migration["regression"]))
+        revoked = lc.exchange(target, plan("withdraw", "1.1.0", "TEST-2"))
+        ledger = self.write("recipient/EXCHANGE.json", revoked["ledger"])
+        self.assertEqual(revoked["ledger"]["test-verdict"]["state"], "withdrawn")
+        with self.assertRaisesRegex(ValueError, "exchange_transition"):
+            lc.exchange(target, plan("adopt", "1.1.0", "TEST-2"))
 
     def test_metrics(self):
         point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4,

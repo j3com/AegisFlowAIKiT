@@ -1,6 +1,6 @@
 # AegisFlowAIKiT 路线
 
-验收条件前的编号为功能分组，统一在 7.0.0 候选核对。verified 仅代表本地用例验证，产品发布、服务与客户签收另计。
+旧验收条件前的编号为功能分组，按版本列核对。verified 仅代表本地用例验证，产品发布、服务与客户签收另计。
 
 用 $roadmap 维护。每个验收点一行，状态 planned / active / blocked / verified。空表只允许初始化，发布须有目标版本和可核验的实现、测试。示例见 templates/LIFECYCLE.md。
 
@@ -47,3 +47,16 @@
 |7.0.0|REQ-39|KIT-700J|verified|反馈按原始字节核对并保留重复字段检查|templates/lifecycle.py|TEST-39|tests/test_lifecycle.py#test_feedback_pin_boundaries|
 |7.0.0|REQ-40|KIT-700K|verified|识别仅暂存的资料差异和局部换行改动|common/git_ops.py|TEST-40|tests/test_kit.py#test_check_project_index|
 |7.0.0|REQ-41|KIT-700M|verified|生产审批拒绝缺失的已提交反馈和阶段记录|templates/deploy/quality_gate.py|TEST-41|tests/test_validation.py#test_committed_lifecycle_deletion|
+|7.0.1|REQ-42|KIT-701|verified|拒绝任一计量侧与批次来源冲突|templates/lifecycle.py|TEST-42|tests/test_lifecycle.py#test_metrics_point_source|
+|7.0.1|REQ-43|KIT-701|verified|拒绝任一计量侧与样本任务冲突|templates/lifecycle.py|TEST-43|tests/test_lifecycle.py#test_metrics_point_task|
+|7.0.1|REQ-44|KIT-701B|verified|回执必须明确且一致指向通过的用例|templates/lifecycle.py|TEST-44|tests/test_lifecycle.py#test_evidence_guard_feedback|
+|7.0.1|REQ-45|KIT-701B|verified|阶段清单仅接受不重复的本版测试编号数组|templates/lifecycle.py|TEST-45|tests/test_lifecycle.py#test_evidence_guard_events|
+|7.0.1|REQ-46|KIT-701B|verified|提交按完整点分任务编号追溯|templates/portfolio.py|TEST-46|tests/test_lifecycle.py#test_evidence_guard_trace|
+|7.2.0|REQ-47|KIT-720|verified|Git 严格追溯拒绝未提交的证据|templates/portfolio.py|TEST-47|tests/test_lifecycle.py#test_evolution_trace|
+|7.2.0|REQ-48|KIT-720|verified|npm 安装信息变化须重新审批|templates/portfolio.py|TEST-48|tests/test_lifecycle.py#test_evolution_dependencies|
+|7.2.0|REQ-49|KIT-720|verified|同次去重与新运行复发关联|templates/lifecycle.py|TEST-49|tests/test_lifecycle.py#test_evolution_recurrence|
+|7.2.0|REQ-50|KIT-720|verified|版本依据与成功测试标识一致|tests/run_without_archives.py|TEST-50|tests/test_runner.py#test_evolution_ids|
+|7.2.0|REQ-51|KIT-720|verified|分层配对计量含失败和缺口|templates/lifecycle.py|TEST-51|tests/test_lifecycle.py#test_evolution_study|
+|7.2.0|REQ-52|KIT-720|verified|按需读取遇到失效回退全量|templates/lifecycle.py|TEST-52|tests/test_lifecycle.py#test_evolution_read_plan|
+|7.2.0|REQ-53|KIT-720|verified|两项目离线经验提案及撤回演练|templates/lifecycle.py|TEST-53|tests/test_lifecycle.py#test_evolution_exchange|
+|7.2.0|REQ-54|KIT-720|verified|隔离交付与服务失败恢复演练|tests/test_validation.py|TEST-54|tests/test_validation.py#test_evolution_pilot|
