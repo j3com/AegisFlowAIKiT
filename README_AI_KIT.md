@@ -8,7 +8,7 @@
 
 本次再修订与初始候选同号。先确认来源提交，完整备份项目、脚本、原始证据及对应摘要。用临时副本预览升级，再一并更新 scripts/lifecycle.py 和 scripts/portfolio.py。保留手改，逐份核对模板和登记。混用旧脚本时可能出现 trace_helper_upgrade_required 或旧版误判，不能只看版本号。
 
-按 [回执、编号与事件](templates/LIFECYCLE.md#证据迁移) 检查存量记录。对照真实测试重跑，另存回执并独立复核摘要。保留旧证据和历史提交，不要改写旧结果。运行 python -B scripts/lifecycle.py check --release current，再按项目配置核对 trace 与审批草稿。失败时暂停晋级，预览并在副本恢复原快照和另存的项目资料，核对清单与文件摘要。旧版对这些反例有漏检，回退后须人工复核。
+按 [回执、编号与事件](templates/LIFECYCLE.md#证据迁移) 检查存量记录。带行内说明的自定义结果需要迁移。对照真实测试重跑，另存单独成行的回执并独立复核摘要。保留旧证据和历史提交，不要改写旧结果。运行 python -B scripts/lifecycle.py check --release current，再按项目配置核对 trace 与审批草稿。失败时暂停晋级，预览并在副本恢复原快照和另存的项目资料，核对清单与文件摘要。旧版对这些反例有漏检，回退后须人工复核。
 
 ## v7.0.1 计量数据迁移
 

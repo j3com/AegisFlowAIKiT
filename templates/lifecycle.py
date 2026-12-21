@@ -122,19 +122,20 @@ def passed_case(report, marker):
     """Require a definite verdict on every line that names this case."""
     if not marker:
         return False
+    # Only the independently reviewed KIT-701 report used inline coverage notes.
+    # This permits its original wording, never a new or edited free-form verdict.
+    legacy = sha(report) == "6682e29c814b2fe5220ad72d26efbeaede8d44a85903c79b1076080c5fdc52cf"
     name = re.escape(marker)
     mentions = re.compile(r"(?<![A-Za-z0-9_])" + name + r"(?![A-Za-z0-9_])")
     receipt = re.compile(r"(?:- +)?" + name + r"[ \t]+(?:PASS|ok)")
     unittest_ok = re.compile(name + r" \((?:\w+\.)*" + name + r"\) \.\.\. ok")
     found = False
-    for line in report.splitlines():
+    for line in report.decode("utf-8-sig").splitlines():
         if not mentions.search(line):
             continue
-        value, sep, note = line.strip().partition("，")
-        # Previous Markdown receipts may append a short Chinese coverage note.
-        if sep and (not re.fullmatch(r"[\u4e00-\u9fff、]+。", note)
-                    or re.search(r"[未不无否非错败假零]|跳过|阻塞|取消|待测|异常|超时|中止", note)):
-            return False
+        value = line.strip()
+        if legacy:
+            value = value.partition("，")[0]
         if not (receipt.fullmatch(value) or unittest_ok.fullmatch(value)):
             return False
         found = True
@@ -167,7 +168,7 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
             marker = row["case"].partition("#")[2]
             need(before != after and item["cause"].strip() and item["prevention"].strip()
                  and item["rollback"].strip() and item["result"] == "PASS"
-                 and passed_case(after.decode("utf-8-sig"), marker),
+                 and passed_case(after, marker),
                  "feedback_regression")
         if state == "closed":
             need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())

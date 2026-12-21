@@ -59,7 +59,7 @@
     },
     "after": {
       "file": "docs/verification/KIT-701B-after.md",
-      "sha256": "1b36e0a6545992b2c521f4572c66e76e7e38d4048564988d774ba719da2ff694"
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
     },
     "cause": "把成功词当作完整结论",
     "prevention": "逐行校验用例与结果，审批草稿覆盖计数和冲突反例",
@@ -78,7 +78,7 @@
     },
     "after": {
       "file": "docs/verification/KIT-701B-after.md",
-      "sha256": "1b36e0a6545992b2c521f4572c66e76e7e38d4048564988d774ba719da2ff694"
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
     },
     "cause": "按可迭代对象处理清单",
     "prevention": "逐事件先核对类型、归属和唯一性，再检查覆盖与顺序",
@@ -97,7 +97,7 @@
     },
     "after": {
       "file": "docs/verification/KIT-701B-after.md",
-      "sha256": "1b36e0a6545992b2c521f4572c66e76e7e38d4048564988d774ba719da2ff694"
+      "sha256": "d2b006c972806d90ca8df39d115a6f3bd2ec92f637e0c4a8c457f090114a1a2a"
     },
     "cause": "提交抽取在点号处截断",
     "prevention": "路线与提交共用完整编号，Git 和 SVN XML 双向验证",

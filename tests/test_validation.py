@@ -33,7 +33,8 @@ class Validation(unittest.TestCase):
         item = dict(state="closed", id="FIX-1", owner="author", test="TEST-4", symptom="error",
                     before=proof("before.txt", "test_case FAIL"), cause="data", prevention="test",
                     rollback="restore", result="PASS", reviewer="qa", review=proof("review.txt", "seen"))
-        for verdict in ("PASS", "NOT PASS", "PASS=0", "PASS\ntest_case NOT TESTED"):
+        for verdict in ("PASS", "NOT PASS", "PASS=0", "PASS\ntest_case NOT TESTED",
+                        "PASS，结果作废。", "PASS，实际没有通过。"):
             with self.subTest(verdict=verdict):
                 after = proof("after.txt", "test_case "+verdict)
                 fixtures.save(g.root/"IMPROVEMENTS.json", [dict(item, after=after)])

@@ -88,9 +88,10 @@ class Lifecycle(unittest.TestCase):
         item = dict(id="FIX-1", owner="dev", test="TEST-1", before=self.write("before", "FAIL"),
                     symptom="error", state="closed", cause="wrong", prevention="check",
                     rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
-        good = ("test_ok PASS", "test_ok ok", "- test_ok PASS，核对输入。",
+        good = ("test_ok PASS", "test_ok ok", "- test_ok PASS",
                 "test_ok (suite.Case.test_ok) ... ok", "test_ok PASS\ntest_other FAIL")
-        bad = ("test_ok PASS=0", "test_ok PASS: 1", "test_ok ok=0", "test_ok NOT\tOK",
+        bad = ("test_ok PASS，尚待执行。", "test_ok PASS，结果作废。", "test_ok PASS，执行中断。",
+               "test_ok PASS，实际没有通过。", "test_ok PASS，已略过。", "test_ok PASS=0", "test_ok PASS: 1", "test_ok ok=0", "test_ok NOT\tOK",
                "test_ok NOT PASS", "test_ok and test_other PASS", "test_ok_old PASS",
                "test_ok PASS\ntest_ok未执行", "test_ok PASS，未通过", "test_ok PASS，FAIL", "test_ok PASS，PASS=0",
                "test_ok (suite.Case.test_other) ... ok", "test_other (suite.Case.test_ok) ... ok")
