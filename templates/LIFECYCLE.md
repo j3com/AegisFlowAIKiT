@@ -73,8 +73,11 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 - 每批根对象含 samples 数组和来源 source。真实记录用 measured，演练用 synthetic，旧格式省略来源返回 unspecified。不得混合来源。来源是填报声明，工具无法鉴别账单真伪。
 - 每项 task 去除首尾空白后非空且唯一。before 和 after 须同 model、scope、验收口径 acceptance，且均 passed=true。measured 强制提供两侧 acceptance。两组均保留全部强制材料与验证，不能挑选不同范围的成功记录。
+- v7.0.1 起，样本及其 before、after 可省略 source。若显式填写，必须与根对象来源完全相同，根对象省略时按 unspecified 核对。两侧可省略 task，若填写，必须是与样本 task 去除首尾空白后相同的字符串，区分大小写。空值也按显式填写检查。来源冲突返回 mixed_source，任务无效或冲突返回 sample_tasks，退出 1，整批不输出统计。保留原始记录并按来源拆批、按任务重新配对。不得删字段掩盖差异。
 - 填入非负整数 input_tokens（含缓存）、output_tokens、minutes（同口径开发分钟）和 reads（读取次数）。可选 cached_input_tokens（不超过输入）和 rework（返工次数），每个可选计数在整批两侧同时提供或同时省略。
 - saved 为前减后，负数表示增加。total_tokens 为输入加输出，uncached_input_tokens 仅在提供缓存时计算。分别看总量、缓存、工时、读取与返工。离线分词和工具耗时不能推出账单或开发工时。
+
+先以相同任务起点、工具权限与测试范围采集两侧数据。按任务记录完整输入（含规则与展开资料）、输出、缓存、返工、读取和工时。缺少缓存或返工证据时明确列出缺口，不能据此推算费用或整体收益。核对验收质量和失败记录，避免只选择成功案例。
 
 以下仅用于验证格式。示例中输入减少 100，但总量增加 20，返工增加 1。
 

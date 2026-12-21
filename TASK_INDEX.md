@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700Q 同口径效率样本 | 待核对 | [任务](docs/tasks/KIT-700Q.md) |
+| KIT-701 计量来源和任务校验 | 进行中 | [任务](docs/tasks/KIT-701.md) |
+| KIT-700Q 同口径效率样本 | 待样本 | [任务](docs/tasks/KIT-700Q.md) |
 | KIT-700P 维护合并核对 | 工具已实现 | [操作与复核](docs/archive/KIT-700P.md) |
 | KIT-700O 正式发布 | 已完成 | [发布](docs/verification/BASELINE-7.0.0.md) |
 | KIT-700N 候选托管验证 | 已完成 | [归档](docs/archive/KIT-700N-hosted.md) |

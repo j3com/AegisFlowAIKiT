@@ -272,6 +272,11 @@ def propose(root, data):
     return dict(drafts=drafts)
 
 
+def metrics_task(value):
+    need(isinstance(value, str) and value.strip(), "sample_tasks")
+    return value.strip()
+
+
 def metrics(data):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
@@ -290,8 +295,8 @@ def metrics(data):
     totals = {side:dict.fromkeys(keys, 0) for side in sides}
     for s in samples:
         need(s.get("source", source) == source, "mixed_source")
-        task = s["task"].strip()
-        need(task and task not in tasks, "sample_tasks")
+        task = metrics_task(s.get("task"))
+        need(task not in tasks, "sample_tasks")
         tasks.add(task)
         baseline = s["before"]
         fields = ["model", "scope"]
@@ -299,6 +304,8 @@ def metrics(data):
             fields.append("acceptance")
         for side in sides:
             point = s[side]
+            need(point.get("source", source) == source, "mixed_source")
+            need(metrics_task(point.get("task", task)) == task, "sample_tasks")
             need(point["passed"] is True and all(point.get(k) == baseline.get(k)
                  and isinstance(point.get(k), str) and point[k].strip() for k in fields), "incomparable")
             for key in keys:

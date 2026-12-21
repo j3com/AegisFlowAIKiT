@@ -22,5 +22,24 @@
       "file": "docs/verification/KIT-700M-review.md",
       "sha256": "d7393f572c46f7bd72bab0034df0ef8a6ac31fcae926809e4d8bfa8c9e54a9f9"
     }
+  },
+  {
+    "id": "FIX-701",
+    "owner": "kit-maintainer",
+    "test": "TEST-42",
+    "symptom": "计量接受单侧冲突的来源或任务，可能把演练计入实测",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-701-before.md",
+      "sha256": "fa721316c72b0f8b4c2626fc71cdf11785869d8f3953858a16e30578e0a0b877"
+    },
+    "result": "PASS",
+    "cause": "仅核对批次和样本层，忽略两侧显式声明",
+    "prevention": "在累计前逐侧核对来源与任务，整批拒绝冲突，并强制运行两侧及 CLI 用例",
+    "rollback": "恢复前一版快照，停用冲突样本结果，按原记录人工核对两侧身份后再统计",
+    "after": {
+      "file": "docs/verification/KIT-701-after.md",
+      "sha256": "6682e29c814b2fe5220ad72d26efbeaede8d44a85903c79b1076080c5fdc52cf"
+    }
   }
 ]

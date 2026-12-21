@@ -489,6 +489,55 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             lc.select_tests(self.root, {"files":"main.py"})
 
+    def metrics_pair(self):
+        point = dict(input_tokens=20, output_tokens=8, minutes=2, reads=1, passed=True,
+                     model="demo", scope="fixture", acceptance="case-v1")
+        return dict(task=" CASE-1 ", before=point, after=dict(point, input_tokens=15))
+
+    def test_metrics_point_source(self):
+        for source in ("measured", "synthetic", "unspecified"):
+            pair = self.metrics_pair()
+            data = dict(source=source, samples=[pair])
+            expected = lc.metrics(data)
+            pair["source"] = pair["before"]["source"] = pair["after"]["source"] = source
+            self.assertEqual(lc.metrics(data), expected)
+            for side in ("before", "after"):
+                for invalid in ("synthetic" if source == "measured" else "measured", None, "", 1):
+                    bad = dict(pair, **{side: dict(pair[side], source=invalid)})
+                    with self.subTest(source=source, side=side, invalid=invalid):
+                        with self.assertRaisesRegex(ValueError, "mixed_source"):
+                            lc.metrics(dict(source=source, samples=[bad]))
+        with self.assertRaisesRegex(ValueError, "mixed_source"):
+            lc.metrics(dict(samples=[dict(pair, before=dict(pair["before"], source="measured"))]))
+
+    def test_metrics_point_task(self):
+        pair = self.metrics_pair()
+        expected = lc.metrics(dict(samples=[pair]))
+        pair["before"]["task"] = "CASE-1"
+        pair["after"]["task"] = " CASE-1"
+        self.assertEqual(lc.metrics(dict(samples=[pair])), expected)
+        for side in ("before", "after"):
+            for invalid in ("CASE-2", "case-1", "CASE-1.1", None, " ", 1):
+                bad = dict(pair, **{side: dict(pair[side], task=invalid)})
+                with self.subTest(side=side, invalid=invalid):
+                    with self.assertRaisesRegex(ValueError, "sample_tasks"):
+                        lc.metrics(dict(samples=[bad]))
+        for invalid in ("CASE-2", None, 1):
+            with self.assertRaisesRegex(ValueError, "sample_tasks"):
+                lc.metrics(dict(samples=[dict(pair, task=invalid)]))
+
+    def test_metrics_identity_cli(self):
+        first = self.metrics_pair()
+        second = dict(self.metrics_pair(), task="CASE-2")
+        for field, value, reason in [("source", "synthetic", "mixed_source"),
+                                     ("task", "CASE-1", "sample_tasks")]:
+            bad = dict(second, after=dict(second["after"], **{field: value}))
+            self.write("batch.json", dict(source="measured", samples=[first, bad]))
+            result = subprocess.run([sys.executable, "-B", KIT/"templates/lifecycle.py", "metrics",
+                                     "--input", "batch.json"], cwd=self.root, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, 1)
+            self.assertEqual(json.loads(result.stdout), dict(status="FAIL", reason=reason))
+
     def test_efficiency_metrics(self):
         point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4, cached_input_tokens=20,
                      rework=1, passed=True, model="test", scope="same", acceptance="suite-v1")
