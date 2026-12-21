@@ -1,12 +1,56 @@
-"""Match candidate documentation and feedback to separately reviewed release facts."""
+"""Verify the candidate or published source against separately reviewed facts."""
 import json
 import os
-from pathlib import Path
 import re
 import sys
 
 from merge_guard import ROOT, git
-from templates.lifecycle import gate, load, need, text, version
+from common.baseline import FILES, FOLDERS, RECORD, record
+from templates.context_check import inspect
+from templates.lifecycle import gate, load, need, proof, sha, text, version
+from tools.publish_dist import snapshot
+
+
+def verify_publication(root, pins, head):
+    published = pins["published"]
+    need(isinstance(published, dict) and set(published) == {
+        "commit", "head", "tree", "evidence", "manifest"}, "publication_fields")
+    commit, candidate, tree = (published[k] for k in ("commit", "head", "tree"))
+    need(all(re.fullmatch(r"[a-f0-9]{40}", oid) for oid in (commit, candidate, tree))
+         and all(re.fullmatch(r"[a-f0-9]{64}", published[k]) for k in ("manifest", "evidence")),
+         "publication_ids")
+    base = pins["maintenance"]
+    need(git(root, "show", "-s", "--format=%P", commit) == base + " " + candidate,
+         "publication_parents")
+    git(root, "merge-base", "--is-ancestor", base, candidate)
+    git(root, "merge-base", "--is-ancestor", commit, head)
+    need(git(root, "rev-parse", commit+"^{tree}") == tree ==
+         git(root, "rev-parse", candidate+"^{tree}"), "publication_tree")
+    name = "docs/verification/BASELINE-" + pins["version"] + ".md"
+    report = proof(root, dict(file=name, sha256=published["evidence"])).decode("utf8")
+    markers = re.findall(r"(?m)^<!-- (project-version|release-commit): (.*) -->$", report)
+    need(sorted(markers) == [("project-version", pins["version"]), ("release-commit", commit)] and
+         all(value in report for value in (base, candidate, tree, published["manifest"])),
+         "publication_record")
+
+    # A maintenance commit changes HEAD, but must preserve file modes and payload.
+    need(not git(root, "diff", "--no-ext-diff", "--name-only", commit, head,
+                 "--", *sorted(FILES | FOLDERS)), "publication_files")
+    revision, current, files = snapshot(root)
+    need(revision == head and current == pins["version"], "publication_revision")
+    del files[RECORD]
+    manifest = json.dumps(record(commit, current, files), sort_keys=True, ensure_ascii=False, indent=2)
+    need(sha((manifest + "\n").encode()) == published["manifest"], "publication_manifest")
+    return commit
+
+
+def check_directory(root, pins):
+    current = [line for line in text(root, "ARCHITECTURE.md").splitlines()
+               if "当前正式发布目录" in line]
+    expected = pins["version"] if "published" in pins else pins["baseline"]
+    need(len(current) == 1 and re.fullmatch(
+        r"[│├└─\s]*AegisFlowAIKiT-v" + re.escape(expected) + r"/\s+当前正式发布目录\s*",
+        current[0]), "directory_version")
 
 
 def verify(root, pins, expected_head=None):
@@ -18,9 +62,12 @@ def verify(root, pins, expected_head=None):
         title = text(root, name).splitlines()[0]
         need(re.findall(r"\b\d+\.\d+\.\d+\b", title.replace(" v", " ")) == [candidate],
              "documentation_version")
-    current = [line.split("/")[-2].strip().split()[-1] for line in
-               text(root, "ARCHITECTURE.md").splitlines() if "当前正式发布目录" in line]
-    need(current == ["AegisFlowAIKiT-v"+baseline], "directory_version")
+    check_directory(root, pins)
+    handoff = inspect(root, strict=True, expect_version=candidate)
+    need(handoff["status"] == "PASS", "invalid_handoff")
+    phase = handoff["phase"]
+    allowed = ("source", "released") if "published" in pins else ("candidate",)
+    need(phase in allowed, "handoff_phase")
     head = git(root, "rev-parse", "HEAD")
     need(expected_head is None or expected_head == head, "checkout_revision")
     need(release != maintenance and all(re.fullmatch("[a-f0-9]{40}", oid)
@@ -35,7 +82,12 @@ def verify(root, pins, expected_head=None):
     git(root, "merge-base", "--is-ancestor", maintenance, head)
     need(re.fullmatch("[0-9a-f]{64}", pins["feedback"]), "feedback_pin")
     report = gate(root, candidate, expect_feedback_sha256=pins["feedback"])
-    return dict(status="PASS", revision=head, version=candidate, routes=report["items"],
+    published = verify_publication(root, pins, head) if "published" in pins else None
+    if phase == "released":
+        need(inspect(root, strict=True, expect_version=candidate,
+                     expect_commit=published)["status"] == "PASS", "handoff_commit")
+    return dict(status="PASS", revision=head, phase=phase, published=published,
+                version=candidate, routes=report["items"],
                 release=release, maintenance=maintenance, feedback=pins["feedback"])
 
 

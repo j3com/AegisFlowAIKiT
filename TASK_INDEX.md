@@ -4,7 +4,10 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-720 累计候选 | 专项通过，待整体验证 | [验收](docs/tasks/KIT-720.md) · [复核](docs/verification/KIT-720-review.md) |
+| KIT-720D 维护修订复核 | 待评审 | [验收范围](docs/archive/KIT-720C.md) |
+| KIT-720C 正式目录与共享交接 | 已完成 | [维护修订](docs/archive/KIT-720C.md) |
+| KIT-720B 正式发布 | 已完成 | [发布记录](docs/verification/BASELINE-7.2.0.md) |
+| KIT-720 累计候选 | 已完成 | [验收](docs/tasks/KIT-720.md) · [复核](docs/verification/KIT-720-review.md) |
 | KIT-701C 再修订候选托管决策 | 已确认累计验证 | [任务](docs/tasks/KIT-701C.md) |
 | KIT-701B 反馈、阶段和追溯补修 | 本地完成 | [验收](docs/tasks/KIT-701B.md) · [验证](docs/verification/KIT-701B.md) |
 | KIT-701 计量来源和任务校验 | 本地完成 | [验收](docs/tasks/KIT-701.md) · [验证](docs/verification/KIT-701.md) |
