@@ -4,7 +4,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-41",
     "symptom": "已提交的反馈或阶段记录从工作区消失仍可生成审批草稿",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-700M-before.md",
       "sha256": "e69440633b7f772d81f719581854b10c0b854d9a7a83e9cd65337a987143915d"
@@ -16,6 +16,11 @@
     "after": {
       "file": "docs/verification/KIT-700M-after.md",
       "sha256": "094d0cefbfe252e91c9ea8ac38f9b008ef8d6ff67fc4b7193fb00b7d6730c41c"
+    },
+    "reviewer": "review700m_spec + review700m_standards",
+    "review": {
+      "file": "docs/verification/KIT-700M-review.md",
+      "sha256": "d7393f572c46f7bd72bab0034df0ef8a6ac31fcae926809e4d8bfa8c9e54a9f9"
     }
   }
 ]
