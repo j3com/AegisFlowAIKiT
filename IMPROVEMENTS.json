@@ -28,7 +28,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-42",
     "symptom": "计量接受单侧冲突的来源或任务，可能把演练计入实测",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-701-before.md",
       "sha256": "fa721316c72b0f8b4c2626fc71cdf11785869d8f3953858a16e30578e0a0b877"
@@ -40,6 +40,11 @@
     "after": {
       "file": "docs/verification/KIT-701-after.md",
       "sha256": "6682e29c814b2fe5220ad72d26efbeaede8d44a85903c79b1076080c5fdc52cf"
+    },
+    "reviewer": "review701_spec + review701_standards",
+    "review": {
+      "file": "docs/verification/KIT-701-review.md",
+      "sha256": "00c7d50249f6954b9e69d0cc2deedd9bdcbf897a978e697f29c15a06539c40d9"
     }
   }
 ]

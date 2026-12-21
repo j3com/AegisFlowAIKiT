@@ -507,8 +507,10 @@ class Lifecycle(unittest.TestCase):
                     with self.subTest(source=source, side=side, invalid=invalid):
                         with self.assertRaisesRegex(ValueError, "mixed_source"):
                             lc.metrics(dict(source=source, samples=[bad]))
+        legacy = self.metrics_pair()
+        legacy["before"]["source"] = "measured"
         with self.assertRaisesRegex(ValueError, "mixed_source"):
-            lc.metrics(dict(samples=[dict(pair, before=dict(pair["before"], source="measured"))]))
+            lc.metrics(dict(samples=[legacy]))
 
     def test_metrics_point_task(self):
         pair = self.metrics_pair()
