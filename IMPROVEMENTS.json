@@ -52,7 +52,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-44",
     "symptom": "计数和冲突回执能关闭反馈",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-701B-before.md",
       "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
@@ -64,14 +64,19 @@
     "cause": "把成功词当作完整结论",
     "prevention": "逐行校验用例与结果，审批草稿覆盖计数和冲突反例",
     "result": "PASS",
-    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判"
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
   },
   {
     "id": "FIX-701B-2",
     "owner": "kit-maintainer",
     "test": "TEST-45",
     "symptom": "对象和重复编号被当成阶段覆盖",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-701B-before.md",
       "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
@@ -83,14 +88,19 @@
     "cause": "按可迭代对象处理清单",
     "prevention": "逐事件先核对类型、归属和唯一性，再检查覆盖与顺序",
     "result": "PASS",
-    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判"
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
   },
   {
     "id": "FIX-701B-3",
     "owner": "kit-maintainer",
     "test": "TEST-46",
     "symptom": "点分提交误配父任务",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-701B-before.md",
       "sha256": "53b457943f9aa0ba62883448926dbc83c41b40a0426a3c734c2a098b7794d114"
@@ -102,6 +112,11 @@
     "cause": "提交抽取在点号处截断",
     "prevention": "路线与提交共用完整编号，Git 和 SVN XML 双向验证",
     "result": "PASS",
-    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判"
+    "rollback": "从副本恢复旧快照和原始证据，暂停晋级并人工核对三项误判",
+    "reviewer": "review701b_spec + review701b_standards",
+    "review": {
+      "file": "docs/verification/KIT-701B-review.md",
+      "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
+    }
   }
 ]
