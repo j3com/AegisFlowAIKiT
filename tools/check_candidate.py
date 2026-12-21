@@ -15,8 +15,9 @@ def verify(root, pins, expected_head=None):
     need(version(candidate) > version(baseline) and text(root, "VERSION").strip() == candidate,
          "candidate_version")
     for name in ("README_AI_KIT.md", "版本说明.md"):
-        need((" "+candidate+" " in text(root, name).splitlines()[0] or
-              " v"+candidate+" " in text(root, name).splitlines()[0]), "documentation_version")
+        title = text(root, name).splitlines()[0]
+        need(re.findall(r"\b\d+\.\d+\.\d+\b", title.replace(" v", " ")) == [candidate],
+             "documentation_version")
     current = [line.split("/")[-2].strip().split()[-1] for line in
                text(root, "ARCHITECTURE.md").splitlines() if "当前正式发布目录" in line]
     need(current == ["AegisFlowAIKiT-v"+baseline], "directory_version")

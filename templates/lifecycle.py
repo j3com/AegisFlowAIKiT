@@ -164,7 +164,7 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     result, runs = {}, set()
     for item in records:
         key, test = item["id"], item["test"]
-        need(re.fullmatch(r"FIX-[\w-]+", key) and key not in result and test in rows
+        need(re.fullmatch(r"FIX-[\w-]+(?:\.[\w-]+)*", key) and key not in result and test in rows
              and item["symptom"].strip() and item["owner"].strip(), "feedback_identity")
         row = rows[test]
         state = item["state"]
@@ -298,7 +298,7 @@ def propose(root, data):
     rows = roadmap(root, verify=False)
     existing = lessons(root, rows)
     run = run_identity(data)
-    records = load(root, "IMPROVEMENTS.json") if run and existing else []
+    records = load(root, "IMPROVEMENTS.json") if existing else []
     report = proof(root, data["before"]).decode("utf-8-sig")
     drafts = []
     for test, row in rows.items():
@@ -308,7 +308,10 @@ def propose(root, data):
                                  for line in report.splitlines()):
             continue
         prior = [k for k, item in existing.items() if item["test"] == test]
-        replay = next((r for r in records if r["test"] == test and r.get("run_id") == run), None)
+        if not run and any(r["test"] == test and r["before"]["sha256"] == data["before"]["sha256"]
+                           for r in records):
+            continue
+        replay = next((r for r in records if run and r["test"] == test and r.get("run_id") == run), None)
         if replay:
             need(replay["before"]["sha256"] == data["before"]["sha256"], "run_conflict")
             continue
@@ -520,7 +523,12 @@ def exchange(root, data):
          and review["regression"] == data["regression"]["sha256"], "exchange_review")
     row = roadmap(root).get(review["test"])
     need(row and row["version"] == current and row["status"] == "verified", "exchange_test")
-    need(passed_case(proof(root, data["regression"]), row["case"].partition("#")[2]), "feedback_regression")
+    receipt = json.loads(proof(root, data["regression"]), object_pairs_hook=unique)
+    need(isinstance(receipt, dict) and all(receipt.get(k) == review[k] for k in
+         ("action", "version", "test", "pattern", "previous")), "exchange_receipt")
+    verdict = receipt.get("verdict")
+    need(isinstance(verdict, str) and passed_case(verdict.encode("utf8"), row["case"].partition("#")[2]),
+         "feedback_regression")
     ledger[pattern] = dict(state="withdrawn" if action == "withdraw" else "active",
                            version=current, review=data["review"]["sha256"])
     return dict(status="DRAFT", pattern=pattern, guidance=PATTERNS[pattern], ledger=ledger)

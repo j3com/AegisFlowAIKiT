@@ -100,6 +100,8 @@ class Lifecycle(unittest.TestCase):
                      rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
         self.write("IMPROVEMENTS.json", [first])
         self.assertFalse(lc.propose(self.root, data)["drafts"])
+        with self.subTest(replay="no run_id"):
+            self.assertFalse(lc.propose(self.root, dict(owner="dev", before=data["before"]))["drafts"])
         again, = lc.propose(self.root, other)["drafts"]
         self.assertEqual(again["recurrence_of"], first["id"])
         self.assertNotEqual(again["id"], first["id"])
@@ -109,6 +111,12 @@ class Lifecycle(unittest.TestCase):
                 lc.propose(self.root, dict(data, run_id=bad))
         with self.assertRaisesRegex(ValueError, "run_conflict"):
             lc.propose(self.root, dict(data, before=self.write("different", "test_ok FAIL again")))
+
+        self.write("ROADMAP.md", self.route.replace("TEST-1", "TEST-7.1"))
+        self.write("IMPROVEMENTS.json", [])
+        dotted, = lc.propose(self.root, data)["drafts"]
+        self.write("IMPROVEMENTS.json", [dotted])
+        self.assertFalse(lc.propose(self.root, data)["drafts"])
 
     def test_trace_dirty_source(self):
         self.git(self.root)
@@ -794,12 +802,13 @@ class Lifecycle(unittest.TestCase):
         self.write("recipient/main.py", "answer = 42")
         self.write("recipient/test.py", "def test_ok(): pass")
         ledger = self.write("recipient/EXCHANGE.json", {})
-        receipt = self.write("recipient/check", "test_ok PASS")
-        receipt["file"] = "check"
-
-        def plan(action, version, test, reviewer="qa", result=receipt):
-            record = dict(action=action, version=version, test=test, owner="author", reviewer=reviewer,
-                          pattern=proposal["pattern"], previous=ledger["sha256"],
+        def plan(action, version, test, reviewer="qa", verdict="test_ok PASS", reuse=None):
+            context = dict(action=action, version=version, test=test, pattern=proposal["pattern"],
+                           previous=ledger["sha256"])
+            name = action+".json"
+            result = reuse or self.write("recipient/"+name, dict(context, verdict=verdict))
+            result["file"] = name if not reuse else reuse["file"]
+            record = dict(context, owner="author", reviewer=reviewer,
                           regression=result["sha256"], decision="approved")
             review = self.write("recipient/review", record)
             review["file"] = "review"
@@ -821,12 +830,15 @@ class Lifecycle(unittest.TestCase):
             lc.exchange(target, data)
         self.write("recipient/VERSION", "1.1.0")
         self.write("recipient/ROADMAP.md", self.route.replace("1.0.0", "1.1.0").replace("TEST-1", "TEST-2"))
-        failed = self.write("recipient/fail", "test_ok FAIL")
-        failed["file"] = "fail"
+        with self.assertRaisesRegex(ValueError, "exchange_receipt"):
+            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", reuse=data["regression"]))
         with self.assertRaisesRegex(ValueError, "feedback_regression"):
-            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", result=failed))
-        migrated = lc.exchange(target, plan("migrate", "1.1.0", "TEST-2"))
+            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", verdict="test_ok FAIL"))
+        migration = plan("migrate", "1.1.0", "TEST-2")
+        migrated = lc.exchange(target, migration)
         ledger = self.write("recipient/EXCHANGE.json", migrated["ledger"])
+        with self.assertRaisesRegex(ValueError, "exchange_receipt"):
+            lc.exchange(target, plan("withdraw", "1.1.0", "TEST-2", reuse=migration["regression"]))
         revoked = lc.exchange(target, plan("withdraw", "1.1.0", "TEST-2"))
         ledger = self.write("recipient/EXCHANGE.json", revoked["ledger"])
         self.assertEqual(revoked["ledger"]["test-verdict"]["state"], "withdrawn")

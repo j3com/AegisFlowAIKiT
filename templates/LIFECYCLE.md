@@ -118,7 +118,7 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 - Git 的 trace 在 check=true 时核对目标提交中的 VERSION、ROADMAP.md、实现和用例，要求常规文件及内容相符。允许文本 CRLF 检出。忽略文件和索引隐藏差异也不能作为证据。dirty_inputs 或 gaps 非空时停止晋级。自定义 clean 过滤器或非原始检出应在干净副本复核。SVN 只核对导出范围。
 - dependencies 按 npm 锁文件的完整包记录比较，含 resolved、integrity、安装脚本和依赖图。根包或顶层元数据变动以空字符串路径排在首位。解析后的键序变化不触发审批。扫描与审批绑定当前原件摘要，changes 必须精确匹配。新旧锁文件均应来自独立可信提交。结果不包含下载 URL。
-- propose 的可选 run_id 为 1 到 64 位 ASCII 字母、数字、下划线和连字符，首位为字母或数字。每次执行分配稳定的非敏感编号，重放须复用。每个测试和运行号只能登记一次，证据冲突报 run_conflict。有未结项时不另开。上次已关闭时新运行提案的 recurrence_of 指向同一测试上一条记录。按登记顺序追加，不改旧证据。缺运行号仍按原摘要去重。独立复核运行来源后再采纳。
+- propose 的可选 run_id 为 1 到 64 位 ASCII 字母、数字、下划线和连字符，首位为字母或数字。每次执行分配稳定的非敏感编号，重放须复用。每个测试和运行号只能登记一次，证据冲突报 run_conflict。有未结项时不另开。上次已关闭时新运行提案的 recurrence_of 指向同一测试上一条记录。按登记顺序追加，不改旧证据。缺运行号时按测试和原始证据完整摘要查重，包括已登记运行号的记录。独立复核运行来源后再采纳。
 
 ## 计量和读取计划
 
@@ -146,5 +146,5 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 
 1. 来源项目先完成反馈闭环。由负责人审查后输入 {"action":"export","fix":"FIX-1","pattern":"test-verdict","consent":true}。只输出 schema=1 和目录编号，四种选项为 test-verdict、commit-evidence、lock-review、restore-check。禁止添加自由正文或跨项目搬运日志、路径、标识和用户规则。命令不发送、不写文件。
 2. 目标项目独立评估适用性。首次由负责人创建本机 EXCHANGE.json，内容为 {}。以后保留原始台账、每次草稿及审查材料，禁止重新初始化绕过撤回。先在副本按编号设计回归并执行，建立本版 verified 路线，形成用例回执。由不同于 owner 的 reviewer 审查同意、版本、撤回方法和测试结果。
-3. decision.json 包含 action、consent=true、proposal、review、regression。proposal 是导出的两字段原件，后两项为含 file 和 sha256 的本机证据引用。review 文件为 JSON，包含 owner、reviewer、decision=approved、action、pattern、version、test、previous、regression。previous 是 EXCHANGE.json 当前原始摘要，regression 是本次回执原始摘要。命令核对声明与证据引用，不鉴定身份。
+3. decision.json 包含 action、consent=true、proposal、review、regression。proposal 是导出的两字段原件，后两项为含 file 和 sha256 的本机证据引用。review 文件为 JSON，包含 owner、reviewer、decision=approved、action、pattern、version、test、previous、regression。previous 是 EXCHANGE.json 当前原始摘要，regression 是本次回执原始摘要。回执本身为 JSON，含与本次审核一致的 action、version、test、pattern、previous，以及文本 verdict（例如 test_ok PASS）。升级和撤回均须重新运行并绑定新的台账和操作，不能复用旧回执。命令核对声明与证据引用，不鉴定身份。
 4. adopt 仅首次采纳。版本增加后用 migrate 重新执行测试和复核。withdraw 需验证撤回后的本地用例。输出 DRAFT 中 ledger 由负责人确认并保存为新台账，撤回标记保留以拒绝重放。真实规则修改、备份、分发及恢复由项目控制，工具不会自动修改规则或共享资料。
