@@ -4,6 +4,12 @@
 
 这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.2.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
+## v7.2.0 升级与回退
+
+本版累计纳入 v7.0.1。备份项目、用户手改、登记、证据和本地台账，先在副本预览并成对更新 scripts/lifecycle.py、scripts/portfolio.py。按[严格追溯与复发](templates/LIFECYCLE.md#v720-严格追溯和复发)重新检查提交、依赖差异和审批。新接口见[计量、按需读取与离线复用](templates/LIFECYCLE.md#计量和读取计划)。旧 metrics 接口保留。历史反馈缺运行编号时维持旧模式。手改脚本应先对照合并，登记不一致时暂停晋级。
+
+分别运行登记、严格上下文、路线及完整项目回归。遇到失败保留失败证据，在副本恢复原快照并核验手工备份。旧版不识别新增命令，不能核实新增的复发和撤回约束。不要删除台账或使用旧版结果替代新审批。
+
 ## v7.0.1 证据迁移
 
 本次再修订与初始候选同号。先确认来源提交，完整备份项目、脚本、原始证据及对应摘要。用临时副本预览升级，再一并更新 scripts/lifecycle.py 和 scripts/portfolio.py。保留手改，逐份核对模板和登记。混用旧脚本时可能出现 trace_helper_upgrade_required 或旧版误判，不能只看版本号。

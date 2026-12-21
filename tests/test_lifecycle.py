@@ -715,6 +715,124 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             lc.metrics(dict(samples=[sample, dict(sample, task="TASK-1 ")]))
 
+    def test_evolution_study(self):
+        point = dict(model="fixture", scope="start-a", acceptance="suite-v1", passed=True,
+                     input_tokens=100, output_tokens=20, cached_input_tokens=60, minutes=15, reads=5, rework=1)
+        pair = dict(task="T1", before=point, after=dict(point, input_tokens=70, minutes=10))
+        plan = dict(source="synthetic", cohort="kit", samples=[pair,
+                    dict(pair, task="T2", after=dict(point, input_tokens=110, minutes=20)),
+                    dict(pair, task="T3", after=dict(point, passed=False, rework=3)),
+                    dict(pair, task="T4", before=None)])
+        report = lc.study(plan)
+        self.assertEqual((report["included"], report["excluded"], report["unpaired"]), (2, 2, 1))
+        self.assertEqual(report["failed"], {"before":0, "after":1})
+        self.assertEqual(report["observed"]["after"]["rework"], 6)
+        self.assertEqual(report["paired"]["saved"]["total_tokens"], 20)
+        self.assertEqual(report["median_saved"]["total_tokens"], 10)
+        self.assertEqual(report["median_saved"]["minutes"], 0)
+        self.assertEqual(report["paired"]["before"]["cached_input_tokens"], 120)
+        self.assertEqual(report["benefit"], "unknown")
+        for cohort in ("kit", "project"):
+            empty = lc.study(dict(source="measured", cohort=cohort, samples=[]))
+            self.assertEqual(empty["benefit"], "unknown")
+            self.assertIsNone(empty["median_saved"])
+        for bad in (dict(pair, source="measured"), dict(pair, cohort="project"),
+                    dict(pair, after=dict(point, model="different")),
+                    dict(pair, before=dict(point, cached_input_tokens=150)),
+                    dict(pair, after=dict(point, passed=0)), dict(pair, after=dict(point, rework=None)),
+                    dict(pair, after=dict(point, passed=False, task="other"))):
+            with self.assertRaises(ValueError):
+                lc.study(dict(plan, samples=[bad]))
+        with self.assertRaisesRegex(ValueError, "sample_tasks"):
+            lc.study(dict(plan, samples=[pair, pair]))
+
+    def test_evolution_read_plan(self):
+        for name in ("AGENTS", "CONTEXT", "ARCHITECTURE", "VERIFICATION_CHEATSHEET"):
+            self.write(name+".md", "required")
+        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        self.write("lib/AGENTS.md", "subrules")
+        self.write("lib/read.md", "must read")
+        self.write("history.md", "old "*1000)
+        data = dict(files=["main.py"], required=["lib/read.md"], optional=["history.md"], risk="L2")
+        first = lc.read_plan(self.root, data)
+        self.assertEqual(first["mode"], "full")
+        self.assertIn("lib/AGENTS.md", first["read"])
+        self.assertIn("test.py", first["read"])
+        warm = dict(data, same_session=True, since=first["fingerprint"])
+        next_read = lc.read_plan(self.root, warm)
+        self.assertEqual(next_read["mode"], "targeted")
+        self.assertEqual(set(first["read"])-set(next_read["read"]), {"history.md"})
+        self.assertEqual(next_read["full_chars"]-next_read["read_chars"], 4000)
+        self.assertTrue(next_read["full_gate_required"])
+        self.assertEqual(lc.read_plan(self.root, dict(warm, risk="L4"))["mode"], "full")
+        for name in ("lib/AGENTS.md", "history.md", "main.py", "test.py", "CONTEXT.md"):
+            original = lc.text(self.root, name)
+            self.write(name, original+" changed")
+            self.assertEqual(lc.read_plan(self.root, warm)["mode"], "full")
+            self.write(name, original)
+        with self.assertRaises(ValueError):
+            lc.read_plan(self.root, dict(warm, optional=["../outside"]))
+        self.write("unmapped.py", "other")
+        self.assertEqual(lc.read_plan(self.root, dict(warm, files=["unmapped.py"]))["mode"], "full")
+
+    def test_evolution_exchange(self):
+        item = dict(id="FIX-1", owner="dev", test="TEST-1", symptom="private symptom",
+                    before=self.write("bad", "test_ok FAIL"), after=self.record, cause="drift",
+                    prevention="private text", rollback="restore", result="PASS", state="closed",
+                    reviewer="qa", review=self.write("review", "reviewed"))
+        self.write("IMPROVEMENTS.json", [item])
+        request = dict(action="export", fix="FIX-1", pattern="test-verdict", consent=True)
+        for bad in (dict(request, consent=1), dict(request, pattern="private text"), dict(request, fix="FIX-2")):
+            with self.assertRaises(ValueError):
+                lc.exchange(self.root, bad)
+        proposal = lc.exchange(self.root, request)
+        self.assertEqual(proposal, {"schema":1, "pattern":"test-verdict"})
+        target = self.root/"recipient"
+        self.write("recipient/VERSION", "1.0.0")
+        self.write("recipient/ROADMAP.md", self.route)
+        self.write("recipient/main.py", "answer = 42")
+        self.write("recipient/test.py", "def test_ok(): pass")
+        ledger = self.write("recipient/EXCHANGE.json", {})
+        receipt = self.write("recipient/check", "test_ok PASS")
+        receipt["file"] = "check"
+
+        def plan(action, version, test, reviewer="qa", result=receipt):
+            record = dict(action=action, version=version, test=test, owner="author", reviewer=reviewer,
+                          pattern=proposal["pattern"], previous=ledger["sha256"],
+                          regression=result["sha256"], decision="approved")
+            review = self.write("recipient/review", record)
+            review["file"] = "review"
+            return dict(action=action, proposal=proposal, consent=True, review=review, regression=result)
+
+        data = plan("adopt", "1.0.0", "TEST-1", "Author")
+        with self.assertRaisesRegex(ValueError, "self_review"):
+            lc.exchange(target, data)
+        data = plan("adopt", "1.0.0", "TEST-1")
+        for bad in (dict(data, consent=False), dict(data, proposal=dict(proposal, note="secret")),
+                    dict(data, action="withdraw")):
+            with self.assertRaises(ValueError):
+                lc.exchange(target, bad)
+        active = lc.exchange(target, data)
+        self.assertEqual(active["status"], "DRAFT")
+        self.assertEqual(lc.load(target, "EXCHANGE.json"), {})
+        ledger = self.write("recipient/EXCHANGE.json", active["ledger"])
+        with self.assertRaises(ValueError):
+            lc.exchange(target, data)
+        self.write("recipient/VERSION", "1.1.0")
+        self.write("recipient/ROADMAP.md", self.route.replace("1.0.0", "1.1.0").replace("TEST-1", "TEST-2"))
+        failed = self.write("recipient/fail", "test_ok FAIL")
+        failed["file"] = "fail"
+        with self.assertRaisesRegex(ValueError, "feedback_regression"):
+            lc.exchange(target, plan("migrate", "1.1.0", "TEST-2", result=failed))
+        migrated = lc.exchange(target, plan("migrate", "1.1.0", "TEST-2"))
+        ledger = self.write("recipient/EXCHANGE.json", migrated["ledger"])
+        revoked = lc.exchange(target, plan("withdraw", "1.1.0", "TEST-2"))
+        ledger = self.write("recipient/EXCHANGE.json", revoked["ledger"])
+        self.assertEqual(revoked["ledger"]["test-verdict"]["state"], "withdrawn")
+        with self.assertRaisesRegex(ValueError, "exchange_transition"):
+            lc.exchange(target, plan("adopt", "1.1.0", "TEST-2"))
+
     def test_metrics(self):
         point = dict(input_tokens=200, output_tokens=100, minutes=5, reads=4,
                      passed=True, model="test", scope="same")

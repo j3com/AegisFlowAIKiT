@@ -124,43 +124,75 @@
     "owner": "kit-maintainer",
     "test": "TEST-47",
     "symptom": "Git 忽略的本地用例支撑追溯",
-    "state": "open",
+    "state": "review",
     "before": {
       "file": "docs/verification/KIT-720-before.md",
       "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
-    }
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅使用工作区状态推断输入存在",
+    "prevention": "核对目标提交的普通文件和内容，覆盖忽略和索引隐藏",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据"
   },
   {
     "id": "FIX-720-48",
     "owner": "kit-maintainer",
     "test": "TEST-48",
     "symptom": "同版本来源或安装信息变更未触发审批",
-    "state": "open",
+    "state": "review",
     "before": {
       "file": "docs/verification/KIT-720-before.md",
       "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
-    }
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅比较清单投影",
+    "prevention": "锁文件按完整包条目比较，变更要求原始摘要绑定的审批",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据"
   },
   {
     "id": "FIX-720-49",
     "owner": "kit-maintainer",
     "test": "TEST-49",
     "symptom": "新运行复发与旧证据重放难区分",
-    "state": "open",
+    "state": "review",
     "before": {
       "file": "docs/verification/KIT-720-before.md",
       "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
-    }
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "只按相同失败内容去重",
+    "prevention": "按测试及运行号去重，在新运行引用已关闭记录",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据"
   },
   {
     "id": "FIX-720-50",
     "owner": "kit-maintainer",
     "test": "TEST-50",
     "symptom": "路线与实际测试及版本依据可能漂移",
-    "state": "open",
+    "state": "review",
     "before": {
       "file": "docs/verification/KIT-720-before.md",
       "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
-    }
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-720-after.md",
+      "sha256": "23b613420baebb1470a00d47e7e11abb844c07be3579235ae9a1315d5be67fbc"
+    },
+    "cause": "仅确认发现与运行集合一致",
+    "prevention": "核对每个路线的实际成功 ID，并在维护 CI 比对发布与维护依据",
+    "rollback": "暂停晋级，副本恢复先前完整版本与手改，保留失败记录并复核证据"
   }
 ]

@@ -47,6 +47,88 @@ class Validation(unittest.TestCase):
                 fixtures.save(g.root/"LIFECYCLE.json", dict(version="1.0.0", revision="fixture", events=[event]))
                 prepare(None if tests == ["TEST-4"] else "event_scope")
 
+    def test_evolution_pilot(self):
+        # Two disposable releases, loopback HTTP, no archives or external services.
+        from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+        from threading import Thread
+        import json
+
+        g = self.g
+        site = g.work/"site"
+        active = site/"current"
+        observed = []
+
+        class Endpoint(BaseHTTPRequestHandler):
+            def log_message(self, *args):
+                pass
+
+            def do_GET(self):
+                version = json.loads((active/"manifest.json").read_bytes())["version"]
+                observed.append(version)
+                self.send_response(200)
+                self.end_headers()
+                self.wfile.write(b"ready" if version == "1.0.0" else b"degraded")
+
+        base = g.exec("git", "rev-parse", "HEAD").strip()
+        g.file("make.py", (g.root/"make.py").read_text("utf8")+"\n# TASK-3 test build\n")
+        g.exec("git", "commit", "-qam", "fix: TASK-3 exercise deployment")
+        head = g.exec("git", "rev-parse", "HEAD").strip()
+        g.exec(sys.executable, "-B", "scripts/ci_check.py", "--base", base, "--head", head)
+        g.out.mkdir(exist_ok=True)
+        fixtures.save(g.out/"trace-input.json", dict(vcs="git", check=True, version="1.0.0"))
+        trace = json.loads(g.exec(sys.executable, "-B", "scripts/lifecycle.py", "trace",
+                                  "--input", ".ai-output/trace-input.json"))
+        self.assertEqual(trace["matrix"]["TEST-4"]["commits"][0]["revision"], head)
+        g.approve()
+        first = g.tool("release_build")
+        pin = first["manifest_sha256"]
+        self.assertEqual(first["gate"], "PASS")
+        with ThreadingHTTPServer(("127.0.0.1", 0), Endpoint) as server:
+            thread = Thread(target=server.serve_forever, daemon=True)
+            thread.start()
+            try:
+                settings = dict(product="demo", root=str(site), type="files", stage="production",
+                                checks=[dict(type="http", url=f"http://127.0.0.1:{server.server_port}/",
+                                             contains="ready")])
+                config = g.work/"pilot.json"
+                fixtures.save(config, dict(environments=dict(lab=settings)))
+                args = ["--config", config, "--env", "lab", "--apply", "--confirm", "lab", "--local-only"]
+                dep = g.tool("deploy", *args, "--release", g.dest, "--manifest-sha256", pin)
+                self.assertEqual(dep["field_acceptance"], "NOT_RUN")
+                record = g.work/"signoff.json"
+                note = dict(deployment_id=dep["deployment_id"], manifest_sha256=pin,
+                            accepted_by="lab", date="2026-12-21",
+                            results={"REQ-1":dict(status="NOT_RUN", evidence="loopback fixture")})
+                sign = ["--release", g.dest, "--report", dep["report"], "--record", record]
+                fixtures.save(record, note)
+                g.tool("acceptance", *sign, ok=False)
+                note["results"]["REQ-1"]["status"] = "PASS"
+                fixtures.save(record, note)
+                self.assertEqual(g.tool("acceptance", *sign)["status"], "ACCEPTED")
+
+                g.file("VERSION", "1.0.1")
+                g.file("ROADMAP.md", (g.root/"ROADMAP.md").read_text("utf8").replace("|1.0.0|", "|1.0.1|"))
+                fixtures.save(g.cfg/"trace.json", dict(g.registration, version="1.0.1"))
+                quality = json.loads((g.cfg/"quality.json").read_bytes())
+                quality["commands"]["compatibility"] = [
+                    "{python}", "-c", "from pathlib import Path;assert Path('VERSION').read_text()=='1.0.1'"]
+                fixtures.save(g.cfg/"quality.json", quality)
+                g.commit()
+                g.approve()
+                second = g.tool("release_build")
+                reports = set((g.out/"reports").glob("*.json"))
+                g.tool("deploy", *args, "--release", second["release"],
+                       "--manifest-sha256", second["manifest_sha256"], ok=False)
+                failed, = set((g.out/"reports").glob("*.json")) - reports
+                report = json.loads(failed.read_bytes())
+                self.assertEqual((report["status"], report["recovery"], report["restored_version"]),
+                                 ("FAIL", "RESTORED", "1.0.0"))
+                self.assertEqual(observed, ["1.0.0", "1.0.1", "1.0.0"])
+                self.assertEqual(hashlib.sha256((active/"manifest.json").read_bytes()).hexdigest(), pin)
+            finally:
+                server.shutdown()
+                thread.join()
+
     def test_conflicting_signoff(self):
         self.probe("""
 from acceptance import validate_results

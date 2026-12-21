@@ -77,3 +77,7 @@ common/kit.py 提供初始索引和交接。templates/context_check.py 同时供
 ## 版本路线与反馈
 
 templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfolio.py 处理本地仓库及离线报告。项目接入由 common/kit.py 分发到 scripts。套件维护者直接调用模板入口。路线是承诺，任务索引管理执行，追溯清单与正式审批约束交付。brief 不运行项目脚本，select 不改变门禁。反馈由项目负责人独立审核，仅保留必要证据。详见[路线协议](templates/LIFECYCLE.md)。
+
+## v7.2.0 候选核对
+
+维护 CI 检出完整历史，tools/check_candidate.py 使用 tools/candidate.json 核对 VERSION、说明、反馈原件与历史发布和维护提交。变更该清单需对照独立记录复审。当前检出按 GITHUB_SHA 核对，PR 临时合并与正式发布分开处理。tests/run_without_archives.py 另将每条路线与实际成功标识匹配。发布与维护提交的历史判定见 [v7.0.0 记录](docs/verification/BASELINE-7.0.0.md)。目录图描述正式发布，开发分支 VERSION 代表候选。

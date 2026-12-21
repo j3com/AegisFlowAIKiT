@@ -119,3 +119,32 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 - Git 的 trace 在 check=true 时核对目标提交中的 VERSION、ROADMAP.md、实现和用例，要求常规文件及内容相符。允许文本 CRLF 检出。忽略文件和索引隐藏差异也不能作为证据。dirty_inputs 或 gaps 非空时停止晋级。自定义 clean 过滤器或非原始检出应在干净副本复核。SVN 只核对导出范围。
 - dependencies 按 npm 锁文件的完整包记录比较，含 resolved、integrity、安装脚本和依赖图。根包或顶层元数据变动以空字符串路径排在首位。解析后的键序变化不触发审批。扫描与审批绑定当前原件摘要，changes 必须精确匹配。新旧锁文件均应来自独立可信提交。结果不包含下载 URL。
 - propose 的可选 run_id 为 1 到 64 位 ASCII 字母、数字、下划线和连字符，首位为字母或数字。每次执行分配稳定的非敏感编号，重放须复用。每个测试和运行号只能登记一次，证据冲突报 run_conflict。有未结项时不另开。上次已关闭时新运行提案的 recurrence_of 指向同一测试上一条记录。按登记顺序追加，不改旧证据。缺运行号仍按原摘要去重。独立复核运行来源后再采纳。
+
+## 计量和读取计划
+
+在项目根运行下列命令，套件维护时路径前缀改为 templates。输入为本机相对路径，个人样本、快照和评审材料不提交。
+
+```text
+python -B scripts/lifecycle.py study --input study.json
+python -B scripts/lifecycle.py read-plan --input read.json
+python -B scripts/lifecycle.py exchange --input decision.json
+```
+
+**study** 使用 metrics 样本结构。每批另给 cohort 为 kit 或 project，分别收集套件维护与获准项目的固定任务。source 为 measured 或 synthetic，禁止混用。以下是合成格式示例。
+
+```json
+{"cohort":"kit","source":"synthetic","samples":[{"task":"T1",
+"before":{"model":"demo","scope":"start-1","acceptance":"suite-1","passed":true,"input_tokens":100,"output_tokens":30,"cached_input_tokens":40,"reads":5,"minutes":12,"rework":1},
+"after":{"model":"demo","scope":"start-1","acceptance":"suite-1","passed":true,"input_tokens":90,"output_tokens":40,"cached_input_tokens":30,"reads":4,"minutes":13,"rework":1}}]}
+```
+
+scope 固定起点、工具、权限与计时口径。before 为完整读取，after 为同任务按需读取。每批预登记任务，失败用 passed=false，单侧未执行填 null，缺失计数不得补零。每个有效观测都需验收口径、缓存和返工数。observed 计入全部已观测成本，failed 分侧计数，unpaired 统计缺一侧。included 仅计两侧均通过且口径相同的任务，其余进入 excluded。paired 为成功配对汇总，median_saved 为逐对前减后差值的中位数，负数表示增加。缓存属于输入，不再重复计入。空批次、失败、缺配对或演练不推断收益。无样本时使用 {"cohort":"project","source":"measured","samples":[]}，零观测合计不代表成本为零。实测仍须独立核对原始用量和质量。
+
+**read-plan** 输入示例为 {"files":["src/api.py"],"required":["docs/spec.md"],"optional":["docs/old-notes.md"],"risk":"L2"}。明确列全变动文件、任务额外必读及可选文本。根规范、上下文、任务索引、交接、路线、适用子目录规则、映射实现和测试始终保留。首次返回 full。同一会话已读完整资料且仍持有原文时，附 same_session=true 和 since 为上次 fingerprint。规则、内容、关联路线、清单或风险变化，映射失效、摘要截断及 L3/L4 均返回 full。路径无效、文件缺失或非文本时停止复用，人工重新核实完整范围。full 只针对已声明和推导的材料，额外必读文件由维护者补全。read_chars 和 full_chars 仅为字符数。验证、审核和发布门禁不得省略。
+
+## 离线经验复用
+
+1. 来源项目先完成反馈闭环。由负责人审查后输入 {"action":"export","fix":"FIX-1","pattern":"test-verdict","consent":true}。只输出 schema=1 和目录编号，四种选项为 test-verdict、commit-evidence、lock-review、restore-check。禁止添加自由正文或跨项目搬运日志、路径、标识和用户规则。命令不发送、不写文件。
+2. 目标项目独立评估适用性。首次由负责人创建本机 EXCHANGE.json，内容为 {}。以后保留原始台账、每次草稿及审查材料，禁止重新初始化绕过撤回。先在副本按编号设计回归并执行，建立本版 verified 路线，形成用例回执。由不同于 owner 的 reviewer 审查同意、版本、撤回方法和测试结果。
+3. decision.json 包含 action、consent=true、proposal、review、regression。proposal 是导出的两字段原件，后两项为含 file 和 sha256 的本机证据引用。review 文件为 JSON，包含 owner、reviewer、decision=approved、action、pattern、version、test、previous、regression。previous 是 EXCHANGE.json 当前原始摘要，regression 是本次回执原始摘要。命令核对声明与证据引用，不鉴定身份。
+4. adopt 仅首次采纳。版本增加后用 migrate 重新执行测试和复核。withdraw 需验证撤回后的本地用例。输出 DRAFT 中 ledger 由负责人确认并保存为新台账，撤回标记保留以拒绝重放。真实规则修改、备份、分发及恢复由项目控制，工具不会自动修改规则或共享资料。

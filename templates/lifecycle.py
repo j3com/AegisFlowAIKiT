@@ -334,6 +334,16 @@ def metrics_task(value):
     return value.strip()
 
 
+def counters(point, keys):
+    counts = {}
+    for key in keys:
+        value = point.get(key)
+        need(type(value) is int and value >= 0, "counter")
+        counts[key] = value
+    need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
+    return counts
+
+
 def metrics(data):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
@@ -365,17 +375,155 @@ def metrics(data):
             need(metrics_task(point.get("task", task)) == task, "sample_tasks")
             need(point["passed"] is True and all(point.get(k) == baseline.get(k)
                  and isinstance(point.get(k), str) and point[k].strip() for k in fields), "incomparable")
-            for key in keys:
-                value = point.get(key)
-                need(type(value) is int and value >= 0, "counter")
+            for key, value in counters(point, keys).items():
                 totals[side][key] += value
-            need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
     for total in totals.values():
         total["total_tokens"] = total["input_tokens"] + total["output_tokens"]
         if "cached_input_tokens" in total:
             total["uncached_input_tokens"] = total["input_tokens"] - total["cached_input_tokens"]
     return dict(samples=len(samples), source=source, **totals,
                 saved={k:totals["before"][k]-totals["after"][k] for k in totals["before"]})
+
+
+def study(data):
+    """Report all observed work separately from comparable successful pairs."""
+    from statistics import median
+    cohort, source, samples = data["cohort"], data["source"], data["samples"]
+    need(cohort in ("kit", "project") and source in ("measured", "synthetic"), "study_scope")
+    need(isinstance(samples, list), "sample_format")
+    sides = ("before", "after")
+    keys = ("input_tokens", "output_tokens", "minutes", "reads", "cached_input_tokens", "rework")
+    failed = dict.fromkeys(sides, 0)
+    observed = {side:dict.fromkeys((*keys, "total_tokens", "points"), 0) for side in sides}
+    seen, pairs, deltas = set(), [], []
+    unpaired = 0
+    for sample in samples:
+        task = metrics_task(sample.get("task"))
+        need(task not in seen, "sample_tasks")
+        seen.add(task)
+        present = [side for side in sides if sample[side] is not None]
+        need(present, "empty_sample")
+        baseline = sample[present[0]]
+        for obj in [sample] + [sample[k] for k in present]:
+            need(obj.get("cohort", cohort) == cohort and obj.get("source", source) == source, "study_scope")
+            need(metrics_task(obj.get("task", task)) == task, "sample_tasks")
+        for side in present:
+            point = sample[side]
+            need(type(point.get("passed")) is bool and all(
+                isinstance(point.get(k), str) and point[k].strip() and point[k] == baseline.get(k)
+                for k in ("model", "scope", "acceptance")), "incomparable")
+            failed[side] += int(not point["passed"])
+            for key, value in counters(point, keys).items():
+                observed[side][key] += value
+            observed[side]["points"] += 1
+            observed[side]["total_tokens"] += point["input_tokens"] + point["output_tokens"]
+        if len(present) < 2:
+            unpaired += 1
+        elif all(sample[k]["passed"] for k in sides):
+            pairs.append(sample)
+            deltas.append(metrics(dict(source=source, samples=[sample]))["saved"])
+    middle = {k:median(d[k] for d in deltas) for k in deltas[0]} if deltas else None
+    return dict(cohort=cohort, source=source if samples else "unknown", included=len(pairs),
+                excluded=len(samples)-len(pairs), unpaired=unpaired, failed=failed, observed=observed,
+                paired=metrics(dict(source=source, samples=pairs)), median_saved=middle,
+                benefit="unknown" if source != "measured" or not pairs or len(pairs) != len(samples)
+                else "review_required")
+
+
+def read_plan(root, data):
+    """Only defer optional reading when a complete same-session input set still matches."""
+    summary = brief(root, None, 1200, None)
+    selected = select_tests(root, data)
+    risk = data["risk"]
+    need(risk in ("L0", "L1", "L2", "L3", "L4"), "risk")
+    required = {"AGENTS.md", "CONTEXT.md", "TASK_CONTEXT.md", "TASK_INDEX.md", "ROADMAP.md"}
+    for name in ("ARCHITECTURE.md", "VERIFICATION_CHEATSHEET.md", "VERSION", "IMPROVEMENTS.json",
+                 "LIFECYCLE.json", "docs/engineering/WORKFLOW.md", "docs/engineering/PROFILE.md"):
+        if path(root, name).exists():
+            required.add(name)
+    for field in ("required", "optional"):
+        names = data[field]
+        need(isinstance(names, list) and all(isinstance(n, str) and n.strip() for n in names), "reading_list")
+    required.update(data["files"])
+    required.update(data["required"])
+    rows = roadmap(root, verify=False)
+    for test in selected["focus"]:
+        required.add(rows[test]["implementation"])
+        required.add(rows[test]["case"].partition("#")[0])
+    optional = set(data["optional"])
+    for name in required | optional:
+        path(root, name)
+        parts = name.split("/")
+        for i in range(len(parts)):
+            rule = "/".join(parts[:i]+["AGENTS.md"])
+            if path(root, rule).exists():
+                required.add(rule)
+    all_files = sorted(required | optional)
+    sizes, hashes = {}, {}
+    for name in all_files:
+        content = raw(root, name)
+        sizes[name] = len(content.decode("utf-8-sig"))
+        hashes[name] = sha(content)
+    fingerprint = sha(json.dumps(["read-v1", summary["fingerprint"], risk, sorted(required),
+                                  selected, hashes], sort_keys=True).encode())
+    reuse = (data.get("same_session") is True and data.get("since") == fingerprint
+             and not summary["truncated"] and selected["local"] == "targeted" and risk in ("L0","L1","L2"))
+    chosen = sorted(required) if reuse else all_files
+    return dict(mode="targeted" if reuse else "full", fingerprint=fingerprint,
+                read=chosen, full_chars=sum(sizes.values()), read_chars=sum(sizes[k] for k in chosen),
+                cases=selected["cases"], full_gate_required=True)
+
+
+PATTERNS = {
+    "test-verdict": "Require an explicit verdict for every named regression.",
+    "commit-evidence": "Bind route and test evidence to a committed revision.",
+    "lock-review": "Review changes to the complete dependency lock entry.",
+    "restore-check": "Test restoration after an unsuccessful health check.",
+}
+
+
+def exchange(root, data):
+    """Emit a catalog reference or a reviewed local draft. Never transfer files or apply rules."""
+    need(data.get("consent") is True, "exchange_consent")
+    action = data["action"]
+    if action == "export":
+        notes = lessons(root, roadmap(root))
+        need(data["pattern"] in PATTERNS and notes.get(data["fix"], {}).get("state") == "closed",
+             "exchange_source")
+        return dict(schema=1, pattern=data["pattern"])
+
+    proposal = data["proposal"]
+    need(set(proposal) == {"schema", "pattern"} and type(proposal["schema"]) is int
+         and proposal["schema"] == 1 and proposal["pattern"] in PATTERNS, "exchange_schema")
+    pattern = proposal["pattern"]
+    previous = raw(root, "EXCHANGE.json")
+    ledger = json.loads(previous.decode("utf-8-sig"), object_pairs_hook=unique)
+    need(isinstance(ledger, dict) and set(ledger) <= PATTERNS.keys(), "exchange_ledger")
+    for entry in ledger.values():
+        need(entry["state"] in ("active", "withdrawn") and version(entry["version"])
+             and re.fullmatch("[a-f0-9]{64}", entry["review"]), "exchange_ledger")
+    current = text(root, "VERSION").strip()
+    version(current)
+    prior = ledger.get(pattern)
+    if prior:
+        need(prior["state"] == "active" and
+             (action == "withdraw" or action == "migrate" and version(current) > version(prior["version"])),
+             "exchange_transition")
+    else:
+        need(action == "adopt", "exchange_transition")
+
+    review = json.loads(proof(root, data["review"]), object_pairs_hook=unique)
+    owner, reviewer = review["owner"].strip(), review["reviewer"].strip()
+    need(owner and reviewer and owner.casefold() != reviewer.casefold(), "self_review")
+    need(review["action"] == action and review["version"] == current and review["pattern"] == pattern
+         and review["decision"] == "approved" and review["previous"] == sha(previous)
+         and review["regression"] == data["regression"]["sha256"], "exchange_review")
+    row = roadmap(root).get(review["test"])
+    need(row and row["version"] == current and row["status"] == "verified", "exchange_test")
+    need(passed_case(proof(root, data["regression"]), row["case"].partition("#")[2]), "feedback_regression")
+    ledger[pattern] = dict(state="withdrawn" if action == "withdraw" else "active",
+                           version=current, review=data["review"]["sha256"])
+    return dict(status="DRAFT", pattern=pattern, guidance=PATTERNS[pattern], ledger=ledger)
 
 
 def import_trace(root):
@@ -435,7 +583,7 @@ def select_tests(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief status propose metrics import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief status propose metrics study read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
@@ -460,6 +608,12 @@ def main():
         return select_tests(root, load(root, args.input))
     if cmd == "propose":
         return propose(root, load(root, args.input))
+    if cmd == "exchange":
+        return exchange(root, load(root, args.input))
+    if cmd == "study":
+        return study(load(root, args.input))
+    if cmd == "read-plan":
+        return read_plan(root, load(root, args.input))
     if cmd == "metrics":
         return metrics(load(root, args.input))
     if cmd == "brief":
