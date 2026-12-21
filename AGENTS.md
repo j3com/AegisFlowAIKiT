@@ -9,4 +9,5 @@
 - 保留用户手改。只在临时项目中验证初始化、升级和恢复，隔离 CODEX_HOME 与 Git 配置。未经授权不改真实全局、业务仓库或远端，不触发外部 CI。不检查 ZIP。
 - 脚本修改后按 [测试说明](README_AI_KIT.md) 启用原生钩子和浏览器，运行 `python -B -X utf8 tests/run_without_archives.py`。发布工具另跑 `python -B -X utf8 tools/test_publish_dist.py`。报告失败和跳过项。
 - 用 [路线技能](templates/skills/roadmap.md) 维护 [ROADMAP.md](ROADMAP.md)。先用 python -B templates/lifecycle.py brief 定位任务，检查用 python -B templates/lifecycle.py check --release current。摘要只辅助定位，根文档和授权要求保持有效。
+- 双亲合并前按 [合并核对](docs/archive/KIT-700P.md) 固定本次追溯区间、双亲、树和完整消息，执行 tools/merge_guard.py 预演。合并后以实际 main 对象加 --actual 复核。维护专项另跑 python -B -X utf8 tools/test_merge_guard.py。
 - 阶段结束同步上下文和任务索引，在 [当前交接](TASK_CONTEXT.md) 保留一个下一步。发布结果与安装、验收分开记录。
