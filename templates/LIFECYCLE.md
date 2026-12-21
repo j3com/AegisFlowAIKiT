@@ -104,6 +104,12 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 对范围内没有对应修改的 Git 历史功能，可以在 trace 输入指定完整 base 和 inherited 对象，将 TEST 编号映射到基线中最后一次修改该实现文件的非合并提交全长 ID。仅当它确实位于基线历史、文件对象与基线及当前提交一致、范围内没有重新修改该路径时才返回 inherited=true。需要完整历史，独立复核需求语义和实际测试。不要用继承掩盖新改动缺失的任务编号。
 
+## 证据迁移
+
+- 反馈建议单列一行 `test_case PASS` 或 `test_case ok`。可带 Markdown 列表前缀。支持 `test_case (suite.Case.test_case) ... ok`。每个提到该标识的行都必须明确通过。计数、否定、跳过、其他用例的通过或相互矛盾的结论返回 feedback_regression。旧版中文覆盖说明仅有限兼容，新记录把说明另起一行并避免重复标识。保留原件，重新执行测试并独立审阅，不要从失败日志截取成功行。
+- tests 必须是非空且元素唯一的字符串数组，如 `["TEST-4"]`。不接受对象、重复、未知编号或其他版本的编号，统一返回 event_scope。所有阶段、风险、事故与纠正共用此约束。按实际执行记录重新生成，不能把对象键直接当作覆盖。两类校验均作用于生产审批草稿，失败须重新核对证据。
+- REQ、KIT、TASK、TEST 后接连字符和非空 ASCII 字母、数字、下划线或连字符组成的段。点分段均非空。提交消息使用空格或标点分隔完整编号，末尾单个句号不属于编号。TASK-7.1 与 TASK-7、TASK-7.10 分开追溯。核对旧路线的不规范编号与引用，保留原提交和缺口，不改写历史。两份脚本须配套升级。
+
 ## 阶段记录
 
 可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 证据。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。

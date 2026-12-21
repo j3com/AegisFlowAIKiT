@@ -7,11 +7,14 @@ import subprocess
 from xml.etree import ElementTree
 
 if __package__:
+    from . import lifecycle
     from .lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 else:
+    import lifecycle
     from lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 
 
+ROUTE_ID = getattr(lifecycle, "ROUTE_ID", None)
 MODES = ("light", "standard", "strict")
 
 
@@ -183,6 +186,7 @@ def xml(data):
 
 
 def revisions(root, data):
+    need(ROUTE_ID is not None, "trace_helper_upgrade_required")
     log = []
     if data["vcs"] == "git":
         def git(*args):
@@ -230,7 +234,7 @@ def revisions(root, data):
         need(log and head in {x[0] for x in log}, "svn_log_incomplete")
     records = []
     for oid, msg, files in log:
-        ids = sorted(set(re.findall(r"\b(?:REQ|KIT|TASK|TEST)-[\w-]+", msg)))
+        ids = sorted(set(ROUTE_ID.findall(msg)))
         if data.get("check"):
             need(re.match(r"[\w-]+(?:\([^)]+\))?!?: \S", msg) and ids, "commit_policy")
         records.append(dict(revision=oid, ids=ids, files=files))

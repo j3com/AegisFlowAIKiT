@@ -1,4 +1,5 @@
 """Release 5.4.2. Generated-project checks, no live deployment."""
+import hashlib
 import sys
 import unittest
 
@@ -13,6 +14,37 @@ class Validation(unittest.TestCase):
 
     def probe(self, code):
         self.g.exec(sys.executable, "-B", "-c", "import sys; sys.path.insert(0,'deploy')\n" + code)
+
+    def test_evidence_guard_drafts(self):
+        g = self.g
+
+        def proof(name, body):
+            g.file(name, body)
+            return dict(file=name, sha256=hashlib.sha256((g.root/name).read_bytes()).hexdigest())
+
+        def prepare(reason):
+            g.commit()
+            head = g.exec("git", "rev-parse", "HEAD").strip()
+            result = g.tool("quality_gate", "--stage", "production", "--prepare", ok=not reason)
+            self.assertEqual((g.out/"approvals"/(head+".json")).is_file(), not reason)
+            if reason:
+                self.assertIn(reason, result["reason"])
+
+        item = dict(state="closed", id="FIX-1", owner="author", test="TEST-4", symptom="error",
+                    before=proof("before.txt", "test_case FAIL"), cause="data", prevention="test",
+                    rollback="restore", result="PASS", reviewer="qa", review=proof("review.txt", "seen"))
+        for verdict in ("PASS", "NOT PASS", "PASS=0", "PASS\ntest_case NOT TESTED"):
+            with self.subTest(verdict=verdict):
+                after = proof("after.txt", "test_case "+verdict)
+                fixtures.save(g.root/"IMPROVEMENTS.json", [dict(item, after=after)])
+                prepare(None if verdict == "PASS" else "feedback_regression")
+        fixtures.save(g.root/"IMPROVEMENTS.json", [])
+        for tests in (["TEST-4"], [], {"TEST-4": False}, ["TEST-4", "TEST-4"]):
+            with self.subTest(tests=tests):
+                event = dict(id="B1", kind="build", tests=tests, owner="qa", revision="fixture",
+                             version="1.0.0", proof=proof("build.txt", "build record"))
+                fixtures.save(g.root/"LIFECYCLE.json", dict(version="1.0.0", revision="fixture", events=[event]))
+                prepare(None if tests == ["TEST-4"] else "event_scope")
 
     def test_conflicting_signoff(self):
         self.probe("""

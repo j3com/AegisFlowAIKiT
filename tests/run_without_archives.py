@@ -13,6 +13,11 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_lifecycle.Lifecycle.test_evidence_guard_helpers",
+    "test_validation.Validation.test_evidence_guard_drafts",
+    "test_lifecycle.Lifecycle.test_evidence_guard_feedback",
+    "test_lifecycle.Lifecycle.test_evidence_guard_events",
+    "test_lifecycle.Lifecycle.test_evidence_guard_trace",
     "test_validation.Validation.test_committed_lifecycle_deletion",
     "test_kit.KitTest.test_check_project_index",
     "test_lifecycle.Lifecycle.test_feedback_pin",

@@ -64,6 +64,11 @@ def version(v):
 HEADER = "|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|"
 
 
+# Dots separate nonempty segments. A single sentence-ending period is punctuation.
+ROUTE_ID = re.compile(r"(?<![\w.-])(?:REQ|KIT|TASK|TEST)-[A-Za-z0-9_-]+(?:\.[A-Za-z0-9_-]+)*"
+                      r"(?![\w-]|\.[\w.-])")
+
+
 def has_case(read, implementation, case):
     source, _, marker = case.partition("#")
     return bool(marker and read(implementation).strip() and
@@ -90,8 +95,8 @@ def roadmap(root, release=None, trace=None, files=None, verify=True, document=No
              "roadmap_columns_"+str(number))
         v, req, task, status, ac, impl, test, case = (s.strip() for s in line[1:-1].split("|"))
         version(v)
-        need(re.fullmatch(r"REQ-[A-Za-z0-9._-]+", req) and re.fullmatch(r"(TASK|KIT)-[A-Za-z0-9._-]+", task)
-             and re.fullmatch(r"TEST-[A-Za-z0-9._-]+", test) and test not in rows and ac
+        need(req.startswith("REQ-") and task.startswith(("TASK-", "KIT-")) and test.startswith("TEST-")
+             and all(ROUTE_ID.fullmatch(token) for token in (req, task, test)) and test not in rows and ac
              and status in ("planned", "active", "blocked", "verified"), "roadmap_row_"+str(number))
         if verify and status == "verified":
             need(has_case(read, impl, case), "missing_case_"+test)
@@ -111,6 +116,29 @@ def roadmap(root, release=None, trace=None, files=None, verify=True, document=No
 
 NEGATIVE_RESULT = re.compile(
     r"\b(?:fail(?:ed|ure)?|error|skip(?:ped)?|not[ _-]+(?:ok|pass(?:ed)?|run)|no[ _-]+pass)\b", re.I)
+
+
+def passed_case(report, marker):
+    """Require a definite verdict on every line that names this case."""
+    if not marker:
+        return False
+    name = re.escape(marker)
+    mentions = re.compile(r"(?<![A-Za-z0-9_])" + name + r"(?![A-Za-z0-9_])")
+    receipt = re.compile(r"(?:- +)?" + name + r"[ \t]+(?:PASS|ok)")
+    unittest_ok = re.compile(name + r" \((?:\w+\.)*" + name + r"\) \.\.\. ok")
+    found = False
+    for line in report.splitlines():
+        if not mentions.search(line):
+            continue
+        value, sep, note = line.strip().partition("，")
+        # Previous Markdown receipts may append a short Chinese coverage note.
+        if sep and (not re.fullmatch(r"[\u4e00-\u9fff、]+。", note)
+                    or re.search(r"[未不无否非错败假零]|跳过|阻塞|取消|待测|异常|超时|中止", note)):
+            return False
+        if not (receipt.fullmatch(value) or unittest_ok.fullmatch(value)):
+            return False
+        found = True
+    return found
 
 
 def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
@@ -137,12 +165,9 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
         if state != "open":
             after = proof(root, item["after"])
             marker = row["case"].partition("#")[2]
-            matches = [line for line in after.decode("utf8").splitlines()
-                       if re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", line)]
             need(before != after and item["cause"].strip() and item["prevention"].strip()
-                 and item["rollback"].strip() and marker and item["result"] == "PASS"
-                 and any(re.search(r"\b(PASS|ok)\b", s) for s in matches)
-                 and not any(NEGATIVE_RESULT.search(s) for s in matches),
+                 and item["rollback"].strip() and item["result"] == "PASS"
+                 and passed_case(after.decode("utf-8-sig"), marker),
                  "feedback_regression")
         if state == "closed":
             need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())
@@ -227,8 +252,10 @@ def state(root, rows, data, *, expect_feedback_sha256=None):
         need(e["version"] == v and e["revision"] == data["revision"] and e["id"] not in links
              and e["owner"].strip() and e["id"].strip(), "event_identity")
         proof(root, e["proof"])
-        tests = e["tests"]
-        need(tests and all(rows[t]["version"] == v for t in tests), "event_scope")
+        tests = e.get("tests")
+        need(isinstance(tests, list) and tests
+             and all(isinstance(t, str) and t in rows and rows[t]["version"] == v for t in tests)
+             and len(set(tests)) == len(tests), "event_scope")
         links[e["id"]] = tests
         need(phases != PHASES, "retired")
         if kind in ("incident", "risk"):
@@ -416,6 +443,8 @@ def main():
         from . import portfolio, context_check
     else:
         import portfolio, context_check
+    if cmd in ("trace", "revisions", "system"):
+        need(getattr(portfolio, "ROUTE_ID", None) == ROUTE_ID, "trace_helper_upgrade_required")
     if cmd == "modules" and (args.fingerprints or args.compare is not None):
         need(getattr(portfolio, "MODULE_SCOPE", None) == "module_rules_v1", "module_helper_upgrade_required")
         previous = None

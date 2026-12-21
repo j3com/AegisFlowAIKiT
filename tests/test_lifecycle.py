@@ -84,6 +84,84 @@ class Lifecycle(unittest.TestCase):
                 with self.assertRaisesRegex(ValueError, "feedback_regression"):
                     lc.gate(self.root, "1.0.0")
 
+    def test_evidence_guard_feedback(self):
+        item = dict(id="FIX-1", owner="dev", test="TEST-1", before=self.write("before", "FAIL"),
+                    symptom="error", state="closed", cause="wrong", prevention="check",
+                    rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
+        good = ("test_ok PASS", "test_ok ok", "- test_ok PASS，核对输入。",
+                "test_ok (suite.Case.test_ok) ... ok", "test_ok PASS\ntest_other FAIL")
+        bad = ("test_ok PASS=0", "test_ok PASS: 1", "test_ok ok=0", "test_ok NOT\tOK",
+               "test_ok NOT PASS", "test_ok and test_other PASS", "test_ok_old PASS",
+               "test_ok PASS\ntest_ok未执行", "test_ok PASS，未通过", "test_ok PASS，FAIL", "test_ok PASS，PASS=0",
+               "test_ok (suite.Case.test_other) ... ok", "test_other (suite.Case.test_ok) ... ok")
+        for verdict in (*good, *bad, *("test_ok PASS\ntest_ok "+result for result in
+                                      ("not tested", "NOT\tRUN", "FAIL", "SKIPPED", "PASS=0", "UNKNOWN"))):
+            with self.subTest(verdict=verdict):
+                self.write("IMPROVEMENTS.json", [dict(item, after=self.write("after", verdict))])
+                if verdict in good:
+                    self.assertEqual(lc.gate(self.root, "1.0.0")["lessons"]["FIX-1"]["state"], "closed")
+                else:
+                    with self.assertRaisesRegex(ValueError, "feedback_regression"):
+                        lc.gate(self.root, "1.0.0")
+
+    def test_evidence_guard_events(self):
+        self.rows["TEST-2"] = dict(self.rows["TEST-1"], version="2.0.0")
+        for kind in (*lc.PHASES, "risk", "incident", "correct"):
+            self.data["events"] = []
+            self.event(kind)
+            event = self.data["events"][0]
+            for tests in (None, {}, {"TEST-1": False}, "TEST-1", 1, [], [False], [[]], [{}],
+                          [""], ["TEST-1", "TEST-1"], ["TEST-2"], ["TEST-9"], ["TEST-1", 1]):
+                with self.subTest(kind=kind, tests=tests):
+                    event["tests"] = tests
+                    with self.assertRaisesRegex(ValueError, "event_scope"):
+                        lc.state(self.root, self.rows, self.data)
+            del event["tests"]
+            with self.assertRaisesRegex(ValueError, "event_scope"):
+                lc.state(self.root, self.rows, self.data)
+
+    def test_evidence_guard_trace(self):
+        self.write("info.xml", '<info><entry revision="21"/></info>')
+        self.write("status.xml", '<status><target path="."/></status>')
+        svn = dict(vcs="svn", info="info.xml", status="status.xml", log="log.xml",
+                   version="1.0.0", prefix="/app", check=True)
+        self.git(self.root)
+        for i, (task, message, passed) in enumerate((
+                ("TASK-7", "TASK-7", True), ("TASK-7.1", "TASK-7.1", True),
+                ("TASK-7", "TASK-7.1", False), ("TASK-7.1", "TASK-7.1.", True),
+                ("TASK-7.1", "TASK-7.10", False), ("TASK-7.1", "TASK-7", False),
+                ("TASK-7", "TASK-7，KIT-2。", True), ("TASK-7", "TASK-7-aux", False),
+                ("TASK-7.1", "[TASK-7.1], TEST-9", True), ("TASK-7", "REQ-2 X-TASK-7", False),
+                ("TASK-7", "REQ-2 TASK-7..1", False), ("TASK-7", "TASK-8", False))):
+            self.write("ROADMAP.md", self.route.replace("TASK-1", task))
+            self.write("main.py", "value="+str(i))
+            subprocess.check_call(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                   "commit", "-qam", "fix: "+message], cwd=self.root)
+            self.write("log.xml", '<log><logentry revision="21"><paths><path>/app/main.py</path></paths>'
+                       '<msg>fix: '+message+'</msg></logentry></log>')
+            for plan in (dict(vcs="git", version="1.0.0", check=True), svn):
+                with self.subTest(task=task, message=message, vcs=plan["vcs"]):
+                    result = p.trace(self.root, plan)
+                    self.assertEqual(result["status"], "PASS" if passed else "FAIL")
+                    self.assertEqual(result["gaps"], [] if passed else ["TEST-1"])
+        for task in ("TASK-7.", "TASK-.1", "TASK-7..1"):
+            self.write("ROADMAP.md", self.route.replace("TASK-1", task))
+            with self.subTest(task=task), self.assertRaisesRegex(ValueError, "roadmap_row"):
+                lc.roadmap(self.root)
+
+    def test_evidence_guard_helpers(self):
+        for name in ("lifecycle", "context_check"):
+            self.write(name+".py", (KIT/"templates"/(name+".py")).read_text("utf8"))
+        self.write("portfolio.py", "def trace(root, data): return {'status': 'PASS'}")
+        self.write("plan.json", {})
+        for cmd in ("trace", "revisions", "system"):
+            proc = subprocess.run([sys.executable, "-B", "lifecycle.py", cmd, "--input", "plan.json"],
+                                  cwd=self.root, capture_output=True)
+            self.assertEqual(proc.returncode, 1)
+            self.assertEqual(json.loads(proc.stdout)["reason"], "trace_helper_upgrade_required")
+        with patch.object(p, "ROUTE_ID", None), self.assertRaisesRegex(ValueError, "trace_helper_upgrade"):
+            p.revisions(self.root, dict(vcs="git"))
+
     def test_brief_index_parity(self):
         self.write("AGENTS.md", "rules")
         self.write("CONTEXT.md", "<!-- handoff-phase: source -->")

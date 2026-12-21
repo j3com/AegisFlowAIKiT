@@ -71,6 +71,12 @@ class MergeGuardTests(unittest.TestCase):
     def test_dotted_task(self):
         self.assertEqual(self.check(task="KIT-700P.1", title="fix: KIT-700P.1 exact")["mode"], "preview")
 
+    def test_evidence_guard_title(self):
+        self.assertEqual(self.check(title="fix: KIT-700P.")["mode"], "preview")
+        for title in ("fix: KIT-700P..1", "fix: X-KIT-700P", "fix: KIT-700P.10"):
+            with self.subTest(title=title), self.assertRaisesRegex(ValueError, "missing_task"):
+                self.check(title=title)
+
     def test_actual_message(self):
         for msg in ["Merge pull request #13", self.title, self.title + "\n\n" + self.body + " \n"]:
             with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, "merge_message"):

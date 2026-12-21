@@ -49,3 +49,6 @@
 |7.0.0|REQ-41|KIT-700M|verified|生产审批拒绝缺失的已提交反馈和阶段记录|templates/deploy/quality_gate.py|TEST-41|tests/test_validation.py#test_committed_lifecycle_deletion|
 |7.0.1|REQ-42|KIT-701|verified|拒绝任一计量侧与批次来源冲突|templates/lifecycle.py|TEST-42|tests/test_lifecycle.py#test_metrics_point_source|
 |7.0.1|REQ-43|KIT-701|verified|拒绝任一计量侧与样本任务冲突|templates/lifecycle.py|TEST-43|tests/test_lifecycle.py#test_metrics_point_task|
+|7.0.1|REQ-44|KIT-701B|verified|回执必须明确且一致指向通过的用例|templates/lifecycle.py|TEST-44|tests/test_lifecycle.py#test_evidence_guard_feedback|
+|7.0.1|REQ-45|KIT-701B|verified|阶段清单仅接受不重复的本版测试编号数组|templates/lifecycle.py|TEST-45|tests/test_lifecycle.py#test_evidence_guard_events|
+|7.0.1|REQ-46|KIT-701B|verified|提交按完整点分任务编号追溯|templates/portfolio.py|TEST-46|tests/test_lifecycle.py#test_evidence_guard_trace|
