@@ -2,12 +2,16 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.0.0 本地集成源码
+## v7.0.0 维护源码
 
 <!-- handoff-phase: source -->
 <!-- project-version: 7.0.0 -->
 
-[KIT-700](docs/archive/KIT-700.md) 集成 [路线](ROADMAP.md) 和 [反馈协议](templates/LIFECYCLE.md)。维护者与接入方共享生命周期检查。入口 python -B templates/lifecycle.py brief、check、status。当前版本是独立源码，未切换正式基线，无新增持久变量或第三方 Python 包。
+[KIT-700](docs/archive/KIT-700.md) 集成 [路线](ROADMAP.md) 和 [反馈协议](templates/LIFECYCLE.md)。维护者与接入方共享生命周期检查。入口 python -B templates/lifecycle.py brief、check、status。[v7.0.0 已发布](docs/verification/BASELINE-7.0.0.md)，版本提交 105d813 的严格历史追溯保留 commit_policy 失败。源码交接与本机安装独立。未新增持久变量或第三方 Python 包。
+
+[KIT-700P](docs/archive/KIT-700P.md) 用独立维护区间核对拟用消息和实际合并，不改变发布内容。托管平台执行隔离回归，维护者另在完整历史核对实际对象。
+
+### 发布前的验证记录
 
 [KIT-700B 复核](docs/verification/KIT-700B.md) 使用隔离 SVN 和离线分词。修订提交 bd794ca 拒绝重复修订、本地实现漂移及否定回执，摘要对齐交接中的示例和状态处理。临时工具不随套件分发。未增加持久变量或运行时依赖。真实模型和工时数据仍待采集。
 
@@ -19,7 +23,7 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 
 [KIT-700I 至 K](docs/verification/KIT-700I.md) 增加 sync_ai_rules.py --check-project 核对工作区、暂存区和同一提交的十份资料。团队有独立审核预期时，另用 lifecycle.py check --expect-feedback-sha256 核对改进记录。旧命令和已有 CI 不自动启用，未新增依赖或持久变量。见[决策](docs/decisions/ADR-700I.md)。真实模型和工时收益仍未知。
 
-[KIT-700L / M](docs/verification/KIT-700L.md) 已核对两类 CI 和人工审批边界。生产追溯按目标提交核实反馈及阶段文件，不再把工作区丢失等同从未启用。FIX-700M 经独立复核关闭。团队要求独立反馈预期时显式执行[清单](docs/verification/KIT-700L-checklist.md)。本地验证完成，无新依赖或持久变量，等待托管验证授权，未切换正式入口。
+[KIT-700L / M](docs/verification/KIT-700L.md) 已核对两类 CI 和人工审批边界。生产追溯按目标提交核实反馈及阶段文件，不再把工作区丢失等同从未启用。FIX-700M 经独立复核关闭。团队要求独立反馈预期时显式执行[清单](docs/verification/KIT-700L-checklist.md)。本地验证完成，无新依赖或持久变量，当时等待托管验证授权，后续结果见本页发布事实。
 
 ## v6.0.1 历史
 

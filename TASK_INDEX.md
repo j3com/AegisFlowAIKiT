@@ -4,7 +4,10 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-700N 候选托管验证 | 阻塞 | [任务](docs/tasks/KIT-700N.md) |
+| KIT-700Q 同口径效率样本 | 待核对 | [任务](docs/tasks/KIT-700Q.md) |
+| KIT-700P 维护合并核对 | 工具已实现 | [操作与复核](docs/archive/KIT-700P.md) |
+| KIT-700O 正式发布 | 已完成 | [发布](docs/verification/BASELINE-7.0.0.md) |
+| KIT-700N 候选托管验证 | 已完成 | [归档](docs/archive/KIT-700N-hosted.md) |
 | KIT-700M 生产审批记录缺失 | 已完成 | [审查](docs/verification/KIT-700M-review.md) · [验证](docs/verification/KIT-700L.md) |
 | KIT-700L 候选发布前的本地独立复核 | 已完成 | [归档](docs/archive/KIT-700L.md) · [清单](docs/verification/KIT-700L-checklist.md) |
 | KIT-700K 暂存区与换行边界 | 本地完成 | [验证](docs/verification/KIT-700I.md) |

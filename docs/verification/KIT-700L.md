@@ -53,4 +53,4 @@
 |路线与清单|41/41 均有来源提交并逐项匹配实际成功用例。预览共 131 份交付文件及 1 份清单。f36007c 的清单 SHA-256 为 fd67043652c6a181395e8e77a47596a05217fe181120ba8bbf3fd084a9c468da。维护文档提交后清单随 HEAD 更新|
 |未执行|无远端、外部 CI、正式 dist、真实全局、业务仓库、归档检查、付费模型或设备现场验收。未新增第三方运行依赖和持久变量|
 
-复跑命令见 [AGENTS.md](../../AGENTS.md)。执行 python -B templates/lifecycle.py trace --input docs/verification/KIT-700-trace.json 后，还需把每条 case 与本次非归档成功日志逐一比对。发布前重新确认托管授权、目标提交及全量检查，见[下一阶段](../tasks/KIT-700N.md)。
+复跑命令见 [AGENTS.md](../../AGENTS.md)。执行 python -B templates/lifecycle.py trace --input docs/verification/KIT-700-trace.json 后，还需把每条 case 与本次非归档成功日志逐一比对。发布前重新确认托管授权、目标提交及全量检查，见[下一阶段](../archive/KIT-700N-hosted.md)。
