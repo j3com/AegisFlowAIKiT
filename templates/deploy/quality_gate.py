@@ -62,8 +62,12 @@ def trace_plan(info, *, optional=False):
         spec = importlib.util.spec_from_file_location("project_lifecycle", child(ROOT, "scripts/lifecycle.py"))
         module = importlib.util.module_from_spec(spec)
         spec.loader.exec_module(module)
-        for file in ("ROADMAP.md", "IMPROVEMENTS.json", "LIFECYCLE.json"):
-            if file == "ROADMAP.md" or child(ROOT, file).exists():
+        optional_records = ("IMPROVEMENTS.json", "LIFECYCLE.json")
+        tracked = run_command(["git", "ls-tree", "--name-only", info["commit"], "--", *optional_records]).splitlines()
+        for file in ("ROADMAP.md", *optional_records):
+            present = child(ROOT, file).exists()
+            require(file not in tracked or present, "工作区缺少已提交记录 " + file)
+            if file == "ROADMAP.md" or present:
                 result = execute(["git", "show", info["commit"] + ":" + file])
                 require(result.returncode == 0 and result.stdout.lstrip("\ufeff") == module.text(ROOT, file),
                         "路线或改进记录未提交 " + file)

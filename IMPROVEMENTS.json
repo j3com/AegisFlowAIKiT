@@ -1,0 +1,21 @@
+[
+  {
+    "id": "FIX-700M",
+    "owner": "kit-maintainer",
+    "test": "TEST-41",
+    "symptom": "已提交的反馈或阶段记录从工作区消失仍可生成审批草稿",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-700M-before.md",
+      "sha256": "e69440633b7f772d81f719581854b10c0b854d9a7a83e9cd65337a987143915d"
+    },
+    "result": "PASS",
+    "cause": "生产追溯只按工作区是否存在决定是否检查可选记录",
+    "prevention": "从目标提交核对可选文件，并单测两种删除状态及无记录兼容性",
+    "rollback": "保留手改，使用升级前备份恢复，在完整副本中人工核对两份记录后重审",
+    "after": {
+      "file": "docs/verification/KIT-700M-after.md",
+      "sha256": "094d0cefbfe252e91c9ea8ac38f9b008ef8d6ff67fc4b7193fb00b7d6730c41c"
+    }
+  }
+]

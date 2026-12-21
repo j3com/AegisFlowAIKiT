@@ -90,6 +90,33 @@ else:
     raise AssertionError("invalid configuration")
 """)
 
+    def test_committed_lifecycle_deletion(self):
+        g = self.g
+        args = ("quality_gate", "--stage", "production", "--prepare")
+        self.assertEqual(g.tool(*args)["status"], "DRAFT")
+        for name, value in (("IMPROVEMENTS.json", []),
+                            ("LIFECYCLE.json", dict(version="1.0.0", revision="fixture", events=[]))):
+            path = g.root / name
+            fixtures.save(path, value)
+            g.commit()
+            if name == "IMPROVEMENTS.json":
+                self.assertEqual(g.tool(*args)["status"], "DRAFT")
+            else:
+                self.assertIn("release_history", g.tool(*args, ok=False)["reason"])
+            for staged in (False, True):
+                # Drafts are keyed by commit. Give each deletion its own approval path.
+                g.file("trial.txt", f"{name} staged={staged}")
+                g.commit()
+                head = g.exec("git", "rev-parse", "HEAD").strip()
+                path.unlink()
+                if staged:
+                    g.exec("git", "add", "--", name)
+                with self.subTest(name=name, staged=staged):
+                    reason = g.tool(*args, ok=False)["reason"]
+                    self.assertIn(name, reason)
+                    self.assertFalse((g.out / "approvals" / (head + ".json")).exists())
+                g.exec("git", "restore", "--source=HEAD", "--staged", "--worktree", "--", name)
+
     def test_trace_preflight(self):
         g=self.g
         g.exec("git","tag","v0.9.0")

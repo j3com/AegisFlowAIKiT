@@ -4,6 +4,7 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
+| KIT-700M 生产审批记录缺失 | 进行中 | [路线](ROADMAP.md) |
 | KIT-700L 候选发布前的本地独立复核 | 待执行 | [任务](docs/tasks/KIT-700L.md) |
 | KIT-700K 暂存区与换行边界 | 本地完成 | [验证](docs/verification/KIT-700I.md) |
 | KIT-700J 改进记录的独立预期 | 本地完成 | [决策](docs/decisions/ADR-700I.md) · [验证](docs/verification/KIT-700I.md) |

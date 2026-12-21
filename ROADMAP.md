@@ -46,3 +46,4 @@
 |7.0.0|REQ-38|KIT-700J|verified|按独立摘要阻断漏交及替换的反馈记录|templates/lifecycle.py|TEST-38|tests/test_lifecycle.py#test_feedback_pin|
 |7.0.0|REQ-39|KIT-700J|verified|反馈按原始字节核对并保留重复字段检查|templates/lifecycle.py|TEST-39|tests/test_lifecycle.py#test_feedback_pin_boundaries|
 |7.0.0|REQ-40|KIT-700K|verified|识别仅暂存的资料差异和局部换行改动|common/git_ops.py|TEST-40|tests/test_kit.py#test_check_project_index|
+|7.0.0|REQ-41|KIT-700M|verified|生产审批拒绝缺失的已提交反馈和阶段记录|templates/deploy/quality_gate.py|TEST-41|tests/test_validation.py#test_committed_lifecycle_deletion|
