@@ -77,6 +77,17 @@ class MergeGuardTests(unittest.TestCase):
             with self.subTest(title=title), self.assertRaisesRegex(ValueError, "missing_task"):
                 self.check(title=title)
 
+    def test_candidate_pins(self):
+        from check_candidate import ROOT, load, verify as audit
+        pins = load(ROOT, "tools/candidate.json")
+        self.assertEqual(audit(ROOT, pins)["status"], "PASS")
+        for field in ("version", "baseline", "maintenance", "release", "feedback"):
+            with self.subTest(field=field), self.assertRaises(ValueError):
+                audit(ROOT, dict(pins, **{field: "0.0.0" if field in ("version", "baseline")
+                                          else "0"*len(pins[field])}))
+        with self.assertRaisesRegex(ValueError, "checkout_revision"):
+            audit(ROOT, pins, "0"*40)
+
     def test_actual_message(self):
         for msg in ["Merge pull request #13", self.title, self.title + "\n\n" + self.body + " \n"]:
             with self.subTest(msg=msg), self.assertRaisesRegex(ValueError, "merge_message"):

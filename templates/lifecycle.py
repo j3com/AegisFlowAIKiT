@@ -142,6 +142,13 @@ def passed_case(report, marker):
     return found
 
 
+def run_identity(data):
+    if "run_id" in data:
+        value = data["run_id"]
+        need(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_-]{0,63}", value), "run_id")
+        return value
+
+
 def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     name = "IMPROVEMENTS.json"
     if expect_feedback_sha256 is not None:
@@ -154,7 +161,7 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     else:
         records = load(root, name) if path(root, name).exists() else []
     need(isinstance(records, list), "feedback_format")
-    result = {}
+    result, runs = {}, set()
     for item in records:
         key, test = item["id"], item["test"]
         need(re.fullmatch(r"FIX-[\w-]+", key) and key not in result and test in rows
@@ -162,6 +169,13 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
         row = rows[test]
         state = item["state"]
         need(state in ("open", "review", "closed"), "feedback_state")
+        run = run_identity(item)
+        if run:
+            need((test, run) not in runs, "run_conflict")
+            runs.add((test, run))
+        if "recurrence_of" in item:
+            prior = result.get(item["recurrence_of"])
+            need(run and prior and prior["test"] == test and prior["state"] == "closed", "recurrence")
         before = proof(root, item["before"])
         if state != "open":
             after = proof(root, item["after"])
@@ -283,6 +297,8 @@ def propose(root, data):
     """Deduplicate observed failures. Return a draft, never accept or apply a fix."""
     rows = roadmap(root, verify=False)
     existing = lessons(root, rows)
+    run = run_identity(data)
+    records = load(root, "IMPROVEMENTS.json") if run and existing else []
     report = proof(root, data["before"]).decode("utf-8-sig")
     drafts = []
     for test, row in rows.items():
@@ -291,12 +307,25 @@ def propose(root, data):
                                  and NEGATIVE_RESULT.search(line)
                                  for line in report.splitlines()):
             continue
-        if any(n["test"] == test and n["state"] != "closed" for n in existing.values()):
+        prior = [k for k, item in existing.items() if item["test"] == test]
+        replay = next((r for r in records if r["test"] == test and r.get("run_id") == run), None)
+        if replay:
+            need(replay["before"]["sha256"] == data["before"]["sha256"], "run_conflict")
             continue
-        key = "FIX-"+test+"-"+data["before"]["sha256"][:12]
+        if any(existing[k]["state"] != "closed" for k in prior):
+            continue
+        digest = data["before"]["sha256"]
+        key = "FIX-"+test+"-"+digest[:12]
+        extra = {}
+        if run:
+            key += "-"+sha(run.encode())[:16]
+            need(key not in existing, "run_conflict")
+            extra["run_id"] = run
+            if prior:
+                extra["recurrence_of"] = prior[-1]
         if key not in existing:
             drafts.append(dict(id=key, state="open", test=test, owner=data["owner"],
-                               symptom=marker+" regression", before=data["before"]))
+                               symptom=marker+" regression", before=data["before"], **extra))
     return dict(drafts=drafts)
 
 

@@ -2,12 +2,12 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.0.1 本地候选
+## v7.2.0 累计候选
 
 <!-- handoff-phase: candidate -->
-<!-- project-version: 7.0.1 -->
+<!-- project-version: 7.2.0 -->
 
-[KIT-701](docs/tasks/KIT-701.md) 加强计量来源和任务一致性，见[迁移说明](README_AI_KIT.md#v701-计量数据迁移)。无新增依赖或持久变量。PR #14 已合并为 35ae33c，正式版本仍为 v7.0.0。未采集真实用量。[本地复核](docs/verification/KIT-701.md) 完成。以 4c64dda 为对照，[KIT-701B](docs/verification/KIT-701B.md) 已在本地收紧回执、阶段和提交追溯。自定义行内结论须迁移，旧候选保留。候选仍未托管，见 [KIT-701C](docs/tasks/KIT-701C.md)。
+[KIT-701](docs/tasks/KIT-701.md) 加强计量来源和任务一致性，见[迁移说明](README_AI_KIT.md#v701-计量数据迁移)。无新增依赖或持久变量。PR #14 已合并为 35ae33c，正式版本仍为 v7.0.0。未采集真实用量。[本地复核](docs/verification/KIT-701.md) 完成。以 4c64dda 为对照，[KIT-701B](docs/verification/KIT-701B.md) 已在本地收紧回执、阶段和提交追溯。自定义行内结论须迁移，旧候选保留。原候选保留，按 [KIT-720](docs/tasks/KIT-720.md) 累计验证 P0 和 P1，真实收益和现场验收待证。
 
 ## v7.0.0 维护源码
 

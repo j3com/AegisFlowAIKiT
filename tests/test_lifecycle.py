@@ -46,6 +46,70 @@ class Lifecycle(unittest.TestCase):
         run("commit", "-qm", "feat: REQ-1 TASK-1")
         return run("rev-parse", "HEAD")
 
+    def test_evolution_trace(self):
+        self.git(self.root)
+        def git(*args):
+            subprocess.check_call(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
+                                   *args], cwd=self.root)
+        self.write(".gitignore", "test.py\n*.local\n")
+        self.write("notes.local", "unrelated")
+        git("rm", "--cached", "-q", "test.py")
+        git("add", ".gitignore")
+        git("commit", "-qm", "test: TASK-1 omit case")
+        plan = dict(vcs="git", version="1.0.0", check=True)
+        self.assertIn("test.py", p.trace(self.root, plan)["dirty_inputs"])
+        git("add", "-f", "test.py")
+        self.write("main.py", "value=2")
+        git("commit", "-qam", "fix: TASK-1 restore case")
+        self.assertEqual(p.trace(self.root, plan)["status"], "PASS")
+        git("update-index", "--assume-unchanged", "test.py")
+        self.write("test.py", "def test_ok(): assert False")
+        self.assertEqual(p.trace(self.root, plan)["status"], "FAIL")
+
+    def test_evolution_dependencies(self):
+        key = "node_modules/demo"
+        entry = dict(version="1", license="MIT", resolved="https://example.invalid/a", integrity="abc")
+        self.write("old", dict(lockfileVersion=3, packages={key:entry}))
+        for change in ({}, dict(version="2"), dict(resolved="https://example.invalid/b"),
+                       dict(integrity="def"), dict(hasInstallScript=True), dict(optional=True),
+                       dict(dependencies={"other": "1"})):
+            with self.subTest(change=change):
+                lock = self.write("new", dict(lockfileVersion=3, packages={key:dict(entry, **change)}))
+                scan = dict(lock=lock["sha256"], tool="offline", result="PASS", findings=[])
+                data = dict(lock="new", previous="old", licenses=["MIT"], scan=self.write("scan", scan))
+                if change:
+                    with self.assertRaisesRegex(ValueError, "dependency_review"):
+                        p.dependencies(self.root, data)
+                    review = dict(lock="0"*64, changes=[key], result="approved", reviewer="QA")
+                    data["approval"] = self.write("approval", review)
+                    with self.assertRaisesRegex(ValueError, "dependency_review"):
+                        p.dependencies(self.root, data)
+                    data["approval"] = self.write("approval", dict(review, lock=lock["sha256"]))
+                result = p.dependencies(self.root, data)
+                self.assertEqual(result["changes"], [key] if change else [])
+                self.assertNotIn("example.invalid", json.dumps(result))
+
+    def test_evolution_recurrence(self):
+        data = dict(owner="dev", before=self.write("failure", "test_ok FAIL"), run_id="run-1")
+        first, = lc.propose(self.root, data)["drafts"]
+        self.assertEqual(first["run_id"], "run-1")
+        self.write("IMPROVEMENTS.json", [first])
+        other = dict(data, run_id="run-2")
+        self.assertFalse(lc.propose(self.root, other)["drafts"])
+        first.update(state="closed", after=self.record, cause="drift", prevention="pin",
+                     rollback="restore", result="PASS", reviewer="qa", review=self.write("review", "seen"))
+        self.write("IMPROVEMENTS.json", [first])
+        self.assertFalse(lc.propose(self.root, data)["drafts"])
+        again, = lc.propose(self.root, other)["drafts"]
+        self.assertEqual(again["recurrence_of"], first["id"])
+        self.assertNotEqual(again["id"], first["id"])
+        self.assertEqual(lc.load(self.root, "IMPROVEMENTS.json"), [first])
+        for bad in ("", "a/b", None, 1):
+            with self.assertRaisesRegex(ValueError, "run_id"):
+                lc.propose(self.root, dict(data, run_id=bad))
+        with self.assertRaisesRegex(ValueError, "run_conflict"):
+            lc.propose(self.root, dict(data, before=self.write("different", "test_ok FAIL again")))
+
     def test_trace_dirty_source(self):
         self.git(self.root)
         plan = dict(vcs="git", version="1.0.0")

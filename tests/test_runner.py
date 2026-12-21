@@ -43,6 +43,13 @@ class Runner(unittest.TestCase):
                 child.doCleanups()
             self.assertEqual({key: os.environ[key] for key in outer}, outer)
 
+    def test_evolution_ids(self):
+        rows = {"TEST-1": {"case": "tests/test_validation.py#test_evolution_pilot"}}
+        good = "test_validation.Validation.test_evolution_pilot"
+        self.assertEqual(runner.route_gaps(rows, [good]), [])
+        for ids in ([], [good+"2"], ["another.Group.test_evolution_pilot"], [good, good]):
+            self.assertEqual(runner.route_gaps(rows, ids), ["TEST-1"])
+
     def test_empty_after_exclusion(self):
         self.assertNotEqual(self.simulate(runner.EXCLUDED)[0], 0)
 

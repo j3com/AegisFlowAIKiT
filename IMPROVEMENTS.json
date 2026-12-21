@@ -118,5 +118,49 @@
       "file": "docs/verification/KIT-701B-review.md",
       "sha256": "10957a1d443a74cce8b8b472212386c4b359dd2113ae292852339c1340c765b5"
     }
+  },
+  {
+    "id": "FIX-720-47",
+    "owner": "kit-maintainer",
+    "test": "TEST-47",
+    "symptom": "Git 忽略的本地用例支撑追溯",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    }
+  },
+  {
+    "id": "FIX-720-48",
+    "owner": "kit-maintainer",
+    "test": "TEST-48",
+    "symptom": "同版本来源或安装信息变更未触发审批",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    }
+  },
+  {
+    "id": "FIX-720-49",
+    "owner": "kit-maintainer",
+    "test": "TEST-49",
+    "symptom": "新运行复发与旧证据重放难区分",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    }
+  },
+  {
+    "id": "FIX-720-50",
+    "owner": "kit-maintainer",
+    "test": "TEST-50",
+    "symptom": "路线与实际测试及版本依据可能漂移",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-720-before.md",
+      "sha256": "aac06321d97bc190fafef440ae549704e32b6a615f013b1c2584943ec2277327"
+    }
   }
 ]

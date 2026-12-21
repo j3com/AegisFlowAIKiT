@@ -128,7 +128,17 @@ def cases(suite):
             yield item
 
 
-def main():
+def route_gaps(rows, passed):
+    actual = Counter((item.split(".")[0], item.split(".")[-1]) for item in passed)
+    missing = []
+    for key, row in rows.items():
+        name, _, marker = row["case"].partition("#")
+        if name != "tests/"+Path(name).stem+".py" or actual[Path(name).stem, marker] != 1:
+            missing.append(key)
+    return missing
+
+
+def main(*, verify_routes=False):
     root = Path(__file__).resolve().parents[1]
     sys.path.insert(0,str(root))
     with tempfile.TemporaryDirectory() as home:
@@ -149,10 +159,18 @@ def main():
         print("Excluded " + ", ".join(sorted(EXCLUDED)), flush=True)
         result = unittest.TextTestRunner(verbosity=2, resultclass=Result).run(suite)
         report(len(tests), excluded, result.testsRun, sum(result.passed.values()))
+        if verify_routes:
+            from templates.lifecycle import roadmap
+            rows = roadmap(root, (root/"VERSION").read_text("utf8").strip())
+            gaps = route_gaps(rows, result.passed.elements())
+            if gaps:
+                print("Missing or ambiguous route results:", gaps, file=sys.stderr)
+                return 1
+            print(f"Verified route IDs={len(rows)}", flush=True)
         return int(not result.wasSuccessful() or bool(result.skipped)
                    or result.testsRun != len(selected) or result.passed != Counter(selected))
 
 
 
 if __name__ == "__main__":
-    sys.exit(main())
+    sys.exit(main(verify_routes=True))

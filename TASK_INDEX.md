@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-701C 再修订候选托管决策 | 待授权 | [任务](docs/tasks/KIT-701C.md) |
+| KIT-720 累计候选 | 进行中 | [验收](docs/tasks/KIT-720.md) |
+| KIT-701C 再修订候选托管决策 | 已确认累计验证 | [任务](docs/tasks/KIT-701C.md) |
 | KIT-701B 反馈、阶段和追溯补修 | 本地完成 | [验收](docs/tasks/KIT-701B.md) · [验证](docs/verification/KIT-701B.md) |
 | KIT-701 计量来源和任务校验 | 本地完成 | [验收](docs/tasks/KIT-701.md) · [验证](docs/verification/KIT-701.md) |
 | KIT-700Q 同口径效率样本 | 待样本 | [任务](docs/tasks/KIT-700Q.md) |

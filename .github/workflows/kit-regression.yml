@@ -34,6 +34,7 @@ jobs:
           GIT_CONFIG_VALUE_0: 'false'
         with:
           persist-credentials: false
+          fetch-depth: 0
       - uses: actions/setup-python@v5
         with:
           python-version: '3.11'
@@ -44,6 +45,8 @@ jobs:
         run: python -B -X utf8 templates/context_check.py --strict --json
       - name: Validate roadmap and feedback
         run: python -B templates/lifecycle.py check --release current
+      - name: Match release and maintenance commits, documentation and feedback
+        run: python -B -X utf8 tools/check_candidate.py
       - name: Prepare browser fixture outside the checkout
         shell: python
         run: |

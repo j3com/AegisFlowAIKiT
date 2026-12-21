@@ -52,3 +52,11 @@
 |7.0.1|REQ-44|KIT-701B|verified|回执必须明确且一致指向通过的用例|templates/lifecycle.py|TEST-44|tests/test_lifecycle.py#test_evidence_guard_feedback|
 |7.0.1|REQ-45|KIT-701B|verified|阶段清单仅接受不重复的本版测试编号数组|templates/lifecycle.py|TEST-45|tests/test_lifecycle.py#test_evidence_guard_events|
 |7.0.1|REQ-46|KIT-701B|verified|提交按完整点分任务编号追溯|templates/portfolio.py|TEST-46|tests/test_lifecycle.py#test_evidence_guard_trace|
+|7.2.0|REQ-47|KIT-720|verified|Git 严格追溯拒绝未提交的证据|templates/portfolio.py|TEST-47|tests/test_lifecycle.py#test_evolution_trace|
+|7.2.0|REQ-48|KIT-720|verified|npm 安装信息变化须重新审批|templates/portfolio.py|TEST-48|tests/test_lifecycle.py#test_evolution_dependencies|
+|7.2.0|REQ-49|KIT-720|verified|同次去重与新运行复发关联|templates/lifecycle.py|TEST-49|tests/test_lifecycle.py#test_evolution_recurrence|
+|7.2.0|REQ-50|KIT-720|verified|版本依据与成功测试标识一致|tests/run_without_archives.py|TEST-50|tests/test_runner.py#test_evolution_ids|
+|7.2.0|REQ-51|KIT-720|planned|分层配对计量含失败和缺口|templates/lifecycle.py|TEST-51|tests/test_lifecycle.py#test_evolution_study|
+|7.2.0|REQ-52|KIT-720|planned|按需读取遇到失效回退全量|templates/lifecycle.py|TEST-52|tests/test_lifecycle.py#test_evolution_read_plan|
+|7.2.0|REQ-53|KIT-720|planned|两项目离线经验提案及撤回演练|templates/lifecycle.py|TEST-53|tests/test_lifecycle.py#test_evolution_exchange|
+|7.2.0|REQ-54|KIT-720|planned|隔离交付与服务失败恢复演练|tests/test_validation.py|TEST-54|tests/test_validation.py#test_evolution_pilot|

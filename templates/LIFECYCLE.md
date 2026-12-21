@@ -113,3 +113,9 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 ## 阶段记录
 
 可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 证据。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。
+
+## v7.2.0 严格追溯和复发
+
+- Git 的 trace 在 check=true 时核对目标提交中的 VERSION、ROADMAP.md、实现和用例，要求常规文件及内容相符。允许文本 CRLF 检出。忽略文件和索引隐藏差异也不能作为证据。dirty_inputs 或 gaps 非空时停止晋级。自定义 clean 过滤器或非原始检出应在干净副本复核。SVN 只核对导出范围。
+- dependencies 按 npm 锁文件的完整包记录比较，含 resolved、integrity、安装脚本和依赖图。根包或顶层元数据变动以空字符串路径排在首位。解析后的键序变化不触发审批。扫描与审批绑定当前原件摘要，changes 必须精确匹配。新旧锁文件均应来自独立可信提交。结果不包含下载 URL。
+- propose 的可选 run_id 为 1 到 64 位 ASCII 字母、数字、下划线和连字符，首位为字母或数字。每次执行分配稳定的非敏感编号，重放须复用。每个测试和运行号只能登记一次，证据冲突报 run_conflict。有未结项时不另开。上次已关闭时新运行提案的 recurrence_of 指向同一测试上一条记录。按登记顺序追加，不改旧证据。缺运行号仍按原摘要去重。独立复核运行来源后再采纳。
