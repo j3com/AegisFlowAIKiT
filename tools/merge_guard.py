@@ -13,6 +13,8 @@ sys.path.insert(0, str(ROOT))
 from templates.lifecycle import gate, load, need, text
 from templates.portfolio import trace
 
+TASK_ID = re.compile(r"\b(?:REQ|KIT|TASK|TEST)-[A-Za-z0-9._-]+")
+
 
 def git(root, *args, message=None):
     env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
@@ -27,12 +29,12 @@ def git(root, *args, message=None):
 
 
 def validate_message(task, title, body):
-    need(re.fullmatch(r"(?:REQ|KIT|TASK|TEST)-[\w-]+", task), "task_format")
+    need(TASK_ID.fullmatch(task), "task_format")
     need(title.splitlines() == [title] and title == title.strip()
          and re.match(r"[\w-]+(?:\([^)]+\))?!?: \S", title), "title_format")
     need(body == body.strip() and "\r" not in body, "body_format")
     message = title + ("\n\n" + body if body else "")
-    need(task in re.findall(r"\b(?:REQ|KIT|TASK|TEST)-[\w-]+", title), "missing_task")
+    need(task in TASK_ID.findall(title), "missing_task")
     return message
 
 

@@ -62,9 +62,14 @@ class MergeGuardTests(unittest.TestCase):
     def test_title_and_task(self):
         for title, reason in [("Merge pull request #13 from team/branch", "title_format"),
                               ("Merge KIT-700P", "title_format"), ("fix: missing", "missing_task"),
-                              ("fix: KIT-700PX", "missing_task"), ("fix: KIT-700P\nnote", "title_format")]:
+                              ("fix: KIT-700PX", "missing_task"),
+                              ("fix: KIT-700P.1 wrong", "missing_task"),
+                              ("fix: KIT-700P\nnote", "title_format")]:
             with self.subTest(title=title), self.assertRaisesRegex(ValueError, reason):
                 self.check(title=title)
+
+    def test_dotted_task(self):
+        self.assertEqual(self.check(task="KIT-700P.1", title="fix: KIT-700P.1 exact")["mode"], "preview")
 
     def test_actual_message(self):
         for msg in ["Merge pull request #13", self.title, self.title + "\n\n" + self.body + " \n"]:
