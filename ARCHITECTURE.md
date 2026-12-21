@@ -18,7 +18,8 @@
 │   ├── AegisFlowAIKiT-v5.5.0/  历史核验目录
 │   ├── AegisFlowAIKiT-v6.0.0/  历史核验目录
 │   ├── AegisFlowAIKiT-v6.0.1/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.0.0/  当前正式发布目录
+│   ├── AegisFlowAIKiT-v7.0.0/  历史核验目录
+│   ├── AegisFlowAIKiT-v7.2.0/  当前正式发布目录
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
@@ -78,6 +79,8 @@ common/kit.py 提供初始索引和交接。templates/context_check.py 同时供
 
 templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfolio.py 处理本地仓库及离线报告。项目接入由 common/kit.py 分发到 scripts。套件维护者直接调用模板入口。路线是承诺，任务索引管理执行，追溯清单与正式审批约束交付。brief 不运行项目脚本，select 不改变门禁。反馈由项目负责人独立审核，仅保留必要证据。详见[路线协议](templates/LIFECYCLE.md)。
 
-## v7.2.0 候选核对
+## v7.2.0 发布与候选核对
 
-维护 CI 检出完整历史，tools/check_candidate.py 使用 tools/candidate.json 核对 VERSION、说明、反馈原件与历史发布和维护提交。变更该清单需对照独立记录复审。当前检出按 GITHUB_SHA 核对，PR 临时合并与正式发布分开处理。tests/run_without_archives.py 另将每条路线与实际成功标识匹配。发布与维护提交的历史判定见 [v7.0.0 记录](docs/verification/BASELINE-7.0.0.md)。目录图描述正式发布，开发分支 VERSION 代表候选。
+维护 CI 检出完整历史，tools/check_candidate.py 使用 tools/candidate.json 核对 VERSION、说明、反馈原件与历史发布和维护提交。变更该清单需对照独立记录复审。当前检出按 GITHUB_SHA 核对，PR 临时合并与正式发布分开处理。tests/run_without_archives.py 另将每条路线与实际成功标识匹配。发布与维护提交的历史判定见 [v7.0.0 记录](docs/verification/BASELINE-7.0.0.md)。目录图描述正式发布。未晋级时清单不含 published，交接使用 candidate，目录指向历史基线。发布后以独立发布记录新增 published，目录指向 VERSION，维护源码使用 source。发布方另用 released 和独立报告摘要核实实际安装。见 [v7.2.0 记录](docs/verification/BASELINE-7.2.0.md)。
+
+维护提交的 HEAD 会变化。核对时用原发布提交号和当前交付文件重建清单，并核对 Git 文件模式。仅当与原始清单和发布树一致时通过。变更交付内容须按新版本走候选流程。检查器验证记录与源码一致性，不能证明本机存在发布目录。
