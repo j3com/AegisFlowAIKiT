@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-701B 反馈、阶段和追溯补修 | 进行中 | [任务](docs/tasks/KIT-701B.md) |
+| KIT-701C 再修订候选托管决策 | 待授权 | [任务](docs/tasks/KIT-701C.md) |
+| KIT-701B 反馈、阶段和追溯补修 | 本地完成 | [验收](docs/tasks/KIT-701B.md) · [验证](docs/verification/KIT-701B.md) |
 | KIT-701 计量来源和任务校验 | 本地完成 | [验收](docs/tasks/KIT-701.md) · [验证](docs/verification/KIT-701.md) |
 | KIT-700Q 同口径效率样本 | 待样本 | [任务](docs/tasks/KIT-700Q.md) |
 | KIT-700P 维护合并核对 | 工具已实现 | [操作与复核](docs/archive/KIT-700P.md) |
