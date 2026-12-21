@@ -19,6 +19,8 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 
 [KIT-700I 至 K](docs/verification/KIT-700I.md) 增加 sync_ai_rules.py --check-project 核对工作区、暂存区和同一提交的十份资料。团队有独立审核预期时，另用 lifecycle.py check --expect-feedback-sha256 核对改进记录。旧命令和已有 CI 不自动启用，未新增依赖或持久变量。见[决策](docs/decisions/ADR-700I.md)。真实模型和工时收益仍未知。
 
+[KIT-700L / M](docs/verification/KIT-700L.md) 已核对两类 CI 和人工审批边界。生产追溯按目标提交核实反馈及阶段文件，不再把工作区丢失等同从未启用。FIX-700M 经独立复核关闭。团队要求独立反馈预期时显式执行[清单](docs/verification/KIT-700L-checklist.md)。本地验证完成，无新依赖或持久变量，等待托管验证授权，未切换正式入口。
+
 ## v6.0.1 历史
 
 PR #12 已合并，正式提交 f8c371e。[KIT-601](docs/archive/KIT-601.md) 将交接检查器纳入登记比对，并为项目升级增加严格交接预检。完整项目的检查范围为 13 项。迁移前保全未登记文件。无新依赖或持久变量。当前仅记录源码能力。
