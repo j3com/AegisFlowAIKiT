@@ -36,23 +36,12 @@ def generate_agents_md(stack: str, theme_key: str, vue=False) -> str:
     if vue:
         stack_desc = "Vue / Nuxt Web"
         ui_block = "## Vue 界面\n遵循项目既有组件库、设计令牌与响应式布局，使用 Vue 原生状态和路由约定。无需引入 React 依赖。\n\n"
-    return f"""# AGENTS.md — AI 工程协作与质量门禁
+    return f"""# {stack_desc}
 
-当前技术栈：**{stack_desc}**
+改前必读 CONTEXT.md、ARCHITECTURE.md、TASK_CONTEXT.md、TASK_INDEX.md 和当前任务详情。单目标最小改动，避免无关重排或重写。
+用 $strict-engineering 审查、重构、单测及 CI 自检。改后按风险执行 VERIFICATION_CHEATSHEET.md 适用项。禁止提交临时调试、占位符和废代码，保留正式输出、断言和受控诊断。异步、文件、硬件及外部 API 须捕获异常并提示降级状态。Git 遵循 Conventional Commits（feat/fix/docs/refactor/test/chore）。
 
-## 1. 核心工作流（先读后改，小步验证）
-1. **上下文优先**：修改任何代码前，必须先阅读 `CONTEXT.md`、`ARCHITECTURE.md` 与 `TASK_CONTEXT.md`。
-2. **最小变更原则**：每次只聚焦一个明确目标，避免无关文件的格式化抖动或跨模块大规模重写。
-3. **自检闭环**：代码修改完成后，按变更风险对照 `VERIFICATION_CHEATSHEET.md` 执行适用检查，记录未执行项和原因。
-
-## 2. 工程质量红线
-- **禁止残留调试代码**：不得提交临时调试输出、未处理占位符或废代码。保留正式命令行输出、测试断言和受控诊断日志。
-- **错误处理完备**：所有异步请求、文件 I/O、硬件通信与外部 API 调用必须包含明确的异常捕获与降级状态提示。
-- **提交规范**：Git 提交信息严格遵循 Conventional Commits（`feat:`、`fix:`、`docs:`、`refactor:`、`test:`、`chore:`）。
-
-{ui_block}## 3. 可用本地 Skills（在 Codex 中通过 `$技能名` 调用）
-- `$strict-engineering`：执行严谨的代码审查、重构、单元测试编写与 CI 门禁自检。
-{"- `$ui-designer`：按项目设计系统、已有组件和主题进行设计与验收。" if stack in ("web", "android") else ""}
+{ui_block}{"界面设计和验收用 $ui-designer。" if stack in ("web", "android") else ""}
 """
 
 

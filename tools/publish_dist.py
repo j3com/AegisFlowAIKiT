@@ -57,6 +57,15 @@ def snapshot(root):
     version = files["VERSION"][0].decode("ascii").strip()
     if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):
         raise ValueError("VERSION 须为 X.Y.Z")
+    from templates.lifecycle import roadmap
+    route = roadmap(root, version, files=files)
+    required = {f"REQ-{n}" for n in range(1, 42)}
+    if not required <= {row["requirement"] for row in route.values()}:
+        raise ValueError("缺少已登记的基线路线")
+    from templates.lifecycle import lessons
+    if git(root, "status", "--porcelain", "--", "IMPROVEMENTS.json"):
+        raise ValueError("改进记录未提交")
+    lessons(root, route, version)
     manifest = json.dumps(record(commit, version, files), sort_keys=True, ensure_ascii=False, indent=2)
     files[RECORD] = ((manifest + "\n").encode(), False)
     return commit, version, files

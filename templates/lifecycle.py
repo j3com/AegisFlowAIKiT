@@ -1,0 +1,445 @@
+"""Roadmap, compact handoff and evidence checks. No shell, writes or AI calls."""
+import argparse
+import hashlib
+import json
+from pathlib import Path
+import re
+import stat
+import sys
+
+
+def need(ok, reason):
+    if not ok:
+        raise ValueError(reason)
+
+
+def path(root, name):
+    parts = name.split("/")
+    need(not any(x.casefold() in ("", ".", "..", ".git", ".svn") or x.endswith((" ", "."))
+                 or not x.isprintable() or "\\" in x or ":" in x or x.lower().endswith(".zip")
+                 for x in parts), "unsafe_path")
+    p = root
+    for part in parts:
+        p = p / part
+        need(not p.is_symlink() and not (p.exists() and
+             getattr(p.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT), "link")
+    need(p.resolve().is_relative_to(root), "outside")
+    return p
+
+
+def raw(root, name):
+    p = path(root, name)
+    need(p.is_file() and 0 < p.stat().st_size <= 16_777_216, "missing_or_large_file")
+    return p.read_bytes()
+
+
+def text(root, name):
+    return raw(root, name).decode("utf-8-sig").replace("\r\n", "\n")
+
+
+def unique(pairs):
+    need(len(dict(pairs)) == len(pairs), "duplicate_field")
+    return dict(pairs)
+
+
+def load(root, name):
+    return json.loads(text(root, name), object_pairs_hook=unique)
+
+
+def sha(data):
+    return hashlib.sha256(data).hexdigest()
+
+
+def proof(root, item):
+    data = raw(root, item["file"])
+    need(data.strip() and sha(data) == item["sha256"], "evidence_drift")
+    return data
+
+
+def version(v):
+    need(re.fullmatch(r"(?:0|[1-9]\d*)(?:\.(?:0|[1-9]\d*)){2}", v, re.ASCII), "invalid_version")
+    return tuple(map(int, v.split(".")))
+
+
+HEADER = "|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|"
+
+
+def has_case(read, implementation, case):
+    source, _, marker = case.partition("#")
+    return bool(marker and read(implementation).strip() and
+                re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", read(source)))
+
+
+def roadmap(root, release=None, trace=None, files=None, verify=True, document=None):
+    def read(name):
+        path(root, name)
+        if files is None:
+            return text(root, name)
+        need(name in files, "unpublished_path")
+        return files[name][0].decode("utf-8-sig")
+
+    lines = (read("ROADMAP.md") if document is None else document).splitlines()
+    need(lines.count(HEADER) == 1, "roadmap_header")
+    table = lines[lines.index(HEADER)+1:]
+    need(table and table[0] == "|---"*8+"|", "roadmap_separator")
+    rows = {}
+    for number, line in enumerate(table[1:], 1):
+        if not line.strip():
+            continue
+        need(line.startswith("|") and line.endswith("|") and line.count("|") == 9,
+             "roadmap_columns_"+str(number))
+        v, req, task, status, ac, impl, test, case = (s.strip() for s in line[1:-1].split("|"))
+        version(v)
+        need(re.fullmatch(r"REQ-[A-Za-z0-9._-]+", req) and re.fullmatch(r"(TASK|KIT)-[A-Za-z0-9._-]+", task)
+             and re.fullmatch(r"TEST-[A-Za-z0-9._-]+", test) and test not in rows and ac
+             and status in ("planned", "active", "blocked", "verified"), "roadmap_row_"+str(number))
+        if verify and status == "verified":
+            need(has_case(read, impl, case), "missing_case_"+test)
+        if release and version(v) <= version(release):
+            need(status == "verified", "outstanding_"+test)
+        rows[test] = dict(version=v, requirement=req, task=task, status=status,
+                          acceptance=ac, implementation=impl, case=case)
+    if release is not None:
+        version(release)
+        target = {(r["requirement"], r["task"], k, r["acceptance"]) for k, r in rows.items() if r["version"] == release}
+        need(target, "empty_release")
+        if trace is not None:
+            need(len(trace) == len(target) and target == {(r["requirement"], r["task"], r["test"], r["acceptance"]) for r in trace},
+                 "roadmap_trace_mismatch")
+    return rows
+
+
+NEGATIVE_RESULT = re.compile(
+    r"\b(?:fail(?:ed|ure)?|error|skip(?:ped)?|not[ _-]+(?:ok|pass(?:ed)?|run)|no[ _-]+pass)\b", re.I)
+
+
+def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
+    name = "IMPROVEMENTS.json"
+    if expect_feedback_sha256 is not None:
+        need(re.fullmatch(r"[0-9a-f]{64}", expect_feedback_sha256), "invalid_feedback_digest")
+        need(path(root, name).is_file(), "missing_feedback")
+        # Parse exactly the bytes checked against the independently supplied digest.
+        data = raw(root, name)
+        need(sha(data) == expect_feedback_sha256, "feedback_digest_mismatch")
+        records = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
+    else:
+        records = load(root, name) if path(root, name).exists() else []
+    need(isinstance(records, list), "feedback_format")
+    result = {}
+    for item in records:
+        key, test = item["id"], item["test"]
+        need(re.fullmatch(r"FIX-[\w-]+", key) and key not in result and test in rows
+             and item["symptom"].strip() and item["owner"].strip(), "feedback_identity")
+        row = rows[test]
+        state = item["state"]
+        need(state in ("open", "review", "closed"), "feedback_state")
+        before = proof(root, item["before"])
+        if state != "open":
+            after = proof(root, item["after"])
+            marker = row["case"].partition("#")[2]
+            matches = [line for line in after.decode("utf8").splitlines()
+                       if re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", line)]
+            need(before != after and item["cause"].strip() and item["prevention"].strip()
+                 and item["rollback"].strip() and marker and item["result"] == "PASS"
+                 and any(re.search(r"\b(PASS|ok)\b", s) for s in matches)
+                 and not any(NEGATIVE_RESULT.search(s) for s in matches),
+                 "feedback_regression")
+        if state == "closed":
+            need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())
+                 and row["status"] == "verified", "feedback_review")
+            proof(root, item["review"])
+        elif release:
+            need(version(row["version"]) > version(release), "unresolved_feedback")
+        result[key] = dict(test=test, task=row["task"], state=state,
+                           hint=item["prevention"] if state == "closed" else item["symptom"])
+    return result
+
+
+def gate(root, release=None, trace=None, *, expect_feedback_sha256=None):
+    rows = roadmap(root, release, trace)
+    if release and path(root, "LIFECYCLE.json").exists():
+        history = load(root, "LIFECYCLE.json")
+        need(history["version"] == release, "release_history_version")
+        report = state(root, rows, history, expect_feedback_sha256=expect_feedback_sha256)
+        need(not report["risks"] and report["phase"] not in ("source", "retire"), "release_history")
+    return dict(items=len(rows), pending=[k for k, r in rows.items() if r["status"] != "verified"],
+                lessons=lessons(root, rows, release, expect_feedback_sha256=expect_feedback_sha256))
+
+
+def brief(root, task, budget, since):
+    need(512 <= budget <= 12000, "budget_range")
+    docs = {n: text(root, n+".md") for n in ("AGENTS", "CONTEXT", "TASK_CONTEXT", "TASK_INDEX", "ROADMAP")}
+    if path(root, "ARCHITECTURE.md").exists():
+        docs["ARCHITECTURE"] = text(root, "ARCHITECTURE.md")
+    if __package__:
+        from . import context_check as context
+    else:
+        import context_check as context
+    current = context.outside_fences(docs["TASK_CONTEXT"])
+    focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", current)
+    need(len(focus) == 1, "focus_count")
+    active = context.TASK.match(focus[0].lstrip("`* "))
+    need(active, "missing_focus_id")
+    task = task or active[1]
+    need(context.TASK.fullmatch(task), "task_id")
+    index = {}
+    column = 2
+    for line in context.outside_fences(docs["TASK_INDEX"]).splitlines():
+        if not line.strip().startswith("|"):
+            continue
+        cells = [x.strip() for x in line.strip().strip("|").split("|")]
+        match = context.TASK.search(cells[0])
+        if not match:
+            column = next((i for i, label in enumerate(cells) if label.casefold() in ("状态", "status")), column)
+        elif match[1] in (task, active[1]):
+            need(match[1] not in index, "unknown_or_duplicate_task")
+            need(column >= len(cells) or cells[column].casefold() not in context.CLOSED, "closed_task")
+            index[match[1]] = line
+    need(task in index and active[1] in index, "unknown_or_duplicate_task")
+    for entry in re.findall(r"(?m)^[ \t]*[-*] \[[xX]\][ \t]+(.+)$", current):
+        done = context.TASK.match(entry.lstrip("`* "))
+        need(not done or done[1] != active[1], "completed_focus")
+    rows = roadmap(root, verify=False, document=docs["ROADMAP"])
+    notes = lessons(root, rows)
+    fingerprint = sha(json.dumps(["brief-v3", docs, notes, task, budget], sort_keys=True).encode())
+    if fingerprint == since:
+        return dict(unchanged=True, scope="handoff_only", fingerprint=fingerprint)
+    lines = [index[task], "当前焦点 "+focus[0], "先读 AGENTS.md，另核对授权、源码与验证证据。"]
+    relevant = {r["implementation"] for r in rows.values() if r["task"] == task and r["implementation"]}
+    lines += [k+" "+n["hint"] for k, n in notes.items()
+              if n["task"] == task or rows[n["test"]]["implementation"] in relevant]
+    lines += [k+" "+r["status"]+" "+r["acceptance"]+" "+r["implementation"]
+              for k, r in rows.items() if r["task"] == task]
+    message = "\n".join(lines)
+    return dict(fingerprint=fingerprint, input_chars=sum(map(len, docs.values())),
+                truncated=len(message) > budget, summary=message[:budget])
+
+
+PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
+
+
+def state(root, rows, data, *, expect_feedback_sha256=None):
+    v = data["version"]
+    need(data["revision"].strip() and text(root, "VERSION").strip() == v, "state_version")
+    phases, open_risks, links = [], set(), {}
+    for e in data["events"]:
+        kind = e["kind"]
+        need(e["version"] == v and e["revision"] == data["revision"] and e["id"] not in links
+             and e["owner"].strip() and e["id"].strip(), "event_identity")
+        proof(root, e["proof"])
+        tests = e["tests"]
+        need(tests and all(rows[t]["version"] == v for t in tests), "event_scope")
+        links[e["id"]] = tests
+        need(phases != PHASES, "retired")
+        if kind in ("incident", "risk"):
+            need(kind == "risk" or "operate" in phases, "before_operation")
+            open_risks.add(e["id"])
+        elif kind == "correct":
+            need(e["ref"] in open_risks and set(links[e["ref"]]) <= set(tests)
+                 and e["cause"].strip() and e["action"].strip() and e["result"] == "PASS", "correction")
+            open_risks.remove(e["ref"])
+        else:
+            need(not open_risks and kind == PHASES[len(phases)], "phase_order_or_risk")
+            need(set(tests) == {k for k,r in rows.items() if r["version"] == v}, "partial_stage")
+            if kind != "build":
+                lessons(root, roadmap(root, v), v, expect_feedback_sha256=expect_feedback_sha256)
+            if kind == "retire":
+                for key in ("migration", "revocation", "archive", "notification"):
+                    proof(root, e[key])
+            phases.append(kind)
+    return dict(phase=phases[-1] if phases else "source", risks=sorted(open_risks), events=links,
+                version=v, revision=data["revision"])
+
+
+def propose(root, data):
+    """Deduplicate observed failures. Return a draft, never accept or apply a fix."""
+    rows = roadmap(root, verify=False)
+    existing = lessons(root, rows)
+    report = proof(root, data["before"]).decode("utf-8-sig")
+    drafts = []
+    for test, row in rows.items():
+        marker = row["case"].partition("#")[2]
+        if not marker or not any(re.search(r"(?<!\w)"+re.escape(marker)+r"(?!\w)", line)
+                                 and NEGATIVE_RESULT.search(line)
+                                 for line in report.splitlines()):
+            continue
+        if any(n["test"] == test and n["state"] != "closed" for n in existing.values()):
+            continue
+        key = "FIX-"+test+"-"+data["before"]["sha256"][:12]
+        if key not in existing:
+            drafts.append(dict(id=key, state="open", test=test, owner=data["owner"],
+                               symptom=marker+" regression", before=data["before"]))
+    return dict(drafts=drafts)
+
+
+def metrics(data):
+    """Paired measurements only. No tokenizer guesses or timing extrapolation."""
+    samples = data["samples"]
+    source = data.get("source", "unspecified")
+    need(source in ("unspecified", "synthetic", "measured"), "sample_source")
+    need(isinstance(samples, list), "sample_format")
+    if not samples:
+        return dict(samples=0, source="unknown", before=None, after=None, saved=None)
+
+    tasks = set()
+    keys = ["input_tokens", "output_tokens", "minutes", "reads"]
+    sides = ("before", "after")
+    for optional in ("cached_input_tokens", "rework"):
+        if any(optional in s[side] for s in samples for side in sides):
+            keys.append(optional)
+    totals = {side:dict.fromkeys(keys, 0) for side in sides}
+    for s in samples:
+        need(s.get("source", source) == source, "mixed_source")
+        task = s["task"].strip()
+        need(task and task not in tasks, "sample_tasks")
+        tasks.add(task)
+        baseline = s["before"]
+        fields = ["model", "scope"]
+        if source == "measured" or any("acceptance" in s[side] for side in sides):
+            fields.append("acceptance")
+        for side in sides:
+            point = s[side]
+            need(point["passed"] is True and all(point.get(k) == baseline.get(k)
+                 and isinstance(point.get(k), str) and point[k].strip() for k in fields), "incomparable")
+            for key in keys:
+                value = point.get(key)
+                need(type(value) is int and value >= 0, "counter")
+                totals[side][key] += value
+            need(point.get("cached_input_tokens", 0) <= point["input_tokens"], "cache_range")
+    for total in totals.values():
+        total["total_tokens"] = total["input_tokens"] + total["output_tokens"]
+        if "cached_input_tokens" in total:
+            total["uncached_input_tokens"] = total["input_tokens"] - total["cached_input_tokens"]
+    return dict(samples=len(samples), source=source, **totals,
+                saved={k:totals["before"][k]-totals["after"][k] for k in totals["before"]})
+
+
+def import_trace(root):
+    """Emit missing rows only. Never rewrite a project-owned roadmap."""
+    plan = load(root, "deploy/config/trace.json")
+    version(plan["version"])
+    existing = roadmap(root)
+    drafts, conflicts, seen = [], [], set()
+    for entry in plan["trace"]:
+        test = entry["test"]
+        values = [plan["version"], entry["requirement"], entry["task"], "planned",
+                  entry["acceptance"], "", test, ""]
+        need(all("|" not in v and v.isprintable() for v in values), "manual_markdown_required")
+        if test in seen:
+            conflicts.append(test)
+        elif test not in existing:
+            drafts.append("|"+"|".join(values)+"|")
+        elif any(existing[test][key] != entry[key] for key in ("requirement", "task", "acceptance")) or (
+                existing[test]["version"] != plan["version"]):
+            conflicts.append(test)
+        seen.add(test)
+    return dict(drafts=drafts, conflicts=conflicts, status="FAIL" if conflicts else "DRAFT")
+
+
+def select_tests(root, data):
+    """Narrow local feedback only. Never modify CI or the required release plan."""
+    rows = roadmap(root, verify=False)
+    files = data["files"]
+    need(isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files),
+         "no_changes")
+    changes = set(files)
+    hits, mapped, invalid = {}, set(), []
+    documents = {}
+
+    def read(name):
+        if name not in documents:
+            documents[name] = text(root, name)
+        return documents[name]
+
+    for test, row in rows.items():
+        overlap = changes & {row["implementation"], row["case"].partition("#")[0]}
+        if not overlap:
+            continue
+        mapped.update(overlap)
+        try:
+            valid = row["status"] == "verified" and has_case(read, row["implementation"], row["case"])
+        except (OSError, ValueError, RuntimeError):
+            valid = False
+        if valid:
+            hits[test] = row["case"]
+        else:
+            invalid.append(test)
+    gaps = sorted(changes - mapped)
+    return dict(focus=hits, cases=sorted(set(hits.values())), unmapped=gaps, invalid=invalid,
+                local="full" if gaps or invalid or not hits else "targeted", full_gate_required=True)
+
+
+def main():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("command", choices="check brief status propose metrics import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("--root", type=Path, default=Path.cwd())
+    parser.add_argument("--input", default="LIFECYCLE.json")
+    parser.add_argument("--release")
+    parser.add_argument("--expect-feedback-sha256", metavar="HEX",
+                        help="check: require IMPROVEMENTS.json matching an independently reviewed SHA-256")
+    parser.add_argument("--task")
+    parser.add_argument("--budget", type=int, default=1800)
+    parser.add_argument("--since")
+    parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
+    parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
+    args = parser.parse_args()
+    root = args.root.resolve()
+    cmd = args.command
+    need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
+    need(args.release is None or cmd in ("check", "status"), "release_option")
+    need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
+    need(not (args.fingerprints and args.compare is not None), "module_options")
+    need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
+    if cmd == "import-trace":
+        return import_trace(root)
+    if cmd == "select":
+        return select_tests(root, load(root, args.input))
+    if cmd == "propose":
+        return propose(root, load(root, args.input))
+    if cmd == "metrics":
+        return metrics(load(root, args.input))
+    if cmd == "brief":
+        return brief(root, args.task, args.budget, args.since)
+    if cmd == "check":
+        release = text(root, "VERSION").strip() if args.release == "current" else args.release
+        report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256)
+        report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
+        return report
+    if __package__:
+        from . import portfolio, context_check
+    else:
+        import portfolio, context_check
+    if cmd == "modules" and (args.fingerprints or args.compare is not None):
+        need(getattr(portfolio, "MODULE_SCOPE", None) == "module_rules_v1", "module_helper_upgrade_required")
+        previous = None
+        if args.compare is not None:
+            previous = load(root, args.compare)
+            need(isinstance(previous, dict), "module_snapshot")
+        return portfolio.modules(root, load(root, args.input), fingerprints=args.fingerprints, previous=previous)
+    if cmd == "status":
+        release = text(root, "VERSION").strip() if args.release == "current" else args.release
+        report = gate(root, release)
+        report["context"] = context_check.inspect(root, strict=True)
+        report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
+        if path(root, args.input).exists():
+            report.update(state(root, roadmap(root), load(root, args.input)))
+            need(not release or release == report["version"], "release_mismatch")
+        else:
+            need(args.input == "LIFECYCLE.json" and not args.release, "missing_history")
+            report.update(phase="unrecorded")
+        if report["context"]["issues"] or report.get("risks"):
+            report["status"] = "FAIL"
+        return report
+    return getattr(portfolio, cmd)(root, load(root, args.input))
+
+
+if __name__ == "__main__":
+    sys.stdout.reconfigure(encoding="utf-8")
+    try:
+        result = main()
+        print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
+        sys.exit(int(result.get("status") == "FAIL"))
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError) as error:
+        print(json.dumps(dict(status="FAIL", reason=str(error) if type(error) is ValueError
+                              else type(error).__name__)))
+        sys.exit(1)

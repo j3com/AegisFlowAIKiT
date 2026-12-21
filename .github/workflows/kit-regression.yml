@@ -42,6 +42,8 @@ jobs:
           node-version: '22'
       - name: Verify the source handoff
         run: python -B -X utf8 templates/context_check.py --strict --json
+      - name: Validate roadmap and feedback
+        run: python -B templates/lifecycle.py check --release current
       - name: Prepare browser fixture outside the checkout
         shell: python
         run: |

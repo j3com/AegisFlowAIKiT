@@ -370,6 +370,8 @@ class Case(unittest.TestCase):
         registration = self.g.registration
         row = registration["trace"][0]
         row["criterion"] = "AC-0"
+        route = (self.g.root/"ROADMAP.md").read_text("utf8")
+        self.g.file("ROADMAP.md", route+"|1.0.0|REQ-1|TASK-3|verified|Response includes version|make.py|TEST-2|test_sample.py#test_case|\n")
         registration["trace"].append(dict(row, criterion="AC-1", test="TEST-2", acceptance="Response includes version"))
         registration["tests"]["TEST-2"] = {"ids": [".:test_sample.Case.test_case"]}
         save(self.g.cfg/"trace.json", registration)
@@ -500,7 +502,7 @@ class Case(unittest.TestCase):
         self.assertIn("未分发",self.g.exec(*sync,"--dry-run"))
         self.g.exec(*init,"--skill-policy","local")
         self.g.exec(*sync)
-        self.assertEqual(len(list((target/".claude/commands").glob("*.md"))),25)
+        self.assertEqual(len(list((target/".claude/commands").glob("*.md"))),26)
 
     def test_counts_and_elf(self):
         self.g.file("deploy/count_probe.py", """from unittest.mock import patch

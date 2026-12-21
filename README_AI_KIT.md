@@ -1,19 +1,23 @@
-# AI Kit 6.0.1 · AI 全生命周期软件工程治理套件
+# AI Kit 7.0.0 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v6.0.1 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.0.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
-## v6.0.1 迁移与登记变化
+## v7.0.0 迁移与登记变化
 
-完整项目的关键路径从 12 项增加到 13 项，包含 `scripts/context_check.py`。自动化使用者请同步更新[登记诊断示例](REGISTRATION.md)。旧版的 PASS 12/12 无法证明项目检查器可用。手改脚本与标准模板不一致会报告 FAIL，即使项目命令实测成功，也需审核差异。仅安装独立技能的检查范围不变。
+新项目按 [路线和持续改进](templates/LIFECYCLE.md) 使用 $roadmap。项目根目录生成 ROADMAP.md 和 LIFECYCLE.md。日常运行 python -B scripts/lifecycle.py brief 获取当前任务，按需展开，失败时保留复现证据。多模块项目可用 [规则快照与对比](templates/LIFECYCLE.md#多模块规则变化) 定位需要重读的文件。套件本身使用 [同一协议](ROADMAP.md)。正式版本目录沿用 AegisFlowAIKiT-vX.Y.Z。
+
+从 v6.0.1 升级时，完整项目登记由 13 变为 15。接入前独立备份路线、反馈及未登记文件。原有 ROADMAP.md 保留手改，需人工迁移列名。使用 import-trace 从已有追溯清单起草路线。先在副本确认 check、status、生产审批、恢复及 CI 步骤。不要把已有 13/13 当成本版合格。新项目可从空路线表开始，生产审批前必须填实际记录。
+
+对比 v6.0.0，完整项目的关键路径从 12 项增加到 15 项，包含 lifecycle.py、portfolio.py 及 `scripts/context_check.py`。自动化使用者请同步更新[登记诊断示例](REGISTRATION.md)。旧版的 PASS 12/12 无法证明项目检查器可用。手改脚本与标准模板不一致会报告 FAIL，即使项目命令实测成功，也需审核差异。仅安装独立技能的检查范围不变。
 
 从 v5.5.0 或 v6.0.0 迁移时，先保留项目级独立备份。项目快照只覆盖登记和本次计划修改的路径。首次安装前就存在的同名文件可能从未登记。升级管理器不自动接管，未登记的脚本和工作流需另外备份。不可用强制覆盖或改写清单来消除差异。
 
 1. 先在副本上用旧工具记录现状。在新版套件根目录用 `manage_ai_kit.py --upgrade --backup --dry-run` 指定副本，查看 PLAN 和 WARN。升级预览按计划中的文档做严格检查，不执行被检查项目的 Python。发现问题以 WARN 提示，升级仍可能返回 0。
 2. 核对阶段、索引和焦点。missing_phase 表示缺少阶段，missing_focus_id 表示当前待办未以编号开头，unknown_focus 表示该编号未在索引中登记。保留真实任务和验收历史。
 3. 在副本完成升级与必要的人工合并后，先从可信套件运行下面的第一条 Python 命令。审阅项目脚本后再运行第二条，对照实际脚本与当前模板。若脚本不识别 --strict，先协调版本。最后确认工作流在依赖安装前执行严格检查。
-4. 运行第三条 Python 命令核对 13 个关键路径的登记与模板。登记失败、交接失败、工作流没有检查步骤分别处理。核实手改和备份后再决定是否推广。回退前保全快照后的改动，用生成快照的工具预览恢复，未登记文件从独立备份核对。
+4. 运行第三条 Python 命令核对 15 个关键路径的登记与模板。登记失败、交接失败、工作流没有检查步骤分别处理。核实手改和备份后再决定是否推广。回退前保全快照后的改动，用生成快照的工具预览恢复，未登记文件从独立备份核对。
 
 ```powershell
 $Project = (Resolve-Path -LiteralPath (Read-Host "隔离项目根目录") -ErrorAction Stop).Path
@@ -102,7 +106,7 @@ python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --
 
 ### 从 v4.2、v4.3、v5.0、v5.1 或 v5.2.x 迁移
 
-先保留原版本目录，完整复制 v6.0.1。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
+先保留原版本目录，完整复制 v7.0.0。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
 
 ```powershell
 $Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path
@@ -124,7 +128,7 @@ python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile
 python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile robot --governance strict --ui-profile robot-remote --package org.example.patrol --theme teal --all
 ```
 
-`--all` 同时启用交接和 UI 验收。Web 和 Android 项目最多生成 25 个本地技能，其他栈不生成项目级 UI 设计技能。默认 --skill-policy reuse 在需求、评审、测试、运维、影响分析与交接等专项技能中复用用户同名技能。团队仓库如需随项目分发，选择 --skill-policy local 并检查已有同名冲突。缺少技术栈时交互选择，JSON 模式缺省 general。主题默认 zinc，交互模式可按提示选择。已登记项目再次运行沿用配置。`--profile` 可叠加另一种技术栈的规范。切换主栈不会删除旧栈的示例文件。
+`--all` 同时启用交接和 UI 验收。Web 和 Android 项目最多生成 26 个本地技能，其他栈不生成项目级 UI 设计技能。默认 --skill-policy reuse 在需求、评审、测试、运维、影响分析与交接等专项技能中复用用户同名技能。团队仓库如需随项目分发，选择 --skill-policy local 并检查已有同名冲突。缺少技术栈时交互选择，JSON 模式缺省 general。主题默认 zinc，交互模式可按提示选择。已登记项目再次运行沿用配置。`--profile` 可叠加另一种技术栈的规范。切换主栈不会删除旧栈的示例文件。
 
 | 主栈 | 主要规则 |
 |---|---|
@@ -286,16 +290,65 @@ python "$Kit\sync_ai_rules.py" --project-root "$Project" --clean --targets curso
 
 默认 Claude Code、Cursor、Trae，all 增加 Windsurf 和 Copilot。Copilot 接收主规则。源文件为 AGENTS.md 和 .agents/skills/*/SKILL.md。技能名请使用 ASCII 字母、数字、短横线或下划线，描述使用单行。清理只处理清单中未手改的目标文件，不递归删除目录。未登记的旧版同步文件默认保留。使用 --force 前务必核对预览。
 
+### 按目标选择技能读取方式
+
+默认保持原格式。希望缩短 Windsurf 入口或 Claude 的命令列表时，先确认工具可读取项目内的技能文件，再针对相应目标预览。下例只改变这两种工具。
+
+```powershell
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --skill-mode on-demand --dry-run
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --skill-mode on-demand --backup
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf --skill-mode default --dry-run
+```
+
+|目标|on-demand 的技能来源|
+|---|---|
+|Claude Code|保留 .claude/commands/ 下各命令，主文件改为短列表和路线入口|
+|Cursor、Trae|保留原分文件，在主规则追加路线位置和命名约定|
+|Windsurf、Copilot|从 .agents/skills/ 的实际项目目录读取，主文件提供名称和路径，Windsurf 不再嵌入全部正文|
+
+两种模式都保留完整项目规则。按需模式要求先读适用规范和相关技能，强制检查照常执行。Cursor、Trae 和 Copilot 的入口会变长，收益是能直接定位路线技能。实际加载方式取决于客户端。若工具无法访问目标文件或需要离线单文件，使用默认模式。不要把同步文件长度当作会话费用。
+
+选择保存在本机 .ai-kit/manifest.json 的 config.on_demand_targets 中，后续同步和升级按目标沿用。省略 --skill-mode 时新目标使用原格式。用 --skill-mode default 切回原格式，去掉示例最后一行的 --dry-run 后才写入。--clean 只清除指定目标的同步登记和未手改派生文件，不能与 --skill-mode 同用。还原整次操作见下节的快照恢复。
+
+同步只使用项目技能。缺少 roadmap、正文为空或仅在用户环境复用时查看 WARN，核实 .agents/skills 和对应工具的实际文件，再按需用 --skill-policy local 预览补齐。名称归一化后冲突会阻止写入。手改文件保留并告警，清单中的模式仅代表所选方式，实际内容须另行核对。Windsurf 和 Copilot 按需索引引用自定义目录时，目录名仅可包含文字、数字、下划线、点、空格或短横线。
+
+### 在本地提交后检查团队共享范围
+
+采用按需模式的项目可在维护者工作副本只读核对相应目标。只选已启用按需模式的工具。省略 --targets 时与同步一样选择 Claude Code、Cursor 和 Trae。
+
+```powershell
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets windsurf claude --check-shared
+```
+
+命令在可信 Git 根目录用本机技能重新计算期望输出，对照工作区和同一个本地 HEAD。检查 AGENTS.md、对应主入口及技能文件。Claude、Cursor、Trae 需要各自派生的技能文件，Windsurf 和 Copilot 需要项目内的 .agents/skills 文件。维护者须有完整项目技能。仅暂存、文件被忽略而未入库、缺少必要技能、保留手改导致内容不同或核对期间 HEAD 改变时返回非零。允许 LF 与 CRLF 差异。
+
+检查不会自动添加文件、更新忽略规则、写入项目、连接远端或启动客户端。缺项先查项目忽略策略和技能来源。确认可共享后再决定是否纳入版本控制。不能共享时保留默认方式或另行安排本地接入。个人技能、密钥、私有登记清单和备份不得上传。核对通过只证明本地提交中的选定文件符合预期，不能证明远端、客户端自动发现或实际模型开销。使用其他版本控制工具时单独核对其提交清单。
+
+### 在新检出中核对完整项目资料
+
+团队约定采用完整 v7 治理资料时，从可信套件目录运行下列命令。维护者和接收方都可以对照同一个本地提交，不需要在项目安装套件、共享 .ai-kit 清单或配置某种 AI 工具。
+
+```powershell
+python -B "$Kit\sync_ai_rules.py" --project-root "$Project" --check-project --json
+```
+
+- 核对七份根文档 AGENTS.md、CONTEXT.md、TASK_INDEX.md、TASK_CONTEXT.md、ARCHITECTURE.md、ROADMAP.md、LIFECYCLE.md，以及 scripts/ 下的 context_check.py、lifecycle.py、portfolio.py。
+- 要求工作区和本地 Git HEAD 都有对应常规文件，且这十份文件的暂存区条目与 HEAD 相同。无关文件的暂存状态不影响本检查。工作区资料须为非空 UTF-8 文本，每份不超过 16 MiB，允许 UTF-8 BOM。比较允许整份 LF 与 CRLF 转换，局部换行改动会被拒绝。缺项、仅暂存的新内容、未提交手改或无有效提交时返回非零。按提示核对相对路径、忽略规则和本地提交，先保全手改，再由维护者决定如何修复。
+- 命令只读，独立使用。不读取私有登记、不运行项目脚本、不连接远端。不会验证文档语义、脚本来源、技能可用性或项目是否验收。按需工具引用另用 --check-shared。已确认可信的项目再按 LIFECYCLE.md 运行交接和路线检查。
+- 旧项目或部分接入项目继续按实际范围核验，无需补空文档。旧版工具无此选项，先用 --help 核对。省略该选项即可继续原流程。
+
+若团队另行审核 IMPROVEMENTS.json，使用 [反馈摘要核对](templates/LIFECYCLE.md#团队交接时核对改进记录) 防止改进记录漏交或被替换。--check-project 只覆盖上述十份资料。两项核对均不会上传资料。
+
 ## 六、升级、恢复和卸载
 
-v6.0.1 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
+v7.0.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
 
 - 预览和执行均按最终待写入内容列出 PLAN，每个根目录内同一路径最多一条。没有文件变更时仍需查看 WARN 和 INFO。显式要求备份时，即使没有 PLAN，执行也可以生成快照。
 - 管理器单独执行 `--backup` 按当前登记建立完整快照，保留原清单版本、格式和文件字节。预览中的 INFO 显示快照项数。`--upgrade --backup` 则在升级时扩展快照范围。恢复升级请使用**本次升级输出的快照 ID**，单独备份记录的 after 摘要对应备份时的状态。
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v6.0.1 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.0.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -363,7 +416,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v6.0.1 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v7.0.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'

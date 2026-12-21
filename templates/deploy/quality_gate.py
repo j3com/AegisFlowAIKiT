@@ -56,7 +56,23 @@ def trace_plan(info, *, optional=False):
     committed = execute(["git", "show", info["commit"] + ":" + name])
     require(committed.returncode == 0 and committed.stdout.lstrip("\ufeff") == raw,
             "追溯清单未提交或与提交不符")
-    return parse_trace(raw, info)
+    plan = parse_trace(raw, info)
+    if not optional and info["stage"] == "production":
+        import importlib.util
+        spec = importlib.util.spec_from_file_location("project_lifecycle", child(ROOT, "scripts/lifecycle.py"))
+        module = importlib.util.module_from_spec(spec)
+        spec.loader.exec_module(module)
+        optional_records = ("IMPROVEMENTS.json", "LIFECYCLE.json")
+        tracked = run_command(["git", "ls-tree", "--name-only", info["commit"], "--", *optional_records]).splitlines()
+        for file in ("ROADMAP.md", *optional_records):
+            present = child(ROOT, file).exists()
+            require(file not in tracked or present, "工作区缺少已提交记录 " + file)
+            if file == "ROADMAP.md" or present:
+                result = execute(["git", "show", info["commit"] + ":" + file])
+                require(result.returncode == 0 and result.stdout.lstrip("\ufeff") == module.text(ROOT, file),
+                        "路线或改进记录未提交 " + file)
+        module.gate(ROOT, info["version"], plan["trace"])
+    return plan
 
 
 def mapped_ids(plan):

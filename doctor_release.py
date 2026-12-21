@@ -98,7 +98,10 @@ def inspect_registration(root, info, required):
         versions.extend(t.removeprefix("v") for t in tags if SEMVER.fullmatch(t.removeprefix("v")))
         if len(set(versions)) != 1 or not SEMVER.fullmatch(versions[0]):
             raise ValueError("发版版本缺失或冲突，请核对追溯登记与版本来源")
-    parse_trace(raw, {"product":settings["product"], "version":versions[0] if versions else None})
+    plan = parse_trace(raw, {"product":settings["product"], "version":versions[0] if versions else None})
+    if required:
+        from templates.lifecycle import gate
+        gate(root, versions[0], plan["trace"])
 
 
 def doctor(args):
@@ -149,7 +152,7 @@ def inspect_environment(args, mode, root, home, report, rows):
                           "deploy/delivery.py", "deploy/rollback.py", "deploy/uninstall.py",
                           "deploy/quality_gate.py", "deploy/risk.py", "scripts/ci_check.py", "deploy/acceptance.py", "deploy/config/quality.example.json"])
         if prefix == "项目" and mode != "all":
-            files.extend(["scripts/context_check.py", "deploy/test_counts.py", "deploy/kit_core.py"])
+            files.extend(["ROADMAP.md", "scripts/lifecycle.py", "scripts/portfolio.py", "scripts/context_check.py", "deploy/test_counts.py", "deploy/kit_core.py"])
         for name in files:
             path = directory / name
             report(path.is_file() and bool(path.read_bytes().strip()), f"{prefix} {name}",

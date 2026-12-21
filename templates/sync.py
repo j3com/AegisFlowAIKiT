@@ -28,11 +28,39 @@ def parse_skill_md(skill_path: Path, raw: str) -> tuple[str, str, str]:
     return name, description, body.strip()
 
 
-def sync_claude(write_text, project_root: Path, agents_text: str, skills: list[tuple[str, str, str]]) -> None:
+def skill_guide(target, sources):
+    """Point to real project files. Never copy user-level skills into the index."""
+    native = {"claude": ".claude/commands/{}.md",
+              "cursor": ".cursor/rules/skill-{}.mdc",
+              "trae": ".trae/rules/skill_{}.md"}
+    pattern = native.get(target, ".agents/skills/{}/SKILL.md")
+    lines = ["", "## 按需读取技能",
+             "从项目根目录按技能名读取 `"+pattern.format("<name>")+"`，保留必读规则和完整门禁。"]
+    if target == "trae":
+        lines.append("文件名中的短横线改为下划线。")
+    if target not in native:
+        for name, rel in sources.items():
+            if not re.fullmatch(r"\.agents/skills/[\w. -]+/SKILL\.md", rel):
+                raise ValueError("技能目录无法安全写入索引，请核对目录名称")
+            if rel != pattern.format(name) and name != "roadmap":
+                lines.append(f"`{name}` 使用 `{rel}`。")
+    if "roadmap" in sources:
+        route = pattern.format("roadmap") if target in native else sources["roadmap"]
+        lines.append(f"路线、反馈和验证见 `{route}`。")
+    else:
+        lines.append("缺少本地 roadmap，先核对项目规则并补齐技能。")
+    if sources and target in ("claude", "windsurf", "copilot"):
+        prefix = "/" if target == "claude" else ""
+        lines.append("可用技能 " + " ".join(prefix+n for n in sorted(sources)))
+    return "\n".join(lines)
+
+
+def sync_claude(write_text, project_root: Path, agents_text: str, skills: list[tuple[str, str, str]],
+                *, on_demand=False) -> None:
     """同步至 Claude Code: CLAUDE.md + .claude/commands/<skill>.md"""
     claude_md = project_root / "CLAUDE.md"
     skills_index = ""
-    if skills:
+    if skills and not on_demand:
         lines = ["\n## 可用斜杠命令与专项技能 (Slash Commands)", ""]
         for name, desc, _ in skills:
             lines.append(f"- `/{name}`: {desc}（详细规范见 `.claude/commands/{name}.md`）")

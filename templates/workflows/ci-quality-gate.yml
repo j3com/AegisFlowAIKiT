@@ -37,6 +37,8 @@ jobs:
           python-version: ${{ hashFiles('.python-version') == '' && '3.11' || '' }}
       - name: Verify the project handoff
         run: python -B scripts/context_check.py --strict --json
+      - name: Validate roadmap and feedback
+        run: python -B scripts/lifecycle.py check
       - name: Governance and event range
         run: python -B scripts/ci_check.py --github-event --export-risk
       - uses: actions/setup-node@v4

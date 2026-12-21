@@ -25,6 +25,8 @@ class Governance(unittest.TestCase):
                         GIT_COMMITTER_NAME="Lab", GIT_AUTHOR_EMAIL="lab@example.invalid",
                         GIT_COMMITTER_EMAIL="lab@example.invalid")
         self.exec(sys.executable, KIT/"init_ai_kit.py", "--stack", "general", "--all")
+        route = (self.root/"ROADMAP.md").read_text("utf8")
+        self.file("ROADMAP.md", route+"|1.0.0|REQ-1|TASK-3|verified|Smoke request returns HTTP 200|make.py|TEST-4|test_sample.py#test_case|\n")
         self.cfg = self.root/"deploy/config"
         self.out = self.root/".ai-output"
         self.dest = self.out/"releases/demo-1.0.0"

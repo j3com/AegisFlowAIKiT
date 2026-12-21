@@ -47,3 +47,5 @@ description: 跨会话交接与记忆同步技能。在完成阶段性功能、�
 【关键约束与避坑提示】
 - <列出本轮踩过的坑、不可修改的接口约定或已锁定的 UI/架构规范>
 ```
+
+已接入路线管理时，使用 $roadmap 核对 ROADMAP.md 与改进记录，按任务读取摘要。结束前同步验收证据，未通过的项不得标记 verified。发布前运行 python -B scripts/lifecycle.py check --release X.Y.Z。

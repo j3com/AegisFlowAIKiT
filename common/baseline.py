@@ -16,7 +16,7 @@ from common.git_ops import git, is_root
 NAME = "AegisFlowAIKiT"
 FILES = {
     ".gitignore", "LICENSE", "README.md", "README_AI_KIT.md", "REGISTRATION.md",
-    "VERSION", "专项验证配置.md", "版本说明.md", "doctor_release.py", "init_ai_kit.py",
+    "ROADMAP.md", "VERSION", "专项验证配置.md", "版本说明.md", "doctor_release.py", "init_ai_kit.py",
     "install_global_codex.py", "install_handover_skill.py", "install_ui_verify_skill.py",
     "manage_ai_kit.py", "sync_ai_rules.py",
 }

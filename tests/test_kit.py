@@ -137,7 +137,7 @@ class KitTest(unittest.TestCase):
         self.kit(INIT, "--stack", "general", "--all")
         rows = self.registration(False)
         self.assertEqual((rows[0]["registration"], rows[0]["covered"], rows[0]["required"]),
-                         ("partial", 12, 13))
+                         ("partial", 14, 15))
         self.assertTrue(any(r.get("path") == name and r["record"] == "unregistered"
                             and r["template"] == "different" for r in rows))
         args = (MANAGE, "--upgrade", "--backup")
@@ -156,7 +156,7 @@ class KitTest(unittest.TestCase):
         self.kit(INIT, "--stack", "general")
         name = "scripts/context_check.py"
         path = self.root/name
-        self.assertEqual(self.registration()[0]["required"], 13)
+        self.assertEqual(self.registration()[0]["required"], 15)
         original = path.read_bytes()
         path.write_bytes(original.replace(b"\n", b"\r\n"))
         self.assertEqual(self.registration()[1]["template"], "eol")
@@ -314,7 +314,7 @@ class KitTest(unittest.TestCase):
         (self.root/"README.md").write_bytes(b"local notes\n")
         rows = self.registration()
         self.assertEqual(rows[0]["status"], "WARN")
-        self.assertEqual(rows[0]["covered"], 13)
+        self.assertEqual(rows[0]["covered"], 15)
         name = "deploy/config/governance.json"
         path = self.root/name
         conf = json.loads(path.read_bytes())
@@ -495,7 +495,7 @@ class KitTest(unittest.TestCase):
         self.assertEqual((self.root/"AGENTS.md").read_bytes(), old)
         self.assertEqual(len(list((self.root/".ai-kit/backups").glob("*.json"))), 1)
         self.assertIn(".ui-audit/", (self.root/".gitignore").read_text())
-        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 25)
+        self.assertEqual(len(list(self.root.glob(".agents/skills/*/SKILL.md"))), 26)
 
     def test_global(self):
         home = self.root/"home"
@@ -504,7 +504,7 @@ class KitTest(unittest.TestCase):
         self.kit("install_global_codex")
         self.kit("install_handover_skill", "--scope", "global")
         self.kit("install_ui_verify_skill", "--scope", "global")
-        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 25)
+        self.assertEqual(len(list(home.glob("skills/*/SKILL.md"))), 26)
         self.assertIn(b"custom", (home/"AGENTS.md").read_bytes())
         self.kit(MANAGE, "--scope", "global", "--uninstall")
         self.assertEqual((home/"AGENTS.md").read_text(), "custom")
@@ -518,6 +518,239 @@ class KitTest(unittest.TestCase):
         file.write_text("more")
         self.kit(MANAGE, "--uninstall")
         self.assertEqual(file.read_text(), "more")
+
+    def test_sync_on_demand(self):
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all")
+        entries = {"CLAUDE.md":".claude/commands/roadmap.md",
+                   ".cursor/rules/project-rules.mdc":".cursor/rules/skill-roadmap.mdc",
+                   ".trae/rules/project_rules.md":".trae/rules/skill_roadmap.md",
+                   ".windsurfrules":".agents/skills/roadmap/SKILL.md",
+                   ".github/copilot-instructions.md":".agents/skills/roadmap/SKILL.md"}
+        def snapshot():
+            return {p:p.read_bytes() for p in self.root.rglob("*") if p.is_file() and "backups" not in p.parts}
+        original = snapshot()
+        self.assertIn(b"--fingerprints", original[self.root/".windsurfrules"])
+        args = ("--targets", "all", "--skill-mode", "on-demand")
+        self.kit(SYNC, *args, "--dry-run")
+        self.assertEqual(original, snapshot())
+        self.kit(SYNC, *args)
+        short = snapshot()
+        for name, location in entries.items():
+            body = short[self.root/name]
+            self.assertIn(original[self.root/"AGENTS.md"].strip(), body)
+            self.assertIn(location.encode(), body)
+            self.assertIn(b"--fingerprints", short[self.root/location])
+            self.assertNotIn(b"--fingerprints", body)
+        for name in (".windsurfrules", "CLAUDE.md"):
+            self.assertLess(len(short[self.root/name]), len(original[self.root/name]))
+        self.kit(SYNC, "--targets", "all")
+        self.kit(MANAGE, "--upgrade")
+        self.assertEqual(snapshot(), short)
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "default")
+        self.assertEqual(snapshot(), original)
+
+    def test_sync_mode_scope(self):
+        self.kit(INIT, *WEB)
+        self.kit(SYNC, "--targets", "all")
+        manifest = self.root/".ai-kit/manifest.json"
+        def modes():
+            return json.loads(manifest.read_bytes())["config"].get("on_demand_targets", [])
+        wind = self.root/".windsurfrules"
+        original = wind.read_bytes()
+        rows = self.kit(SYNC, "--targets", "windsurf", "--skill-mode", "on-demand", "--backup")
+        self.assertEqual(modes(), ["windsurf"])
+        self.assertNotEqual(wind.read_bytes(), original)
+        self.kit(MANAGE, "--restore", rows[-1]["message"].split()[-1])
+        self.assertEqual(modes(), [])
+        self.assertEqual(wind.read_bytes(), original)
+        self.kit(SYNC, "--targets", "windsurf", "copilot", "--skill-mode", "on-demand")
+        self.kit(SYNC, "--targets", "copilot", "--clean")
+        self.assertEqual(modes(), ["windsurf"])
+        self.assertFalse((self.root/".github/copilot-instructions.md").exists())
+        self.kit(SYNC, "--clean", "--skill-mode", "default", ok=False)
+        wind.write_bytes(b"personal")
+        self.kit(SYNC, "--targets", "windsurf", "--skill-mode", "default")
+        self.kit(SYNC, "--clean")
+        self.assertEqual(wind.read_bytes(), b"personal")
+        self.assertFalse(modes())
+
+    def test_sync_skill_sources(self):
+        external = self.root/"home/skills/code-review/SKILL.md"
+        external.parent.mkdir(parents=True)
+        external.write_bytes(b"---\nname: code-review\ndescription: private\n---\nprivate-global\n")
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "reuse")
+        route = self.root/".agents/skills/roadmap/SKILL.md"
+        content = route.read_bytes()
+        route.unlink()
+        warnings = self.kit(SYNC, "--targets", "all", "--dry-run")
+        self.assertTrue(any(x["status"]=="WARN" and "roadmap" in x["message"] for x in warnings))
+        args = ("--targets", "all", "--skill-mode", "on-demand")
+        warnings = self.kit(SYNC, *args)
+        self.assertTrue(any(x["status"]=="WARN" and "code-review" in x["message"] for x in warnings))
+        wind = self.root/".windsurfrules"
+        self.assertNotIn(b"private-global", wind.read_bytes())
+        self.assertNotIn(b"roadmap/SKILL.md", wind.read_bytes())
+        custom = route.parent.parent/"path-alias/SKILL.md"
+        custom.parent.mkdir()
+        custom.write_bytes(content)
+        self.kit(SYNC, *args)
+        self.assertIn(b".agents/skills/path-alias/SKILL.md", wind.read_bytes())
+        self.assertIn(b".claude/commands/roadmap.md", (self.root/"CLAUDE.md").read_bytes())
+        before = wind.read_bytes()
+        route.write_bytes(content)
+        self.kit(SYNC, *args, ok=False)
+        self.assertEqual(wind.read_bytes(), before)
+
+    def test_check_project_materials(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "claude", "--skill-mode", "on-demand")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: full project")
+        self.kit(SYNC, "--check-project")
+        names = ("AGENTS.md", "CONTEXT.md", "TASK_INDEX.md", "TASK_CONTEXT.md",
+                 "ARCHITECTURE.md", "ROADMAP.md", "LIFECYCLE.md",
+                 "scripts/lifecycle.py", "scripts/context_check.py", "scripts/portfolio.py")
+        for name in names:
+            with self.subTest(path=name):
+                path = self.root/name
+                raw = path.read_bytes()
+                path.unlink()
+                rows = self.kit(SYNC, "--check-project", ok=False)
+                self.assertIn(name, str(rows))
+                self.assertFalse(path.exists())
+                path.write_bytes(raw)
+        self.git("rm", "--cached", "ARCHITECTURE.md", "LIFECYCLE.md")
+        self.git("commit", "-qm", "test: omit two documents")
+        self.kit(SYNC, "--check-shared", "--targets", "claude")
+        rows = self.kit(SYNC, "--check-project", ok=False)
+        for name in ("ARCHITECTURE.md", "LIFECYCLE.md"):
+            self.assertIn(name, str(rows))
+
+    def test_check_project_checkout(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all")
+        script = self.root/"scripts/lifecycle.py"
+        script.write_bytes(b"from pathlib import Path\nPath('unexpected').touch()\n")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: shared material")
+        copy = self.root/"consumer"
+        self.git("clone", "--quiet", "--local", ".", str(copy))
+        def verify(ok=True):
+            def inventory():
+                return {p:p.read_bytes() for p in copy.rglob("*") if p.is_file() and ".git" not in p.parts}
+            before = inventory()
+            rows = self.kit(SYNC, "--project-root", copy, "--check-project", ok=ok)
+            self.assertEqual(inventory(), before)
+            self.assertEqual(rows[-1]["status"], "PASS" if ok else "FAIL")
+            return str(rows)
+        self.assertFalse((copy/".ai-kit").exists())
+        self.assertIn(self.git("rev-parse", "HEAD"), verify())
+        doc = copy/"LIFECYCLE.md"
+        raw = doc.read_bytes().replace(b"\r\n", b"\n")
+        doc.write_bytes(raw.replace(b"\n", b"\r\n"))
+        verify()
+        doc.write_bytes(raw + b"private-change\n")
+        self.assertIn(doc.name, verify(False))
+        self.git("-C", str(copy), "add", doc.name)
+        self.assertNotIn("private-change", verify(False))
+        self.assertFalse((copy/".ai-kit").exists())
+
+    def test_check_project_index(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: project materials")
+        doc = self.root/"LIFECYCLE.md"
+        raw = doc.read_bytes()
+        with self.subTest("mixed line endings"):
+            doc.write_bytes(raw.replace(b"\n", b"\r\n", 1))
+            self.assertIn(doc.name, str(self.kit(SYNC, "--check-project", ok=False)))
+        doc.write_bytes(raw + b"staged-only\n")
+        self.git("add", doc.name)
+        doc.write_bytes(raw)
+        index = self.git("ls-files", "-s")
+        with self.subTest("staged only"):
+            rows = self.kit(SYNC, "--check-project", ok=False)
+            self.assertIn("暂存", str(rows))
+            self.assertNotIn("staged-only", str(rows))
+            self.assertEqual(self.git("ls-files", "-s"), index)
+        self.git("add", doc.name)
+        (self.root/"unrelated").write_bytes(b"change")
+        self.git("add", "unrelated")
+        self.kit(SYNC, "--check-project")
+
+    def test_check_project_boundaries(self):
+        self.seed()
+        self.assertIn("ROADMAP.md", str(self.kit(SYNC, "--check-project", ok=False)))
+        self.assertFalse((self.root/".ai-kit").exists())
+        self.kit(INIT, "--stack", "general", "--all")
+        (self.root/"LIFECYCLE.md").write_bytes(b"\xef\xbb\xbf \t\n")
+        (self.root/"ARCHITECTURE.md").write_bytes(b"\xff")
+        (self.root/"scripts/portfolio.py").write_bytes(b"x\x00")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: invalid text")
+        rows = self.kit(SYNC, "--check-project", "--dry-run", ok=False)
+        for name in ("LIFECYCLE.md", "ARCHITECTURE.md", "scripts/portfolio.py"):
+            self.assertIn(name, str(rows))
+        for args in [("--clean",), ("--backup",), ("--force",), ("--targets", "all"),
+                     ("--skill-mode", "on-demand"), ("--check-shared",)]:
+            rows = self.kit(SYNC, "--check-project", *args, ok=False)
+            self.assertIn("--check-project", str(rows))
+        self.assertEqual(self.git("status", "--porcelain"), "")
+
+    def test_sync_shared_commit(self):
+        self.seed()
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "on-demand")
+        def inventory():
+            return {p:p.read_bytes() for p in self.root.rglob("*") if p.is_file() and ".git" not in p.parts}
+        def verify(target, ok):
+            before = inventory()
+            result = self.kit(SYNC, "--check-shared", "--targets", target, ok=ok)
+            self.assertEqual(inventory(), before)
+            return result
+        self.git("add", ".")
+        verify("all", False)  # staged files are not in HEAD
+        self.git("commit", "-qm", "test: shared rules")
+        rows = verify("all", True)
+        self.assertIn(self.git("rev-parse", "HEAD"), rows[-1]["message"])
+        path = self.root/".agents/skills/roadmap/SKILL.md"
+        path.write_bytes(path.read_bytes().replace(b"\n", b"\r\n"))
+        verify("windsurf", True)
+        path.write_bytes(path.read_bytes()+b"\nlocal adjustment\n")
+        rows = verify("copilot", False)
+        self.assertIn("roadmap/SKILL.md", str(rows))
+        self.assertNotIn("local adjustment", str(rows))
+        self.kit(SYNC, "--check-shared", "--clean", ok=False)
+        self.kit(SYNC, "--check-shared", "--backup", ok=False)
+        self.kit(SYNC, "--check-shared", "--force", ok=False)
+
+    def test_sync_shared_ignored(self):
+        self.seed()
+        (self.root/".gitignore").write_bytes(b".agents/\n")
+        self.kit(INIT, "--stack", "general", "--all", "--skill-policy", "local")
+        self.kit(SYNC, "--targets", "all", "--skill-mode", "on-demand")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: omit local skill files")
+        self.kit(SYNC, "--check-shared", "--targets", "claude", "cursor", "trae")
+        for target in ("windsurf", "copilot"):
+            rows = self.kit(SYNC, "--check-shared", "--targets", target, ok=False)
+            self.assertIn("roadmap/SKILL.md", str(rows))
+        self.assertEqual(self.git("status","--porcelain"), "")
+        entry = self.root/".claude/commands/roadmap.md"
+        entry.write_bytes(b"personal copy")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: preserve a custom command")
+        self.kit(SYNC, "--check-shared", "--targets", "claude", ok=False)
+        self.assertEqual(entry.read_bytes(), b"personal copy")
+        (self.root/".agents/skills/strict-engineering/SKILL.md").unlink()
+        self.kit(SYNC, "--targets", "cursor")
+        self.git("add", ".")
+        self.git("commit", "-qm", "test: remove required skill")
+        rows = self.kit(SYNC, "--check-shared", "--targets", "cursor", ok=False)
+        self.assertIn("strict-engineering", str(rows))
 
     def test_sync(self):
         self.kit(INIT, *WEB)

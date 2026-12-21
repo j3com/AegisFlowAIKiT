@@ -220,13 +220,24 @@ class Distribution(unittest.TestCase):
     def test_distinct_versions_coexist(self):
         for version in ("0.0.1", "0.0.2"):
             (self.root / "VERSION").write_bytes(version.encode("ascii"))
-            pub.git(self.root, "commit", "-qm", "test: fixture " + version, "--", "VERSION")
+            route = self.root / "ROADMAP.md"
+            route.write_text(route.read_text("utf8").replace("|7.0.0|", "|"+version+"|").replace("|0.0.1|", "|"+version+"|"), encoding="utf8")
+            pub.git(self.root, "commit", "-qm", "test: fixture " + version, "--", "VERSION", "ROADMAP.md")
             self.approved()
             target = pub.run(self.root, "publish")
             self.assertEqual(target, self.dist / ("AegisFlowAIKiT-v" + version))
             pub.run(self.root, "verify")
         self.assertEqual((self.dist / "AegisFlowAIKiT-v0.0.1" / "VERSION").read_bytes(), b"0.0.1")
         self.assertEqual(len(list(self.dist.iterdir())), 2)
+
+    def test_roadmap_omission(self):
+        route = self.root / "ROADMAP.md"
+        route.write_text("\n".join(route.read_text("utf8").splitlines()[:-1])+"\n", encoding="utf8")
+        pub.git(self.root, "commit", "-qm", "test: omitted route", "--", "ROADMAP.md")
+        self.approved()
+        with self.assertRaisesRegex(ValueError, "路线"):
+            pub.run(self.root, "publish")
+        self.assertFalse(self.dist.exists())
 
     def test_dirty_and_invalid_version(self):
         (self.root / "VERSION").write_text("../unexpected")

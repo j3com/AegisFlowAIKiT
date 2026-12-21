@@ -8,4 +8,5 @@
 - `main` 保留最新已确认的基准版。开发和候选使用独立分支。发布目录、合并到 main、切换本机默认基线是独立操作，执行前分别核实范围和授权。
 - 保留用户手改。只在临时项目中验证初始化、升级和恢复，隔离 CODEX_HOME 与 Git 配置。未经授权不改真实全局、业务仓库或远端，不触发外部 CI。不检查 ZIP。
 - 脚本修改后按 [测试说明](README_AI_KIT.md) 启用原生钩子和浏览器，运行 `python -B -X utf8 tests/run_without_archives.py`。发布工具另跑 `python -B -X utf8 tools/test_publish_dist.py`。报告失败和跳过项。
+- 用 [路线技能](templates/skills/roadmap.md) 维护 [ROADMAP.md](ROADMAP.md)。先用 python -B templates/lifecycle.py brief 定位任务，检查用 python -B templates/lifecycle.py check --release current。摘要只辅助定位，根文档和授权要求保持有效。
 - 阶段结束同步上下文和任务索引，在 [当前交接](TASK_CONTEXT.md) 保留一个下一步。发布结果与安装、验收分开记录。

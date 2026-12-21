@@ -10,7 +10,7 @@ from common.profiles import compose, enrich, examples
 from common.governance import ADDITIONS, MODES, UI, seed, discover
 
 TEMPLATES = KIT / "templates"
-EXTRA = ("project-audit", "task-plan", "regression-check", "release-check",
+EXTRA = ("roadmap", "project-audit", "task-plan", "regression-check", "release-check",
          "release-build", "deploy", "deploy-verify", "delivery", *ADDITIONS)
 TARGETS = ("claude", "cursor", "trae", "windsurf", "copilot")
 DEFAULTS = TARGETS[:3]
@@ -42,7 +42,7 @@ def docset(stack, profile, theme):
         "README.md": f"""# 项目工程说明
 
 技术栈 {tech}，附加规范 {profile or '无'}，主题 {theme if stack in ('android','web') else '不适用'}。
-先阅读 AGENTS.md、TASK_INDEX.md 和 TASK_CONTEXT.md。
+先读 AGENTS.md，运行 python -B scripts/lifecycle.py brief，核对 ROADMAP.md、TASK_INDEX.md 和 TASK_CONTEXT.md。
 在 Git 根目录用 python scripts/install-git-hooks.py 启用本地检查。
 运行 python scripts/verify.py，核对 VERIFICATION_CHEATSHEET.md 和 CI 环境。""",
         "ARCHITECTURE.md": f"""# 系统架构
@@ -55,6 +55,8 @@ def docset(stack, profile, theme):
         "CONTEXT.md": "# 项目上下文\n\n<!-- handoff-phase: source -->\n\n## 当前目标\n建立可验证的工程基线。\n\n## 已确认决策与约束\n\n## 入口与依赖",
         "TASK_CONTEXT.md": "# 当前任务\n\n## 进行中\n- [ ] TASK-1 核实项目构建与测试命令\n\n## 已验证与未验证\n\n## 阻塞及下一步",
         "TASK_INDEX.md": "# 任务索引\n\n|编号|目标|状态|详情与证据|\n|---|---|---|---|\n|TASK-1|核实项目构建与测试命令|待执行|[验证说明](VERIFICATION_CHEATSHEET.md)|\n",
+        "ROADMAP.md": template("roadmap.md"),
+        "LIFECYCLE.md": template("LIFECYCLE.md"),
         "CHANGELOG.md": "# Changelog\n",
         "VERIFICATION_CHEATSHEET.md": f"""# {tech} 验证
 
@@ -77,6 +79,8 @@ def gate_assets(stack, keys):
         ".githooks/pre-commit": template("hook.sh"),
         ".githooks/check.py": template("check.py"),
         "scripts/install-git-hooks.py": template("install-git-hooks.py"),
+        "scripts/lifecycle.py": template("lifecycle.py"),
+        "scripts/portfolio.py": template("portfolio.py"),
         "scripts/ci_check.py": template("ci_check.py"),
         "scripts/context_check.py": template("context_check.py"),
         "scripts/verify.py": template("verify.py").replace("__STACK__", stack),
@@ -126,15 +130,11 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
         if name:
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
-## 任务与验证
-读取 TASK_INDEX.md 和当前任务详情。用 $task-plan 拆解任务，$project-audit 检查完整性，
-$regression-check 核查回归，$release-check 预检发版。任务结束前更新索引、证据和未验证范围。
-跨模块变更用 $change-impact 核对影响范围，交接前用 $context-check 检查任务状态与下一步。
+## 流程
+先运行 python -B scripts/lifecycle.py brief，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开专项材料，强制检查照常执行。
+$task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
 
-## 正式构建、实施与交付
-阅读 deploy/README_DEPLOY.md。$release-build 构建并核对版本与摘要，$deploy 生成或执行实施计划，
-$deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户交付内容。
-部署前确认授权范围、具体环境、恢复条件和数据保留策略。真实动作、数据库迁移和外部发布需要单独核实。
+发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。
 """
     rules += f"\n## 项目治理与界面场景\n治理强度 {governance}，界面类型 {ui_profile}。{UI[ui_profile]}\n"
     rules += template("conduct.md")
@@ -159,6 +159,10 @@ $deploy-verify 检查安装与服务状态，$delivery 归档经审核的客户�
     else:
         asset(plan, "AGENTS.md", rules, "project")
     docs = docset(stack, profile, theme)
+    from templates.lifecycle import HEADER
+    original = plan.get("ROADMAP.md")
+    if original is not None and HEADER.encode() not in original:
+        plan.log("WARN", "保留既有 ROADMAP.md，请独立备份并参照 LIFECYCLE.md 迁移，合并前运行 lifecycle.py check")
     if vue:
         docs = {p: text.replace(ui.STACKS[stack], tech) for p, text in docs.items()}
     strict = enrich(plan, docs, sections, template("skills/strict-engineering.md"))
@@ -219,7 +223,7 @@ def warn_handoff(plan, assets):
     """Check the proposed project state with the trusted kit, never the project's Python."""
     from templates import context_check
 
-    for rel in ("scripts/context_check.py", ".github/workflows/ci-quality-gate.yml"):
+    for rel in ("scripts/lifecycle.py", "scripts/portfolio.py", "scripts/context_check.py", ".github/workflows/ci-quality-gate.yml"):
         expected = (assets[rel].rstrip() + "\n").encode("utf-8")
         if rel not in plan.files:
             plan.log("WARN", f"{rel} 未登记，未纳入项目快照，请独立备份并核对 --strict 交接步骤")
@@ -285,9 +289,23 @@ def install(args, name):
     return rows
 
 
-def distribute(plan, targets, clean=False):
+def distribute(plan, targets, clean=False, *, skill_mode=None, check_shared=False):
     if not set(targets).issubset(TARGETS):
         raise ValueError("不支持的同步目标")
+    saved = plan.config.get("on_demand_targets", [])
+    if not isinstance(saved, list) or not all(t in TARGETS for t in saved):
+        raise ValueError("无效的按需同步目标")
+    if skill_mode not in (None, "default", "on-demand"):
+        raise ValueError("无效的技能同步模式")
+    enabled = set(saved)
+    if clean or skill_mode == "default":
+        enabled.difference_update(targets)
+    elif skill_mode == "on-demand":
+        enabled.update(targets)
+    if enabled:
+        plan.config["on_demand_targets"] = sorted(enabled)
+    else:
+        plan.config.pop("on_demand_targets", None)
     if clean:
         plan.remove({"sync-" + t for t in targets})
         plan.config["targets"] = sorted(set(plan.config.get("targets", [])) - set(targets))
@@ -296,20 +314,36 @@ def distribute(plan, targets, clean=False):
     if not agents:
         raise ValueError("请先初始化 AGENTS.md")
     skills = []
+    sources = {}
     folder = safe(plan.root, ".agents/skills")
     paths = {p.relative_to(plan.root).as_posix() for p in folder.glob("*/SKILL.md")}
     paths.update(p for p in plan.pending if p.startswith(".agents/skills/") and plan.pending[p])
     for rel in sorted(paths):
         path = safe(plan.root, rel)
-        skills.append(sync.parse_skill_md(path, plan.get(rel).decode("utf-8-sig")))
+        skill = sync.parse_skill_md(path, plan.get(rel).decode("utf-8-sig"))
+        skills.append(skill)
+        name, _, body = skill
+        if body:
+            sources[name] = rel
+        else:
+            plan.log("WARN", f"技能 {name} 的正文为空，请核对项目技能")
     names = [name.casefold().replace("-", "_") for name, _, _ in skills]
-    if "project" in plan.config:
-        missing = [k for k in ADDITIONS if k.replace("-", "_") not in names]
+    if "project" in plan.config or check_shared:
+        required = set(EXTRA) | {"strict-engineering"}
+        optional = {"ui-designer", "ui-verify", "handover"}
+        mentioned = set(re.findall(r"\$([a-z][a-z0-9_-]*)", agents.decode("utf-8-sig")))
+        required.update(optional & mentioned)
+        missing = sorted(required - sources.keys())
         if missing:
             plan.log("WARN", "以下技能仅在用户环境可用或缺失，未分发 " + ", ".join(missing)
                      + "。跨机使用请预览 init_ai_kit.py --skill-policy local 并重新同步")
+    elif "roadmap" not in sources and enabled.intersection(targets):
+        plan.log("WARN", "缺少本地 roadmap 技能")
     if len(set(names)) != len(names):
         raise ValueError("存在重复或规范化后冲突的技能名称")
+    expected = {"AGENTS.md": agents}
+    if check_shared and {"windsurf", "copilot"}.intersection(targets):
+        expected.update({rel:plan.get(rel) for rel in sources.values()})
     for target in targets:
         owner = "sync-" + target
         outputs = {}
@@ -317,12 +351,24 @@ def distribute(plan, targets, clean=False):
         def emit(path, content):
             outputs[path.relative_to(plan.root).as_posix()] = content
 
-        params = (emit, plan.root, agents.decode("utf-8-sig"))
-        if target == "copilot":
+        text = agents.decode("utf-8-sig")
+        if target in enabled:
+            text = text.rstrip() + "\n" + sync.skill_guide(target, sources)
+        params = (emit, plan.root, text)
+        if target == "claude":
+            sync.sync_claude(*params, skills, on_demand=target in enabled)
+        elif target == "windsurf" and target in enabled:
+            sync.sync_windsurf(*params, [])
+        elif target == "copilot":
             sync.sync_copilot(*params)
         else:
             getattr(sync, "sync_" + target)(*params, skills)
-        for rel, content in outputs.items():
-            plan.put(rel, content, owner)
-        plan.remove({owner}, keep=outputs)
+        if check_shared:
+            expected.update({rel:(content.rstrip() + "\n").encode() for rel, content in outputs.items()})
+        else:
+            for rel, content in outputs.items():
+                plan.put(rel, content, owner)
+            plan.remove({owner}, keep=outputs)
+    if check_shared:
+        return expected
     plan.config["targets"] = sorted(set(plan.config.get("targets", [])) | set(targets))

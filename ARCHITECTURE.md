@@ -72,3 +72,7 @@ common/kit.py 提供初始索引和交接。templates/context_check.py 同时供
 ## v6.0.1 登记与预览
 
 安装和登记共用 common/kit.py 的 gate_assets。完整项目新增检查器为第 13 个关键路径。manage_ai_kit.py 在合并组件与同步计划后，交给套件自带的 templates/context_check.py 只读检查。待写入的根文档和链接目标优先采用内存中的计划。此时不运行项目脚本。诊断、升级告警和真实 CI 各自独立。见[登记说明](REGISTRATION.md)。
+
+## 版本路线与反馈
+
+templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfolio.py 处理本地仓库及离线报告。项目接入由 common/kit.py 分发到 scripts。套件维护者直接调用模板入口。路线是承诺，任务索引管理执行，追溯清单与正式审批约束交付。brief 不运行项目脚本，select 不改变门禁。反馈由项目负责人独立审核，仅保留必要证据。详见[路线协议](templates/LIFECYCLE.md)。

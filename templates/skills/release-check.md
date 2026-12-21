@@ -17,3 +17,5 @@ description: 检查发版条件和验证证据。
 ## v6 交接复核
 
 在已接入 v6 的可信项目中，发布前运行 python -B scripts/context_check.py --strict --json 并对照目标版本。不要提前声明发布完成。发布后从独立受信来源取得版本、正式提交和报告 SHA-256，使用 --expect-phase released、--expect-version、--expect-commit 和 --expect-evidence-sha256 复核。套件维护仓库用 templates/context_check.py。仅源码交接不能代替实际制品核验。
+
+已接入路线管理时，使用 $roadmap 核对 ROADMAP.md 与改进记录，按任务读取摘要。结束前同步验收证据，未通过的项不得标记 verified。发布前运行 python -B scripts/lifecycle.py check --release X.Y.Z。

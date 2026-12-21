@@ -4,7 +4,21 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-601B 候选复核 | 待执行 | [验证记录](docs/verification/KIT-601.md) |
+| KIT-700N 候选托管验证 | 阻塞 | [任务](docs/tasks/KIT-700N.md) |
+| KIT-700M 生产审批记录缺失 | 已完成 | [审查](docs/verification/KIT-700M-review.md) · [验证](docs/verification/KIT-700L.md) |
+| KIT-700L 候选发布前的本地独立复核 | 已完成 | [归档](docs/archive/KIT-700L.md) · [清单](docs/verification/KIT-700L-checklist.md) |
+| KIT-700K 暂存区与换行边界 | 本地完成 | [验证](docs/verification/KIT-700I.md) |
+| KIT-700J 改进记录的独立预期 | 本地完成 | [决策](docs/decisions/ADR-700I.md) · [验证](docs/verification/KIT-700I.md) |
+| KIT-700I 完整项目的共享资料预检 | 本地完成 | [归档](docs/archive/KIT-700I.md) · [验证](docs/verification/KIT-700I.md) |
+| KIT-700H 干净检出后的团队接入复核 | 本地完成 | [记录](docs/archive/KIT-700H.md) |
+| KIT-700G 团队共享核对 | 本地完成 | [验证](docs/verification/KIT-700F.md) |
+| KIT-700F 多工具技能按需读取 | 本地完成 | [归档](docs/archive/KIT-700F.md) · [验证](docs/verification/KIT-700F.md) |
+| KIT-700E 模块规则复用验证 | 本地完成 | [记录](docs/verification/KIT-700E.md) · [归档](docs/archive/KIT-700E.md) |
+| KIT-700D 多模块续接边界 | 本地完成 | [隔离核对](docs/archive/KIT-700D.md) |
+| KIT-700C 同口径效率评估 | 本地完成，真实收益未知 | [结果](docs/verification/KIT-700C.md) · [归档](docs/archive/KIT-700C.md) |
+| KIT-700B 独立复核 | 本地完成 | [记录](docs/verification/KIT-700B.md) |
+| KIT-700 路线、效率及反馈 | 本地实现 | [路线](ROADMAP.md) · [验证](docs/archive/KIT-700.md) |
+| KIT-601B 候选复核 | 已完成 | [验证记录](docs/verification/KIT-601.md) |
 | KIT-601 登记与迁移提示 | 本地候选 | [任务](docs/archive/KIT-601.md) |
 | KIT-600G 分步迁移检查 | 已完成 | [发现与修订](docs/archive/KIT-601.md) |
 | KIT-600F 发布依据复核 | 已完成 | [PR #11](https://github.com/j3com/AegisFlowAIKiT/pull/11) |
