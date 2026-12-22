@@ -8,7 +8,7 @@
 
 从 v7.3.1 升级时，在隔离副本保全原件和手改。先用新管理器执行 `--scope project --upgrade --backup --dry-run`，核对后去掉 `--dry-run`，保存快照号。用 `--scope project --registration` 复查登记，核对 scripts/context_check.py、scripts/lifecycle.py、LIFECYCLE.md 和 roadmap 技能。旧检查器配新计划器会报告 handoff_upgrade_required。手改保留的旧计划器仍可能接受原命令却遗漏任务卡，须先合并手改、复核实际文件。不要仅凭清单版本判断升级成功。
 
-read-plan 参数、正常输出及预算不变。丢弃旧指纹，首次读取完整材料。自动必读仅覆盖当前索引行在 docs/tasks 下直接链接的本地 Markdown 卡及目录规则。额外审批和其他资料仍要列入 required。状态冲突、空状态、阻塞缺恢复条件、链接缺失或不安全时停止。严格交接会核查全部索引，历史坏链也需处理。仅缺阶段标记时只可完整读取，先补交接再过严格检查。阻塞任务即使写明恢复条件也只可完整读取，须实际解除阻塞后再执行。先运行 context_check.py --strict --json 和 lifecycle.py status --require-contracts，核实权限与原件。
+read-plan 参数、正常输出及预算不变。丢弃旧指纹，首次读取完整材料。自动必读仅覆盖当前索引行在 docs/tasks 下直接链接的本地 Markdown 卡及目录规则。额外审批和其他资料仍要列入 required。状态冲突、空状态、阻塞缺恢复条件、链接缺失或不安全时停止。检查器也会核对重复声明、转义竖线、空恢复条件和指向目录的任务卡，拒绝 .svn 私有路径。恢复条件应在同一行、同一单元格写明。严格交接会核查全部索引，历史坏链也需处理。仅缺阶段标记时只可完整读取，先补交接再过严格检查。阻塞任务即使写明恢复条件也只可完整读取，须实际解除阻塞后再执行。先运行 context_check.py --strict --json 和 lifecycle.py status --require-contracts，核实权限与原件。
 
 回退前保全后续改动。在副本预览 `--scope project --restore 快照号 --dry-run`，确认后移除 `--dry-run` 并逐项核对。旧版停用复用，手工打开任务卡和各级规则，检查状态与审批。仅克隆候选不会改变已安装环境。
 

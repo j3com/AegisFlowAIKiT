@@ -1090,6 +1090,46 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "status_mismatch"):
             lc.read_plan(self.root, request)
 
+    def test_read_plan_status_boundaries(self):
+        request = self.reading_request()
+        header = "|任务|说明|状态|\n"
+        for desc, state, reason in ((r"x\|y", "", "missing_status"),
+                                    (r"x\|y", "blocked", "no_resume"),
+                                    (r"x\|y", "done", "closed_task"),
+                                    ("恢复条件： ", "blocked", "no_resume")):
+            with self.subTest(desc=desc, state=state):
+                self.write("TASK_INDEX.md", header+f"|TASK-1|{desc}|{state}|")
+                with self.assertRaisesRegex(ValueError, reason):
+                    lc.read_plan(self.root, request)
+        for state, body, reason in (("blocked", "resume_when:\nstatus: blocked", "no_resume"),
+                                    ("active", "status: active\n状态：done", "status_mismatch"),
+                                    ("active", "状态：\n正文", "missing_status")):
+            with self.subTest(body=body):
+                self.write("TASK_INDEX.md", header+f"|TASK-1|[card](docs/tasks/one.md)|{state}|")
+                self.write("docs/tasks/one.md", body)
+                with self.assertRaisesRegex(ValueError, reason):
+                    lc.read_plan(self.root, request)
+        self.write("TASK_INDEX.md", header+r"|TASK-1|x\|y 恢复条件：收到确认|blocked|")
+        first = lc.read_plan(self.root, request)
+        warm = dict(request, since=first["fingerprint"], same_session=True)
+        self.assertEqual(lc.read_plan(self.root, warm)["mode"], "full")
+
+    def test_read_plan_aliases(self):
+        request = self.reading_request()
+        card, alias = "docs/tasks/card.md", "docs/tasks/CARD.md"
+        self.write(card, "status: active")
+        shared = (self.root/alias).exists()
+        if not shared:
+            self.write(alias, "second card")
+        self.write("TASK_INDEX.md", f"|TASK-1|[a]({card}) [b]({alias})|active|")
+        request["optional"].append(alias)
+        first = lc.read_plan(self.root, request)
+        warm = lc.read_plan(self.root, dict(request, since=first["fingerprint"], same_session=True))
+        self.assertEqual(warm["mode"], "targeted")
+        for plan in (first, warm):
+            self.assertEqual(sum(name.lower() == card for name in plan["read"]), 1 if shared else 2)
+        self.assertEqual(warm["full_chars"]-warm["read_chars"], len("optional"))
+
     def test_read_plan_task_cards(self):
         request = self.reading_request()
         card = "docs/tasks/one.md"

@@ -42,6 +42,22 @@ def markdown(path):
     return outside_fences(path.read_text(encoding="utf-8-sig"))
 
 
+def index_cells(line):
+    """Split a leading-pipe Markdown row without shifting status on escaped pipes."""
+    cells = []
+    start = 1
+    escaped = False
+    line = line.strip()
+    for pos, char in enumerate(line[1:], 1):
+        if char == "|" and not escaped:
+            cells.append(line[start:pos].strip())
+            start = pos + 1
+        escaped = char == "\\" and not escaped
+    if start < len(line):
+        cells.append(line[start:].strip())
+    return cells or [""]
+
+
 def outside_fences(text):
     # Ignore code examples, including example handoff cards.
     lines = []
@@ -214,7 +230,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
         for line in text.splitlines():
             key = None
             if path == index and line.strip().startswith("|"):
-                cells = [x.strip() for x in line.strip().strip("|").split("|")]
+                cells = index_cells(line)
                 match = TASK.search(cells[0])
                 if not match:
                     for col, label in enumerate(cells[1:], start=1):
@@ -233,16 +249,17 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
 
     for key, (state, line) in tasks.items():
         details = {p: document(p) for p in sorted(set(read_details.get(key, [])))}
-        if state in BLOCKED and not re.search(r"(?:解除条件|恢复条件|resume_when)\s*[:：]\s*\S",
+        if state in BLOCKED and not re.search(r"(?:解除条件|恢复条件|(?<!\w)resume_when)[ \t]*[:：][ \t]*[^\s|]",
                                               "\n".join([line, *details.values()]), re.I):
             issue("no_resume", index, key)
         for ref, detail in details.items():
             for item in detail.splitlines():
                 links(ref, item)
-            status = re.search(r"(?mi)^\s*(?:状态|status)\s*[:：]\s*([^\n]+)", detail)
-            if status:
-                actual = status[1].strip().casefold()
-                if (state in CLOSED) != (actual in CLOSED) or (state in BLOCKED) != (actual in BLOCKED):
+            for value in re.findall(r"(?mi)^[ \t]*(?:状态|status)[ \t]*[:：](.*)$", detail):
+                actual = value.strip().casefold()
+                if not actual:
+                    issue("missing_status", ref, key)
+                elif (state in CLOSED) != (actual in CLOSED) or (state in BLOCKED) != (actual in BLOCKED):
                     issue("status_mismatch", ref, key)
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", documents.get(current, ""))
     if len(focus) != 1:
@@ -290,7 +307,8 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
     if reading:
         # Only the active index row contributes reading obligations. Do not follow nested links.
         result["blocked"] = active is not None and tasks[active][0] in BLOCKED
-        result["cards"] = sorted({p.relative_to(root).as_posix() for p in read_details.get(active, [])})
+        result["cards"] = sorted({p.resolve().relative_to(root.resolve()).as_posix()
+                                  for p in read_details.get(active, [])})
     return result
 
 

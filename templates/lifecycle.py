@@ -215,6 +215,7 @@ def brief(root, task, budget, since):
         from . import context_check as context
     else:
         import context_check as context
+    need(hasattr(context, "index_cells"), "handoff_upgrade_required")
     current = context.outside_fences(docs["TASK_CONTEXT"])
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", current)
     need(len(focus) == 1, "focus_count")
@@ -227,7 +228,7 @@ def brief(root, task, budget, since):
     for line in context.outside_fences(docs["TASK_INDEX"]).splitlines():
         if not line.strip().startswith("|"):
             continue
-        cells = [x.strip() for x in line.strip().strip("|").split("|")]
+        cells = context.index_cells(line)
         match = context.TASK.search(cells[0])
         if not match:
             column = next((i for i, label in enumerate(cells) if label.casefold() in ("状态", "status")), column)
@@ -500,6 +501,11 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
             rule = "/".join(parts[:i]+["AGENTS.md"])
             if path(root, rule).exists():
                 required.add(rule)
+    # Validate spellings before resolving aliases. On Windows resolve returns on-disk case.
+    if sys.platform == "win32":
+        origin = root.resolve()
+        required = {(root/name).resolve().relative_to(origin).as_posix() for name in required}
+        optional = {(root/name).resolve().relative_to(origin).as_posix() for name in optional}
     all_files = sorted(required | optional)
     sizes, hashes = {}, {}
     for name in all_files:
