@@ -14,3 +14,5 @@ test_recovery_upgrade_preserves_edits PASS
 test_candidate_trace PASS
 
 本记录只描述本地专项，完整回归、托管验证和业务恢复另计。
+
+复审前恢复专项再次通过 4 项，补测超微秒非零尾数、负半秒偏移、无效偏移分钟和无损尾零。

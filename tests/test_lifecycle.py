@@ -521,32 +521,42 @@ class Lifecycle(unittest.TestCase):
                                ("checkpoint", fixed.replace(tzinfo=None))]:
                 with self.subTest(field=key), self.assertRaisesRegex(ValueError, "drill_time"):
                     p.recovery(self.root, {**data, key: value.isoformat()})
+            for suffix in (".0000001+00:00", ",00000001+00:00", "-00:00:00.5", "+00:60"):
+                with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, "drill_time"):
+                    stamp = ("2026-12-21T01:00:00" if suffix == "+00:60" else "2026-12-21T00:00:00") + suffix
+                    ref = self.write("precision.json", dict(receipt, restored=stamp))
+                    p.recovery(self.root, dict(data, restored=stamp, receipt=ref))
+            stamp = "2026-12-21T00:00:00.000000000+00:00"
+            ref = self.write("precision.json", dict(receipt, restored=stamp))
+            self.assertEqual(p.recovery(self.root, dict(data, restored=stamp, receipt=ref))["rto"], 60)
             receipt["restored"] = receipt["restored"].replace("+00:00", "Z")
             with self.assertRaisesRegex(ValueError, "site_receipt"):
                 p.recovery(self.root, dict(data, receipt=self.write("receipt.json", receipt)))
 
     def test_recovery_purpose(self):
         data, receipt = self.recovery_case(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
-        for a in ({}, {"purpose": "completed"}):
-            for b in ({}, {"purpose": "completed"}):
-                ref = self.write("receipt.json", {**receipt, **b})
-                self.assertEqual(p.recovery(self.root, dict(data, receipt=ref, **a))["checked"], "records_only")
+        for request_fields in ({}, {"purpose": "completed"}):
+            for receipt_fields in ({}, {"purpose": "completed"}):
+                ref = self.write("receipt.json", {**receipt, **receipt_fields})
+                self.assertEqual(p.recovery(self.root, dict(data, receipt=ref, **request_fields))["checked"], "records_only")
         for value in ("plan", "unknown", "Completed", "completed ", "", None, 1, False, [], {}):
-            for a, b in [(value, "completed"), ("completed", value), (value, value)]:
-                with self.subTest(request=a, receipt=b), self.assertRaisesRegex(ValueError, "recovery_purpose"):
-                    ref = self.write("receipt.json", dict(receipt, purpose=b))
-                    p.recovery(self.root, dict(data, purpose=a, receipt=ref))
+            for request_use, receipt_use in [(value, "completed"), ("completed", value), (value, value)]:
+                with self.subTest(request=request_use, receipt=receipt_use):
+                    ref = self.write("receipt.json", dict(receipt, purpose=receipt_use))
+                    with self.assertRaisesRegex(ValueError, "recovery_purpose"):
+                        p.recovery(self.root, dict(data, purpose=request_use, receipt=ref))
 
     def test_recovery_cli(self):
-        for days, a, b, error in [(-1, {}, {}, None),
-                                  (-1, {"purpose": "completed"}, {"purpose": "completed"}, None),
-                                  (1, {}, {}, "drill_time"),
-                                  (-1, {"purpose": "plan"}, {}, "recovery_purpose"),
-                                  (-1, {}, {"purpose": "plan"}, "recovery_purpose")]:
-            with self.subTest(days=days, request=a, receipt=b):
+        cases = [(-1, {}, {}, None),
+                 (-1, {"purpose": "completed"}, {"purpose": "completed"}, None),
+                 (1, {}, {}, "drill_time"),
+                 (-1, {"purpose": "plan"}, {}, "recovery_purpose"),
+                 (-1, {}, {"purpose": "plan"}, "recovery_purpose")]
+        for days, request_fields, receipt_fields, error in cases:
+            with self.subTest(days=days, request=request_fields, receipt=receipt_fields):
                 data, receipt = self.recovery_case(dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days))
-                ref = self.write("receipt.json", {**receipt, **b})
-                self.write("case.json", dict(data, receipt=ref, **a))
+                ref = self.write("receipt.json", {**receipt, **receipt_fields})
+                self.write("case.json", dict(data, receipt=ref, **request_fields))
                 run = subprocess.run([sys.executable, "-B", str(KIT/"templates/lifecycle.py"),
                                       "recovery", "--input", "case.json"], cwd=self.root,
                                      capture_output=True, text=True, encoding="utf8")

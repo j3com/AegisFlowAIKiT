@@ -312,10 +312,28 @@ def dependencies(root, data):
                 version=1, components=list(current.values())))
 
 
+def recovery_time(value):
+    from datetime import datetime
+    # fromisoformat truncates fractional seconds and can normalize invalid offsets.
+    need(isinstance(value, str), "drill_time")
+    zone = re.search(r"(?:Z|[+-][0-9]{2}(?::?[0-5][0-9]){0,2})\Z", value)
+    need(zone, "drill_time")
+    local = value[:zone.start()]
+    if "." in local or "," in local:
+        fraction = re.search(r"[0-9]{2}:?[0-9]{2}:?[0-9]{2}[.,]([0-9]{1,6})0*\Z", local)
+        need(fraction, "drill_time")
+        # Give Python 3.10 exactly six digits without changing the original receipt.
+        local = local[:fraction.start(1) - 1] + "." + fraction[1].ljust(6, "0")
+    try:
+        return datetime.fromisoformat(local + ("+00:00" if zone[0] == "Z" else zone[0]))
+    except ValueError as exc:
+        raise ValueError("drill_time") from exc
+
+
 def recovery(root, data):
     from datetime import datetime, timezone
     need(all(type(data[k]) is int and data[k] >= 0 for k in ("rpo", "rto")), "invalid_target")
-    stamps = [datetime.fromisoformat(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
+    stamps = [recovery_time(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
     now = datetime.now(timezone.utc)
     need(all(t.tzinfo for t in stamps)
          and stamps[0] <= stamps[1] <= stamps[2] <= now < stamps[3], "drill_time")

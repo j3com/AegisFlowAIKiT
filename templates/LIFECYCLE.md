@@ -116,7 +116,7 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 ## v7.2.1 恢复回执
 
-运行 `python -B scripts/lifecycle.py recovery --input recovery.json`。以检查机一次采样的 UTC 时刻为准，忽略输入中的 now。四个时间均须有时区，按实际时刻满足 checkpoint ≤ failure ≤ restored ≤ 检查时刻 < retain_until。未来完成、过期或倒序返回 drill_time。时钟异常先校时，再复核原件。
+运行 `python -B scripts/lifecycle.py recovery --input recovery.json`。以检查机一次采样的 UTC 时刻为准，忽略输入中的 now。四个时间均须有时区，按实际时刻满足 checkpoint ≤ failure ≤ restored ≤ 检查时刻 < retain_until。未来完成、过期或倒序返回 drill_time。时钟异常先校时，再复核原件。秒的小数最多精确到微秒，额外尾零可保留。拒绝无法精确表示的非零尾数、小时或分钟的小数及带小数的时区偏移。偏移中的分和秒须在 00 至 59 之间。
 
 输入 JSON 和独立 receipt 文件内均可省略 purpose，按旧完成记录核验。任一方提供时只接受字符串 `"completed"`。计划单独保存，`"plan"`、空值、其他类型或双方冲突返回 recovery_purpose。旧检查器会忽略新字段，先更新两个脚本并核对登记，勿用计划回执作验收。
 
