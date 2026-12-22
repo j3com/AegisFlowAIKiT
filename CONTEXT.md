@@ -1,5 +1,7 @@
 # AegisFlowAIKiT 项目现状
 
+[开发者与联系方式](AUTHORS.md)
+
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
 ## v7.3.0 维护源码
