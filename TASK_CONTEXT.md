@@ -109,7 +109,7 @@
 ## 交接与读取计划
 
 - [x] KIT-731E、KIT-731F 复现异常交接仍可复用，确认 v7.3.2 本地范围。
-- [x] KIT-732 完成[修订与专项](docs/verification/KIT-732-after.md)，见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。正式版为 v7.3.1。
+- [x] KIT-732 完成[修订与专项](docs/verification/KIT-732-after.md)及[独立复审](docs/verification/KIT-732-review.md)，见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。正式版为 v7.3.1。
 
 ## 唯一下一步
 
