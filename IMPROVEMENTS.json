@@ -310,5 +310,62 @@
       "file": "docs/verification/KIT-730-review.md",
       "sha256": "a2cdbf5f977377f6fea4fba5d957c531bfa6a9398481e803d04bbab588e3afea"
     }
+  },
+  {
+    "id": "FIX-731-65",
+    "owner": "kit-maintainer",
+    "test": "TEST-65",
+    "symptom": "失效映射漏读两端及其祖先规则",
+    "state": "review",
+    "cause": "读取范围仅使用有效测试集合",
+    "prevention": "保留直接命中的失效映射和可读材料，缺失则停止，保留完整门禁",
+    "rollback": "恢复升级前快照并手动全读，核对两端原文和规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-731-before.md",
+      "sha256": "73057ffdbf2dbde13f591458e2b6568b29f8642f5977c0b7df7ee3a9e7d82282"
+    },
+    "after": {
+      "file": "docs/verification/KIT-731-after.md",
+      "sha256": "a187973f37eb035c0e48a6926742fdaa29db8011847fe4bfcb583a957303e692"
+    }
+  },
+  {
+    "id": "FIX-731-67",
+    "owner": "kit-maintainer",
+    "test": "TEST-67",
+    "symptom": "显式摘要预算被忽略",
+    "state": "review",
+    "cause": "读取计划使用硬编码预算",
+    "prevention": "传递预算，验证范围和预算变化后的回退",
+    "rollback": "恢复升级前快照并手动全读，核对两端原文和规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-731-before.md",
+      "sha256": "73057ffdbf2dbde13f591458e2b6568b29f8642f5977c0b7df7ee3a9e7d82282"
+    },
+    "after": {
+      "file": "docs/verification/KIT-731-after.md",
+      "sha256": "a187973f37eb035c0e48a6926742fdaa29db8011847fe4bfcb583a957303e692"
+    }
+  },
+  {
+    "id": "FIX-731-68",
+    "owner": "kit-maintainer",
+    "test": "TEST-68",
+    "symptom": "含 NUL 的输入可复用",
+    "state": "review",
+    "cause": "仅检查 UTF-8 解码",
+    "prevention": "必读与可选材料均拒绝 NUL",
+    "rollback": "恢复升级前快照并手动全读，核对两端原文和规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-731-before.md",
+      "sha256": "73057ffdbf2dbde13f591458e2b6568b29f8642f5977c0b7df7ee3a9e7d82282"
+    },
+    "after": {
+      "file": "docs/verification/KIT-731-after.md",
+      "sha256": "a187973f37eb035c0e48a6926742fdaa29db8011847fe4bfcb583a957303e692"
+    }
   }
 ]

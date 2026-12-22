@@ -22,6 +22,11 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_read_plan_trace(self):
+        check_trace(ROOT, "7.3.1", "d5206c8cc4529053f1170664d1ccf1acd6ca280c")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.3.1", "6179cd15906d56605c2ac3394952faf339a8f958")
+
     def test_contract_trace(self):
         check_trace(ROOT, "7.3.0", "452548f59fd099e7de82dde9040cb2a937bc80dc")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):
@@ -77,16 +82,21 @@ class PromotionTests(unittest.TestCase):
         return self.replace("CONTEXT.md", "handoff-phase: candidate", "handoff-phase: " + phase)
 
     def test_contract_upgrade(self):
-        previous = "348de6e750ff631018e2e6155621d534852fa36e"
+        self.upgrade_from("348de6e750ff631018e2e6155621d534852fa36e", contracts=True)
+
+    def test_read_plan_upgrade(self):
+        self.upgrade_from("6179cd15906d56605c2ac3394952faf339a8f958", script_name="lifecycle.py")
+
+    def upgrade_from(self, previous, **options):
         with tempfile.TemporaryDirectory() as tmp:
             self.root = Path(tmp).resolve() / "kit"
             git(ROOT, "clone", "--shared", "-qn", "-c", "core.autocrlf=false", str(ROOT), str(self.root))
             git(self.root, "checkout", "-q", "--detach", previous)
             for edited in (False, True):
                 with self.subTest(edited=edited):
-                    self.recovery_upgrade(edited, contracts=True)
+                    self.recovery_upgrade(edited, **options)
 
-    def recovery_upgrade(self, edited, contracts=False):
+    def recovery_upgrade(self, edited, contracts=False, script_name="portfolio.py"):
         tmp = tempfile.TemporaryDirectory(prefix="aegis-test-")
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
@@ -108,7 +118,9 @@ class PromotionTests(unittest.TestCase):
 
         common = ("--json", "--project-root", target, "--codex-home", home)
         invoke(self.root / "init_ai_kit.py", *common, "--stack", "general", "--all")
-        script = target / "scripts/portfolio.py"
+        relative = "scripts/" + script_name
+        script = target / relative
+
         def check_pair(code):
             result = subprocess.run([sys.executable, "-B", "scripts/lifecycle.py", "status",
                                      "--require-contracts"], cwd=target, env=env, capture_output=True, timeout=60)
@@ -138,14 +150,14 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(json.loads(upgraded[Path(".ai-kit/manifest.json")])["version"],
                          (ROOT / "VERSION").read_text().strip())
         if edited:
-            self.assertEqual(original[Path("scripts/portfolio.py")], script.read_bytes())
-            self.assertTrue(any(r["status"] == "WARN" and "scripts/portfolio.py" in r["message"]
+            self.assertEqual(original[Path(relative)], script.read_bytes())
+            self.assertTrue(any(r["status"] == "WARN" and relative in r["message"]
                                 for r in preview))
-            self.assertTrue(any(r["status"] == "FAIL" and r.get("path") == "scripts/portfolio.py"
+            self.assertTrue(any(r["status"] == "FAIL" and r.get("path") == relative
                                 for r in rows))
         else:
             self.assertEqual(rows[0]["status"], "PASS")
-            self.assertEqual(script.read_text("utf8"), (ROOT / "templates/portfolio.py").read_text("utf8"))
+            self.assertEqual(script.read_text("utf8"), (ROOT / "templates" / script_name).read_text("utf8"))
         for args in [("--dry-run",), ()]:
             self.assertFalse(any(r["status"] == "PLAN" for r in manage("--upgrade", *args)))
             self.assertEqual(upgraded, inventory())

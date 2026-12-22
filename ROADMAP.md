@@ -70,3 +70,7 @@
 |7.3.0|REQ-62|KIT-730|verified|Python 离线清单约束名称、固定版本、许可、来源与摘要|templates/portfolio.py|TEST-62|tests/test_lifecycle.py#test_python_inventory|
 |7.3.0|REQ-63|KIT-730|verified|Python 变更绑定扫描与审批，旧 npm 行为兼容|templates/portfolio.py|TEST-63|tests/test_lifecycle.py#test_python_review|
 |7.3.0|REQ-64|KIT-730|verified|新契约命令可检测旧版与脚本不匹配|templates/lifecycle.py|TEST-64|tests/test_lifecycle.py#test_contract_guard|
+|7.3.1|REQ-65|KIT-731|verified|失效与混合映射保留关联文件和目录规则|templates/lifecycle.py|TEST-65|tests/test_lifecycle.py#test_read_plan_invalid_routes|
+|7.3.1|REQ-66|KIT-731|verified|缺失、越界及不可解码的映射材料阻断计划|templates/lifecycle.py|TEST-66|tests/test_lifecycle.py#test_read_plan_unavailable|
+|7.3.1|REQ-67|KIT-731|verified|计划遵守摘要预算及截断回退，保留原默认值|templates/lifecycle.py|TEST-67|tests/test_lifecycle.py#test_read_plan_budget|
+|7.3.1|REQ-68|KIT-731|verified|含 NUL 的必读和可选材料均拒绝|templates/lifecycle.py|TEST-68|tests/test_lifecycle.py#test_read_plan_text|

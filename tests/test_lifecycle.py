@@ -1067,6 +1067,98 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sample_tasks"):
             lc.study(dict(plan, samples=[pair, pair]))
 
+    def reading_request(self):
+        self.write("AGENTS.md", "rules")
+        self.write("CONTEXT.md", "context")
+        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        self.write("history.md", "optional")
+        return dict(files=["main.py"], required=[], optional=["history.md"], risk="L2")
+
+    def test_read_plan_invalid_routes(self):
+        request = self.reading_request()
+        self.write("qa/AGENTS.md", "test rules")
+        self.write("qa/api/AGENTS.md", "API rules")
+        self.write("qa/api/test.py", "def renamed(): pass")
+        other = self.route.splitlines()[-1].replace("TEST-1", "TEST-2").replace("REQ-1", "REQ-2")
+        invalid = self.route.replace("test.py#", "qa/api/test.py#")
+        for state in ("verified", "planned", "blocked", "active"):
+            with self.subTest(state=state):
+                self.write("ROADMAP.md", invalid.replace("verified", state)+other+"\n")
+                first = lc.read_plan(self.root, request)
+                warm = dict(request, since=first["fingerprint"], same_session=True)
+                plan = lc.read_plan(self.root, warm)
+                self.assertEqual(plan["mode"], "full")
+                self.assertTrue(plan["full_gate_required"])
+                self.assertEqual(plan["cases"], ["test.py#test_ok"])
+                self.assertTrue({"qa/AGENTS.md", "qa/api/AGENTS.md", "qa/api/test.py",
+                                 "test.py", "history.md"} <= set(plan["read"]))
+                self.write("qa/api/AGENTS.md", state)
+                self.assertNotEqual(first["fingerprint"], lc.read_plan(self.root, warm)["fingerprint"])
+
+    def test_read_plan_unavailable(self):
+        request = self.reading_request()
+        self.write("ROADMAP.md", self.route.replace("main.py", "src/main.py"))
+        self.write("src/AGENTS.md", "source rules")
+        reverse = dict(request, files=["test.py"])
+        with self.assertRaisesRegex(ValueError, "missing_or_large_file"):
+            lc.read_plan(self.root, reverse)
+        self.write("src/main.py", "ok")
+        self.write("test.py", "renamed")
+        self.assertIn("src/AGENTS.md", lc.read_plan(self.root, reverse)["read"])
+        forward = dict(request, files=["src/main.py"])
+        (self.root/"test.py").write_bytes(b"\xff")
+        with self.assertRaises(UnicodeDecodeError):
+            lc.read_plan(self.root, forward)
+        (self.root/"test.py").unlink()
+        with self.assertRaisesRegex(ValueError, "missing_or_large_file"):
+            lc.read_plan(self.root, forward)
+        self.write("ROADMAP.md", self.route.replace("test.py#", "../outside.py#"))
+        with self.assertRaisesRegex(ValueError, "unsafe_path"):
+            lc.read_plan(self.root, request)
+
+    def test_read_plan_budget(self):
+        request = self.reading_request()
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 "+"x"*600)
+
+        def run(command, *args, code=0):
+            self.write("reading.json", request)
+            result = subprocess.run([sys.executable, "-B", str(KIT/"templates/lifecycle.py"), command,
+                                     "--input", "reading.json", *args], cwd=self.root, capture_output=True)
+            self.assertEqual(result.returncode, code, result.stdout)
+            return json.loads(result.stdout)
+
+        self.assertTrue(run("brief", "--budget", "512")["truncated"])
+        first = run("read-plan")
+        request.update(same_session=True, since=first["fingerprint"])
+        self.assertEqual(run("read-plan", "--budget", "1200")["mode"], "targeted")
+        small = run("read-plan", "--budget", "512")
+        self.assertEqual(small["mode"], "full")
+        request["since"] = small["fingerprint"]
+        self.assertEqual(run("read-plan", "--budget", "512")["mode"], "full")
+        for bad in ("511", "12001"):
+            self.assertEqual(run("read-plan", "--budget", bad, code=1)["reason"], "budget_range")
+        request["since"] = first["fingerprint"]
+        self.assertEqual(run("read-plan", "--budget", "12000")["mode"], "full")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 "+"x"*1400)
+        self.assertFalse(run("brief")["truncated"])
+        request["since"] = run("read-plan")["fingerprint"]
+        self.assertEqual(run("read-plan")["mode"], "full")
+
+    def test_read_plan_text(self):
+        request = self.reading_request()
+        self.write("policy.md", "\ufeff审批")
+        request["required"] = ["policy.md"]
+        request.update(same_session=True, since=lc.read_plan(self.root, request)["fingerprint"])
+        self.assertEqual(lc.read_plan(self.root, request)["mode"], "targeted")
+        for name in ("policy.md", "history.md", "test.py", "AGENTS.md"):
+            with self.subTest(name=name):
+                original = (self.root/name).read_bytes()
+                self.write(name, "old\x00notes")
+                with self.assertRaisesRegex(ValueError, "non_text"):
+                    lc.read_plan(self.root, request)
+                (self.root/name).write_bytes(original)
+
     def test_evolution_read_plan(self):
         for name in ("AGENTS", "CONTEXT", "ARCHITECTURE", "VERIFICATION_CHEATSHEET"):
             self.write(name+".md", "required")
