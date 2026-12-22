@@ -148,6 +148,10 @@ python -B scripts/lifecycle.py exchange --input decision.json
 
 scope 固定起点、工具、权限与计时口径。before 为完整读取，after 为同任务按需读取。每批预登记任务，失败用 passed=false，单侧未执行填 null，缺失计数不得补零。每个有效观测都需验收口径、缓存和返工数。observed 计入全部已观测成本，failed 分侧计数，unpaired 统计缺一侧。included 仅计两侧均通过且口径相同的任务，其余进入 excluded。paired 为成功配对汇总，median_saved 为逐对前减后差值的中位数，负数表示增加。缓存属于输入，不再重复计入。空批次、失败、缺配对或演练不推断收益。无样本时使用 {"cohort":"project","source":"measured","samples":[]}，零观测合计不代表成本为零。实测仍须独立核对原始用量和质量。
 
+**任务交接**　v7.3.2 起，read-plan 使用严格交接结果。按索引中当前任务行的直接本地 Markdown 链接纳入 docs/tasks 下的卡片，去重并展开目录规则。正文和规则变化使读取指纹失效。只跟随检查器支持的行内链接，外部网址、其他任务和卡片内的二级链接不会自动加入读取清单。严格检查仍检查历史行和详情中的本地链接。卡片即使列为 optional 也保持必读。额外审批资料请用 required。brief 的指纹仅覆盖摘要来源，不能代替 read-plan 指纹。
+
+状态冲突、缺状态、阻塞缺恢复条件、不安全或缺失的链接及其他严格错误均停止。私有路径包括 .svn。任务卡应指向普通文件。仅缺 handoff-phase 的旧项目允许 full，不能据此通过严格检查。有恢复条件的阻塞任务只允许 full，仍须实际解除阻塞后才可执行。交接、审批、测试与授权单独核对。成套升级 context_check.py 和 lifecycle.py 后丢弃旧读取指纹。handoff_upgrade_required 表示应核对检查器版本及手改。
+
 **read-plan** 输入示例为 {"files":["src/api.py"],"required":["docs/spec.md"],"optional":["docs/old-notes.md"],"risk":"L2"}。明确列全变动文件、任务额外必读及可选文本。根规范、上下文、任务索引、交接、路线、适用子目录规则、映射实现和测试始终保留。即使映射失效，也须读取直接匹配行的两端和适用规则。cases 仅列有效用例。缺失、越界、无法按 UTF-8 解码或含 NUL 时返回失败，须先核实材料。首次返回 full。同一会话已读完整资料且仍持有原文时，附 same_session=true 和 since 为上次 fingerprint。规则、内容、关联路线、清单或风险变化，映射失效、摘要截断及 L3/L4 均返回 full。路径无效、文件缺失或非文本时停止复用，人工重新核实完整范围。full 只针对已声明和推导的材料，额外必读文件由维护者补全。--budget 限制内部摘要正文，范围 512 至 12000。read-plan 默认 1200，brief 默认 1800。显式使用相同预算可对齐截断判断，预算变化后重新完整读取。升级后不要沿用旧指纹。read_chars 和 full_chars 仅为字符数。验证、审核和发布门禁不得省略。
 
 ## 离线经验复用

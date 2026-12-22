@@ -1069,11 +1069,92 @@ class Lifecycle(unittest.TestCase):
 
     def reading_request(self):
         self.write("AGENTS.md", "rules")
-        self.write("CONTEXT.md", "context")
-        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("CONTEXT.md", "<!-- handoff-phase: source -->\ncontext")
+        self.write("TASK_INDEX.md", "|TASK-1|x|active|")
         self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
         self.write("history.md", "optional")
         return dict(files=["main.py"], required=[], optional=["history.md"], risk="L2")
+
+    def test_read_plan_handoff(self):
+        request = self.reading_request()
+        rows = "|任务|状态|详情|\n|TASK-1|{}|[card](docs/tasks/one.md)|"
+        for state, detail, reason in (("", "task", "missing_status"),
+                                      ("blocked", "task", "no_resume"),
+                                      ("active", "状态：done", "status_mismatch")):
+            with self.subTest(reason=reason):
+                self.write("TASK_INDEX.md", rows.format(state))
+                self.write("docs/tasks/one.md", detail)
+                with self.assertRaisesRegex(ValueError, reason):
+                    lc.read_plan(self.root, request)
+        self.write("CONTEXT.md", "old project")
+        with self.assertRaisesRegex(ValueError, "status_mismatch"):
+            lc.read_plan(self.root, request)
+
+    def test_read_plan_task_cards(self):
+        request = self.reading_request()
+        card = "docs/tasks/one.md"
+        second = "docs/tasks/sub/two.md"
+        rules = ("docs/AGENTS.md", "docs/tasks/AGENTS.md", "docs/tasks/sub/AGENTS.md")
+        for path in (card, second, *rules, "docs/tasks/other.md"):
+            self.write(path, "instructions")
+        self.write("TASK_INDEX.md", "|任务|状态|链接|\n"
+                   "|TASK-1|active|[a](./docs/tasks/%6Fne.md#start) [b](docs/tasks/sub/two.md) "
+                   "[dup](docs/tasks/one.md) [web](https://example.invalid)|\n"
+                   "|TASK-10|done|[other](docs/tasks/other.md)|")
+        request["optional"].append(card)
+        first = lc.read_plan(self.root, request)
+        warm = dict(request, since=first["fingerprint"], same_session=True)
+        plan = lc.read_plan(self.root, warm)
+        self.assertEqual(plan["mode"], "targeted")
+        self.assertTrue({card, second, *rules} <= set(plan["read"]))
+        self.assertEqual(plan["read"].count(card), 1)
+        self.assertNotIn("docs/tasks/other.md", plan["read"])
+        self.assertNotIn("history.md", plan["read"])
+        self.assertTrue(plan["full_gate_required"])
+        for path in (second, *rules):
+            self.write(path, "updated")
+            changed = lc.read_plan(self.root, warm)
+            self.assertEqual(changed["mode"], "full")
+            self.assertNotEqual(changed["fingerprint"], first["fingerprint"])
+            self.write(path, "instructions")
+
+    def test_read_plan_link_errors(self):
+        request = self.reading_request()
+        card = "docs/tasks/one.md"
+        for link, reason in ((card, "missing_link"), ("../out.md", "unsafe_link"),
+                             ("docs/tasks/.env/info.md", "unsafe_link"),
+                             ("docs/tasks/.svn/info.md", "unsafe_link")):
+            with self.subTest(link=link):
+                self.write("TASK_INDEX.md", f"|TASK-1|[card]({link})|active|")
+                with self.assertRaisesRegex(ValueError, reason):
+                    lc.read_plan(self.root, request)
+        self.write("TASK_INDEX.md", f"|TASK-1|[card]({card})|active|")
+        (self.root/card).mkdir(parents=True)
+        with self.assertRaisesRegex(ValueError, "missing_link"):
+            lc.read_plan(self.root, request)
+        (self.root/card).rmdir()
+        self.write(card, "task\x00body")
+        with self.assertRaisesRegex(ValueError, "non_text"):
+            lc.read_plan(self.root, request)
+        (self.root/card).write_bytes(b"\xff")
+        with self.assertRaises(UnicodeDecodeError):
+            lc.read_plan(self.root, request)
+
+    def test_read_plan_blocked_legacy(self):
+        request = self.reading_request()
+        for state, context, note in (("blocked", "<!-- handoff-phase: source -->", "resume_when: reviewed"),
+                                      ("已阻塞", "<!-- handoff-phase: source -->", "恢复条件：已复核"),
+                                      ("active", "legacy project", "old task")):
+            with self.subTest(state=state):
+                self.write("CONTEXT.md", context)
+                self.write("TASK_INDEX.md", f"|TASK-1|[card](docs/tasks/one.md)|{state}|")
+                self.write("docs/tasks/one.md", note)
+                first = lc.read_plan(self.root, request)
+                again = lc.read_plan(self.root, dict(request, same_session=True, since=first["fingerprint"]))
+                self.assertEqual(again["mode"], "full")
+                self.assertIn("docs/tasks/one.md", again["read"])
+                self.assertIn("history.md", again["read"])
+                self.assertTrue(again["full_gate_required"])
 
     def test_read_plan_invalid_routes(self):
         request = self.reading_request()
@@ -1162,8 +1243,9 @@ class Lifecycle(unittest.TestCase):
     def test_evolution_read_plan(self):
         for name in ("AGENTS", "CONTEXT", "ARCHITECTURE", "VERIFICATION_CHEATSHEET"):
             self.write(name+".md", "required")
-        self.write("TASK_INDEX.md", "|TASK-1|x|")
+        self.write("TASK_INDEX.md", "|TASK-1|x|active|")
         self.write("TASK_CONTEXT.md", "- [ ] TASK-1 continue")
+        self.write("CONTEXT.md", "<!-- handoff-phase: source -->\nrequired")
         self.write("lib/AGENTS.md", "subrules")
         self.write("lib/read.md", "must read")
         self.write("history.md", "old "*1000)

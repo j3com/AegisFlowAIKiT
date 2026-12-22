@@ -11,6 +11,7 @@ from urllib.parse import unquote
 
 TASK = re.compile(r"(?<![\w-])([A-Z][A-Z0-9_]*-[A-Za-z0-9_.-]*\d[A-Za-z0-9_.-]*)(?![\w-])", re.ASCII)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)]+)\)")
+READING_SCOPE = 1
 CLOSED = {"done", "closed", "completed", "已完成", "已归档", "已关闭", "已取消", "取消", "完成"}
 BLOCKED = {"blocked", "阻塞", "已阻塞", "暂挂", "待解除"}
 
@@ -28,7 +29,7 @@ def local_path(root, source, value):
                 raise ValueError("outside project")
             path = path.parent
             continue
-        if part.casefold() in (".git", ".ai-kit", ".env", ".ssh", ".aws") or part.endswith((" ", ".")):
+        if part.casefold() in (".git", ".svn", ".ai-kit", ".env", ".ssh", ".aws") or part.endswith((" ", ".")):
             raise ValueError("private path")
         path /= part
         if path.is_symlink() or (path.exists() and
@@ -149,7 +150,7 @@ def verify_handoff(root, documents, issue, strict, expected_phase, expected_vers
 
 
 def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
-            expect_commit=None, expect_evidence_sha256=None, planned=None):
+            expect_commit=None, expect_evidence_sha256=None, planned=None, reading=False):
     # The installer passes its in-memory writes when previewing an upgrade.
     planned = {} if planned is None else planned
 
@@ -163,8 +164,8 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             return outside_fences(planned[name].decode("utf-8-sig"))
         return markdown(path)
 
-    strict = strict or any(value is not None for value in
-                           (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
+    strict = strict or reading or any(value is not None for value in
+                                      (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
     issues = []
     documents = {}
     tasks = {}
@@ -188,10 +189,15 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
                 continue
             if not exists(ref):
                 issue("missing_link", path, key)
-            elif (key and ref.suffix.lower() == ".md"
-                  and (ref.is_file() or ref.relative_to(root).as_posix() in planned)
-                  and ref.is_relative_to(root/"docs/tasks")):
-                read_details.setdefault(key, []).append(ref)
+            elif key and ref.suffix.lower() == ".md" and ref.is_relative_to(root/"docs/tasks"):
+                if ref.relative_to(root).as_posix() in planned:
+                    read_details.setdefault(key, []).append(ref)
+                elif not ref.is_file():
+                    issue("missing_link", path, key)
+                elif reading and ref.stat().st_size > 16_777_216:
+                    issue("missing_or_large_file", path, key)
+                else:
+                    read_details.setdefault(key, []).append(ref)
 
     index = root/"TASK_INDEX.md"
     current = root/"TASK_CONTEXT.md"
@@ -247,6 +253,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
         done = TASK.match(entry.lstrip("[`* "))
         if done:
             completed.add(done[1])
+    active = None
     for line in focus:
         match = TASK.match(line.lstrip("[`* ")) if strict else TASK.search(line)
         if not match:
@@ -256,6 +263,8 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             issue("unknown_focus", current, match[1])
         elif tasks[match[1]][0] in CLOSED:
             issue("closed_focus", current, match[1])
+        else:
+            active = match[1]
 
         if match and match[1] in completed:
             issue("completed_focus", current, match[1])
@@ -276,8 +285,13 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
                     issue("invalid_authorization_date", path)
     phase = verify_handoff(root, documents, issue, strict, expect_phase, expect_version,
                             expect_commit, expect_evidence_sha256)
-    return dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus),
-                phase=phase, strict=strict, issues=issues)
+    result = dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus),
+                  phase=phase, strict=strict, issues=issues)
+    if reading:
+        # Only the active index row contributes reading obligations. Do not follow nested links.
+        result["blocked"] = active is not None and tasks[active][0] in BLOCKED
+        result["cards"] = sorted({p.relative_to(root).as_posix() for p in read_details.get(active, [])})
+    return result
 
 
 def main():

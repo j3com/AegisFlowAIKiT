@@ -74,3 +74,7 @@
 |7.3.1|REQ-66|KIT-731|verified|缺失、越界及不可解码的映射材料阻断计划|templates/lifecycle.py|TEST-66|tests/test_lifecycle.py#test_read_plan_unavailable|
 |7.3.1|REQ-67|KIT-731|verified|计划遵守摘要预算及截断回退，保留原默认值|templates/lifecycle.py|TEST-67|tests/test_lifecycle.py#test_read_plan_budget|
 |7.3.1|REQ-68|KIT-731|verified|含 NUL 的必读和可选材料均拒绝|templates/lifecycle.py|TEST-68|tests/test_lifecycle.py#test_read_plan_text|
+|7.3.2|REQ-69|KIT-732|verified|交接异常停止，缺阶段例外不得覆盖其他错误|templates/lifecycle.py|TEST-69|tests/test_lifecycle.py#test_read_plan_handoff|
+|7.3.2|REQ-70|KIT-732|verified|保留当前任务卡和各级规则并核对指纹|templates/context_check.py|TEST-70|tests/test_lifecycle.py#test_read_plan_task_cards|
+|7.3.2|REQ-71|KIT-732|verified|拒绝缺失、不安全或无效的活动卡|templates/context_check.py|TEST-71|tests/test_lifecycle.py#test_read_plan_link_errors|
+|7.3.2|REQ-72|KIT-732|verified|阻塞有恢复条件或仅缺阶段时全读|templates/lifecycle.py|TEST-72|tests/test_lifecycle.py#test_read_plan_blocked_legacy|

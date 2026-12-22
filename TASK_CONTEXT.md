@@ -106,6 +106,11 @@
 - [x] KIT-731B、KIT-731C 已完成托管验证及[正式发布](docs/verification/BASELINE-7.3.1.md)，发布提交 2ddb0c3。
 - [x] KIT-731D 对齐共享交接、目录和[维护追溯](docs/archive/KIT-731D.md)。安装情况与业务验收需独立核实。
 
+## 交接与读取计划
+
+- [x] KIT-731E、KIT-731F 复现异常交接仍可复用，确认 v7.3.2 本地范围。
+- [x] KIT-732 完成[修订与专项](docs/verification/KIT-732-after.md)，见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。正式版为 v7.3.1。
+
 ## 唯一下一步
 
-- [ ] KIT-731E 按[评估范围](docs/archive/KIT-731D.md)在隔离副本对照读取计划与原文，核对复用及失效回退。无实测样本时保留收益未知。
+- [ ] KIT-732B 按[验收卡](docs/archive/KIT-732.md)复核候选证据、兼容性与追溯，再确认托管范围。未经授权不推送、不发布、不切换全局。

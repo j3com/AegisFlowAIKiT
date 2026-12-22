@@ -239,6 +239,9 @@ class Distribution(unittest.TestCase):
                 self.assertTrue(lc.passed_case(historical, case))
                 self.assertFalse(lc.passed_case(historical+b" ", case))
 
+    def test_handoff_route_omission(self):
+        self.check_omissions(range(69, 73))
+
     def test_read_plan_route_omission(self):
         self.check_omissions(range(65, 69))
 

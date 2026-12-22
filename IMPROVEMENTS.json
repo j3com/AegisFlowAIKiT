@@ -382,5 +382,81 @@
       "file": "docs/verification/KIT-731-review.md",
       "sha256": "d50a97b992233ccc69a72a044cc616b52eeae473e71735b52d713d0c59d474fa"
     }
+  },
+  {
+    "id": "FIX-732-69",
+    "owner": "kit-maintainer",
+    "test": "TEST-69",
+    "symptom": "交接异常仍复用",
+    "state": "review",
+    "cause": "读取未核对严格交接",
+    "prevention": "交接异常停止，缺阶段例外不得覆盖其他错误",
+    "rollback": "恢复快照后手工全读，核对状态、卡片、审批原件与各级规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-732-before.md",
+      "sha256": "ce85c66a7383b125cc82332573536009762bc911af9a47884652f1768f875718"
+    },
+    "after": {
+      "file": "docs/verification/KIT-732-after.md",
+      "sha256": "78a43295924ef66f2c5fd4b8646c08b32483a035d223385fa2bdcea9dc49a0a0"
+    }
+  },
+  {
+    "id": "FIX-732-70",
+    "owner": "kit-maintainer",
+    "test": "TEST-70",
+    "symptom": "未声明的当前任务卡更新后仍复用",
+    "state": "review",
+    "cause": "只收集显式清单与路线",
+    "prevention": "保留当前任务卡和各级规则并核对指纹",
+    "rollback": "恢复快照后手工全读，核对状态、卡片、审批原件与各级规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-732-before.md",
+      "sha256": "ce85c66a7383b125cc82332573536009762bc911af9a47884652f1768f875718"
+    },
+    "after": {
+      "file": "docs/verification/KIT-732-after.md",
+      "sha256": "78a43295924ef66f2c5fd4b8646c08b32483a035d223385fa2bdcea9dc49a0a0"
+    }
+  },
+  {
+    "id": "FIX-732-71",
+    "owner": "kit-maintainer",
+    "test": "TEST-71",
+    "symptom": "任务卡路径失效时仍能规划",
+    "state": "review",
+    "cause": "未将活动任务卡视为必读",
+    "prevention": "拒绝缺失、不安全或无效的活动卡",
+    "rollback": "恢复快照后手工全读，核对状态、卡片、审批原件与各级规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-732-before.md",
+      "sha256": "ce85c66a7383b125cc82332573536009762bc911af9a47884652f1768f875718"
+    },
+    "after": {
+      "file": "docs/verification/KIT-732-after.md",
+      "sha256": "78a43295924ef66f2c5fd4b8646c08b32483a035d223385fa2bdcea9dc49a0a0"
+    }
+  },
+  {
+    "id": "FIX-732-72",
+    "owner": "kit-maintainer",
+    "test": "TEST-72",
+    "symptom": "阻塞或欠缺阶段标记仍能复用",
+    "state": "review",
+    "cause": "复用条件未检查交接状态",
+    "prevention": "阻塞有恢复条件或仅缺阶段时全读",
+    "rollback": "恢复快照后手工全读，核对状态、卡片、审批原件与各级规则",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-732-before.md",
+      "sha256": "ce85c66a7383b125cc82332573536009762bc911af9a47884652f1768f875718"
+    },
+    "after": {
+      "file": "docs/verification/KIT-732-after.md",
+      "sha256": "78a43295924ef66f2c5fd4b8646c08b32483a035d223385fa2bdcea9dc49a0a0"
+    }
   }
 ]
