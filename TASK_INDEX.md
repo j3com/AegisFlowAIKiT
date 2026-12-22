@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-721A 恢复回执校验 | 待复核 | [验收](docs/archive/KIT-721A.md) |
+| KIT-721B 候选托管范围 | 待确认 | [候选复审](docs/verification/KIT-721A-review.md) |
+| KIT-721A 恢复回执校验 | 本地专项完成 | [验收](docs/archive/KIT-721A.md) |
 | KIT-720E 恢复与多仓评审 | 已完成 | [恢复边界](docs/archive/KIT-721A.md) |
 | KIT-720D 维护修订复核 | 已完成 | [验收范围](docs/archive/KIT-720C.md) |
 | KIT-720C 正式目录与共享交接 | 已完成 | [维护修订](docs/archive/KIT-720C.md) |
