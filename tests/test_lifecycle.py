@@ -654,6 +654,21 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(response, dict(status="FAIL", reason=error))
         return response
 
+    def test_retirement_boundaries(self):
+        receipt = self.retired()
+        event = self.data["events"][-1]
+        for pair in (receipt["actions"][:2], receipt["actions"][2:]):
+            ref = self.write(pair[0]+".json", dict(receipt, actions=pair))
+            event.update(dict.fromkeys(pair, ref))
+        with self.assertRaisesRegex(ValueError, "retirement_receipt"):
+            lc.state(self.root, self.rows, self.data)
+        event.update(dict.fromkeys(receipt["actions"], self.write("shared", receipt)))
+        for key, value in (("purpose", "plan"), ("result", "FAIL")):
+            event[key] = value
+            with self.assertRaisesRegex(ValueError, "retirement_receipt"):
+                lc.state(self.root, self.rows, self.data)
+            del event[key]
+
     def test_retirement_commands(self):
         self.data.update(vcs="git", revision=self.git(self.root), check=True)
         receipt = self.retired()
@@ -705,6 +720,26 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "rollback_current"):
             p.system(self.root, dict(data, rollback_mode="online"))
 
+    def test_rollback_full_pin(self):
+        wd = self.root/"api"
+        wd.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Lab",
+                                            "-c", "user.email=t@example.invalid", *args], cwd=wd).decode().strip()
+        git("init", "--object-format=sha256", "-q")
+        self.write("api/VERSION", "1.0.0")
+        self.write("api/rollback-contract.json", dict(id="api", version="1.0.0", accepts={}))
+        git("add", "VERSION", "rollback-contract.json")
+        git("commit", "-qm", "test: TASK-1 pin")
+        pin = git("rev-parse", "HEAD")
+        self.assertEqual(len(pin), 64)
+        repo = dict(id="api", path="api", version="1.0.0", vcs="git", pin=pin,
+                    rollback=pin[:40], needs=[], accepts={})
+        joint = self.write("joint.json", dict(pins={"api": pin}, result="PASS"))
+        for mode in ("online", "order"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "rollback_pin"):
+                p.system(self.root, dict(repos=[repo], joint=joint, rollback_mode=mode))
+
     def test_rollback_graph(self):
         data = self.rollback_fixture(["1.0.0"])
         with self.assertRaisesRegex(ValueError, "rollback_transition"):
@@ -745,6 +780,14 @@ class Lifecycle(unittest.TestCase):
         duplicate["distributions"] += self.python_lock(name="demo.lib")["distributions"]
         with self.assertRaises(ValueError):
             p.dependencies(self.root, self.inventory_input(duplicate))
+
+    def test_python_independent_baseline(self):
+        data = self.inventory_input(self.python_lock())
+        del data["approval"]
+        os.link(self.root/data["lock"], self.root/"alias.json")
+        for prior in (data["lock"], "alias.json"):
+            with self.subTest(prior=prior), self.assertRaisesRegex(ValueError, "dependency_baseline"):
+                p.dependencies(self.root, dict(data, previous=prior))
 
     def test_python_review(self):
         self.write("old", self.python_lock())

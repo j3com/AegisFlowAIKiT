@@ -169,7 +169,7 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 {"actions":["migration","revocation","archive","notification"],"version":"1.0.0","revision":"123","purpose":"completed","result":"PASS"}
 ```
 
-可四项共用或分别使用 actions 只有对应项的回执。必须包含当前用途，禁止重复、未知用途、额外字段、计划与失败。旧文本会停止校验，保留原始文件和摘要，交原责任人复核，不能把计划自动转成完成。合格退役记录阻止再次发布该版本。
+每份回执只列对应单项或同时列全四项。若事件本身声明 purpose 或 result，也必须是 completed 和 PASS。必须包含当前用途，禁止重复、未知用途、额外字段、计划与失败。旧文本会停止校验，保留原始文件和摘要，交原责任人复核，不能把计划自动转成完成。合格退役记录阻止再次发布该版本。
 
 ### 多仓在线回退
 
@@ -183,7 +183,7 @@ python -B scripts/lifecycle.py system --input system.json --require-contracts �
 
 ### Python 离线清单
 
-python -B scripts/lifecycle.py dependencies --input deps.json --require-contracts。deps.json 沿用表中 lock、previous、licenses、scan、approval 字段，另给 format 为 python。扫描和审批均引用独立输出。lock 与可选 previous 指向下列格式，限单一目标环境。样例摘要为合成值，实际须使用独立导出的制品摘要。
+python -B scripts/lifecycle.py dependencies --input deps.json --require-contracts。deps.json 沿用表中 lock、previous、licenses、scan、approval 字段，另给 format 为 python。扫描和审批均引用独立输出。lock 与可选 previous 指向下列格式，限单一目标环境。previous 必须来自独立可信历史版本，不允许同文件或硬链接。工具无法鉴别另存副本的真实来源。样例摘要为合成值，实际须使用独立导出的制品摘要。
 
 ```json
 {"format":"python","distributions":[{"name":"Demo_Lib","version":"1.0.0","source":"internal","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","license":"MIT"}]}

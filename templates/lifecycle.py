@@ -263,6 +263,8 @@ RETIREMENT_ACTIONS = ("migration", "revocation", "archive", "notification")
 
 
 def verify_retirement(root, event):
+    need(event.get("purpose", "completed") == "completed" and event.get("result", "PASS") == "PASS",
+         "retirement_receipt")
     for action in RETIREMENT_ACTIONS:
         ref = event.get(action)
         need(isinstance(ref, dict) and set(ref) == {"file", "sha256"}, "retirement_reference")
@@ -278,6 +280,7 @@ def verify_retirement(root, event):
              and receipt["purpose"] == "completed" and receipt["result"] == "PASS"
              and isinstance(actions, list) and action in actions
              and all(key in RETIREMENT_ACTIONS for key in actions)
+             and len(actions) in (1, len(RETIREMENT_ACTIONS))
              and len(actions) == len(set(actions)), "retirement_receipt")
 
 
@@ -636,15 +639,6 @@ def main():
     need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
     if args.require_contracts:
         need(cmd in ("system", "dependencies", "check", "status", "trace"), "contract_option")
-        if __package__:
-            from . import portfolio
-        else:
-            import portfolio
-        need(getattr(portfolio, "CONTRACT_VERSION", None) == CONTRACT_VERSION, "contract_upgrade_required")
-        if cmd == "system":
-            plan = load(root, args.input)
-            need(plan.get("rollback_mode") == "online", "online_contract_required")
-            return portfolio.system(root, plan)
     if cmd == "import-trace":
         return import_trace(root)
     if cmd == "select":
@@ -661,15 +655,18 @@ def main():
         return metrics(load(root, args.input))
     if cmd == "brief":
         return brief(root, args.task, args.budget, args.since)
+    if cmd != "check" or args.require_contracts:
+        if __package__:
+            from . import portfolio
+        else:
+            import portfolio
+    if args.require_contracts:
+        need(getattr(portfolio, "CONTRACT_VERSION", None) == CONTRACT_VERSION, "contract_upgrade_required")
     if cmd == "check":
         release = text(root, "VERSION").strip() if args.release == "current" else args.release
         report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256)
         report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
         return report
-    if __package__:
-        from . import portfolio, context_check
-    else:
-        import portfolio, context_check
     if cmd in ("trace", "revisions", "system"):
         need(getattr(portfolio, "ROUTE_ID", None) == ROUTE_ID, "trace_helper_upgrade_required")
     if cmd == "modules" and (args.fingerprints or args.compare is not None):
@@ -680,6 +677,10 @@ def main():
             need(isinstance(previous, dict), "module_snapshot")
         return portfolio.modules(root, load(root, args.input), fingerprints=args.fingerprints, previous=previous)
     if cmd == "status":
+        if __package__:
+            from . import context_check
+        else:
+            import context_check
         release = text(root, "VERSION").strip() if args.release == "current" else args.release
         report = gate(root, release)
         report["context"] = context_check.inspect(root, strict=True)
@@ -693,7 +694,10 @@ def main():
         if report["context"]["issues"] or report.get("risks"):
             report["status"] = "FAIL"
         return report
-    return getattr(portfolio, cmd)(root, load(root, args.input))
+    data = load(root, args.input)
+    if cmd == "system" and args.require_contracts:
+        need(data.get("rollback_mode") == "online", "online_contract_required")
+    return getattr(portfolio, cmd)(root, data)
 
 
 if __name__ == "__main__":

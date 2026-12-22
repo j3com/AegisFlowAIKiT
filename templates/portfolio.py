@@ -305,7 +305,8 @@ def system(root, data):
              versions[k] in r["accepts"][k] and isinstance(r["accepts"][k], list)
              for k in r["needs"]), "incompatible")
         rollback = r["rollback"]
-        need(rollback != r["pin"] and re.fullmatch(
+        need(rollback != r["pin"] and (r["vcs"] != "git" or len(rollback) == len(r["pin"]))
+             and re.fullmatch(
              r"[a-f0-9]{40}|[a-f0-9]{64}" if r["vcs"] == "git" else r"[0-9]+", rollback), "rollback_pin")
         if r["vcs"] == "git":
             call(base, "git", "--no-replace-objects", "merge-base", "--is-ancestor", rollback, r["pin"])
@@ -314,8 +315,8 @@ def system(root, data):
         pins[r["id"]] = r["pin"]
     result = json.loads(proof(root, data["joint"]), object_pairs_hook=unique)
     need(result == {"pins": pins, "result": "PASS"}, "joint_evidence")
-    rollback = [(r, next(item["rollback"] for item in repos if item["id"] == r))
-                for r in reversed(sequence)]
+    targets = {repo["id"]: repo["rollback"] for repo in repos}
+    rollback = [(name, targets[name]) for name in reversed(sequence)]
     if mode == "online":
         current, target = {}, {}
         for repo in repos:
@@ -385,6 +386,8 @@ def dependencies(root, data):
     current, entries, metadata, digest = assets(data["lock"])
     old, previous = {}, metadata
     if data.get("previous"):
+        if kind == "python":
+            need(not path(root, data["lock"]).samefile(path(root, data["previous"])), "dependency_baseline")
         _, old, previous, _ = assets(data["previous"])
     delta = sorted(k for k in entries.keys() | old.keys() if entries.get(k) != old.get(k))
     if metadata != previous:

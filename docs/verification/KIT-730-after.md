@@ -9,3 +9,9 @@
 - test_python_inventory PASS
 - test_python_review PASS
 - test_contract_guard PASS
+
+复审专项 13/13。新增反例均已拒绝。将上下文检查器的导入限定在实际使用处，旧辅助脚本由契约保护返回明确原因。覆盖事件自身的计划与失败声明。
+
+- test_retirement_boundaries PASS
+- test_rollback_full_pin PASS
+- test_python_independent_baseline PASS

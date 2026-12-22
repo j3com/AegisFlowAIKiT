@@ -247,7 +247,7 @@
     "state": "review",
     "before": {
       "file": "docs/verification/KIT-730-before.md",
-      "sha256": "527c9bdbf5945161e80e6f3acd1e521e904517c5a8b8cac2dff459274bf6c6b5"
+      "sha256": "7d5eba1f392d3a6919d97f220d7e454c3e7e8af383a4806912a3ca0bfe63e6c3"
     },
     "cause": "附件只核对非空与摘要",
     "prevention": "验四项用途、版本、修订、完成结果和退役顺序",
@@ -255,7 +255,7 @@
     "result": "PASS",
     "after": {
       "file": "docs/verification/KIT-730-after.md",
-      "sha256": "255f2f94956c3abfc864d6a4e2cda69c8176b31d987e83879cd980adb6f24ef0"
+      "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
     }
   },
   {
@@ -266,7 +266,7 @@
     "state": "review",
     "before": {
       "file": "docs/verification/KIT-730-before.md",
-      "sha256": "527c9bdbf5945161e80e6f3acd1e521e904517c5a8b8cac2dff459274bf6c6b5"
+      "sha256": "7d5eba1f392d3a6919d97f220d7e454c3e7e8af383a4806912a3ca0bfe63e6c3"
     },
     "cause": "只核对当前组合与回退祖先",
     "prevention": "在线模式核对两端提交契约并逐步验算依赖图",
@@ -274,7 +274,26 @@
     "result": "PASS",
     "after": {
       "file": "docs/verification/KIT-730-after.md",
-      "sha256": "255f2f94956c3abfc864d6a4e2cda69c8176b31d987e83879cd980adb6f24ef0"
+      "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
+    }
+  },
+  {
+    "id": "FIX-730-63",
+    "owner": "kit-maintainer",
+    "test": "TEST-63",
+    "symptom": "Python 清单以自身为历史输入可漏掉首次审批",
+    "state": "review",
+    "cause": "旧清单未检查文件身份",
+    "prevention": "拒绝同路径和硬链接，外部仍须核对历史原件来源",
+    "rollback": "恢复原快照后由独立人员核实基点与审批",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-730-before.md",
+      "sha256": "7d5eba1f392d3a6919d97f220d7e454c3e7e8af383a4806912a3ca0bfe63e6c3"
+    },
+    "after": {
+      "file": "docs/verification/KIT-730-after.md",
+      "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
     }
   }
 ]
