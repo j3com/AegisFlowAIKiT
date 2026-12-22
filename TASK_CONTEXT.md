@@ -93,7 +93,8 @@
 ## v7.3.0 本地候选
 
 - [x] KIT-721E、KIT-721F 已复核[历史行为](docs/verification/KIT-730-before.md)并确认三项本地范围。正式版沿用 v7.2.1。
+- [x] KIT-730 完成[三项实现及迁移专项](docs/verification/KIT-730-after.md)和[独立复审](docs/verification/KIT-730-review.md)。最终回归按实际检出另核，未托管、未发布。
 
 ## 唯一下一步
 
-- [ ] KIT-730 按[验收](docs/archive/KIT-730.md)核对独立复审、迁移、追溯和完整回归。未授权托管或发布。
+- [ ] KIT-730B 核对最终提交的非归档回归、工具专项和[严格追溯](docs/verification/KIT-730-trace.json)，另行确认是否托管。保留正式 v7.2.1，不自动推送、发布或切换全局。

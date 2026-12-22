@@ -244,7 +244,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-58",
     "symptom": "退役附件明确计划或失败仍进入完成状态",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-730-before.md",
       "sha256": "7d5eba1f392d3a6919d97f220d7e454c3e7e8af383a4806912a3ca0bfe63e6c3"
@@ -256,6 +256,11 @@
     "after": {
       "file": "docs/verification/KIT-730-after.md",
       "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
+    },
+    "reviewer": "review730_spec + review730_standards",
+    "review": {
+      "file": "docs/verification/KIT-730-review.md",
+      "sha256": "a2cdbf5f977377f6fea4fba5d957c531bfa6a9398481e803d04bbab588e3afea"
     }
   },
   {
@@ -263,7 +268,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-60",
     "symptom": "回退顺序无法证明中间与目标组合兼容",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-730-before.md",
       "sha256": "7d5eba1f392d3a6919d97f220d7e454c3e7e8af383a4806912a3ca0bfe63e6c3"
@@ -275,6 +280,11 @@
     "after": {
       "file": "docs/verification/KIT-730-after.md",
       "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
+    },
+    "reviewer": "review730_spec + review730_standards",
+    "review": {
+      "file": "docs/verification/KIT-730-review.md",
+      "sha256": "a2cdbf5f977377f6fea4fba5d957c531bfa6a9398481e803d04bbab588e3afea"
     }
   },
   {
@@ -282,7 +292,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-63",
     "symptom": "Python 清单以自身为历史输入可漏掉首次审批",
-    "state": "review",
+    "state": "closed",
     "cause": "旧清单未检查文件身份",
     "prevention": "拒绝同路径和硬链接，外部仍须核对历史原件来源",
     "rollback": "恢复原快照后由独立人员核实基点与审批",
@@ -294,6 +304,11 @@
     "after": {
       "file": "docs/verification/KIT-730-after.md",
       "sha256": "8ef1be1b3face9da9be955dd79aa805b527f88f6a8f4a697e16fca177db152f0"
+    },
+    "reviewer": "review730_spec + review730_standards",
+    "review": {
+      "file": "docs/verification/KIT-730-review.md",
+      "sha256": "a2cdbf5f977377f6fea4fba5d957c531bfa6a9398481e803d04bbab588e3afea"
     }
   }
 ]
