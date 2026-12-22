@@ -90,11 +90,13 @@
 - [x] KIT-721B、KIT-721C 已完成托管验证和[正式发布](docs/verification/BASELINE-7.2.1.md)。原发布提交 348de6e，后续维护沿用该发布清单。
 - [x] KIT-721D 对齐共享源码、目录及[维护追溯](docs/archive/KIT-721D.md)。无新增依赖或持久变量。真实用量、工时和现场验收仍待证。
 
-## v7.3.0 本地候选
+## v7.3.0 维护源码
 
-- [x] KIT-721E、KIT-721F 已复核[历史行为](docs/verification/KIT-730-before.md)并确认三项本地范围。正式版沿用 v7.2.1。
-- [x] KIT-730 完成[三项实现及迁移专项](docs/verification/KIT-730-after.md)和[独立复审](docs/verification/KIT-730-review.md)。最终回归按实际检出另核，未托管、未发布。
+- [x] KIT-721E、KIT-721F 已复核[历史行为](docs/verification/KIT-730-before.md)并确认三项范围。
+- [x] KIT-730 完成[实现及迁移](docs/verification/KIT-730-after.md)和[独立复审](docs/verification/KIT-730-review.md)。
+- [x] KIT-730B、KIT-730C 已完成托管验证和[正式发布](docs/verification/BASELINE-7.3.0.md)。原发布提交 6179cd1。
+- [x] KIT-730D 对齐共享交接、目录和[维护追溯](docs/archive/KIT-730D.md)。无新增依赖或持久变量。
 
 ## 唯一下一步
 
-- [ ] KIT-730B 核对最终提交的非归档回归、工具专项和[严格追溯](docs/verification/KIT-730-trace.json)，另行确认是否托管。保留正式 v7.2.1，不自动推送、发布或切换全局。
+- [ ] KIT-730E 按[评估范围](docs/archive/KIT-730D.md#下一项评估范围)在隔离样例核对上下文按需读取与回退。真实用量、工时和业务验收仍待证。

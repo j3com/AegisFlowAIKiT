@@ -20,7 +20,8 @@
 │   ├── AegisFlowAIKiT-v6.0.1/  历史核验目录
 │   ├── AegisFlowAIKiT-v7.0.0/  历史核验目录
 │   ├── AegisFlowAIKiT-v7.2.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.2.1/  当前正式发布目录
+│   ├── AegisFlowAIKiT-v7.2.1/  历史核验目录
+│   ├── AegisFlowAIKiT-v7.3.0/  当前正式发布目录
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
@@ -79,6 +80,12 @@ common/kit.py 提供初始索引和交接。templates/context_check.py 同时供
 ## 版本路线与反馈
 
 templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfolio.py 处理本地仓库及离线报告。项目接入由 common/kit.py 分发到 scripts。套件维护者直接调用模板入口。路线是承诺，任务索引管理执行，追溯清单与正式审批约束交付。brief 不运行项目脚本，select 不改变门禁。反馈由项目负责人独立审核，仅保留必要证据。详见[路线协议](templates/LIFECYCLE.md)。
+
+## v7.3.0 发布与维护
+
+[正式发布记录](docs/verification/BASELINE-7.3.0.md) 对应 6179cd1。该报告固定 LF，按原始字节核对。退役回执由 lifecycle.py 核验，Git 回退组合与 Python 离线清单由 portfolio.py 核验。两个脚本成套升级，命令附 --require-contracts，详见[升级与回退](README_AI_KIT.md#v730-升级与回退)。
+
+原[发布追溯](docs/verification/KIT-730-trace.json) 从 452548f 起算。[维护追溯](docs/verification/KIT-730D-trace.json) 从 6179cd1 起算。维护提交沿用正式发布清单，不重发同版。
 
 ## v7.2.1 发布与候选核对
 
