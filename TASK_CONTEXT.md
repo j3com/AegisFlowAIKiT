@@ -97,6 +97,12 @@
 - [x] KIT-730B、KIT-730C 已完成托管验证和[正式发布](docs/verification/BASELINE-7.3.0.md)。原发布提交 6179cd1。
 - [x] KIT-730D 对齐共享交接、目录和[维护追溯](docs/archive/KIT-730D.md)。无新增依赖或持久变量。
 
+## 读取计划
+
+- [x] KIT-730E 复现读取计划漏项，KIT-730F 确认 v7.3.1 本地范围。正式版仍为 v7.3.0。
+
+- [x] KIT-731 已完成[读取修订](docs/archive/KIT-731.md)和[独立专项复核](docs/verification/KIT-731-review.md)。无新增依赖或持久变量。
+
 ## 唯一下一步
 
-- [ ] KIT-730E 按[评估范围](docs/archive/KIT-730D.md#下一项评估范围)在隔离样例核对上下文按需读取与回退。真实用量、工时和业务验收仍待证。
+- [ ] KIT-731B 对照[验收卡](docs/archive/KIT-731.md)核实候选完整回归、迁移恢复与提交追溯，另行确认托管范围。未经授权不推送、不发布、不切换全局。

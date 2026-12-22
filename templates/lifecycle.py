@@ -458,9 +458,12 @@ def study(data):
                 else "review_required")
 
 
-def read_plan(root, data):
+READ_PLAN_BUDGET = 1200
+
+
+def read_plan(root, data, budget=READ_PLAN_BUDGET):
     """Only defer optional reading when a complete same-session input set still matches."""
-    summary = brief(root, None, 1200, None)
+    summary = brief(root, None, budget, None)
     selected = select_tests(root, data)
     risk = data["risk"]
     need(risk in ("L0", "L1", "L2", "L3", "L4"), "risk")
@@ -475,7 +478,8 @@ def read_plan(root, data):
     required.update(data["files"])
     required.update(data["required"])
     rows = roadmap(root, verify=False)
-    for test in selected["focus"]:
+    # Invalid routes still define reading obligations, never runnable evidence.
+    for test in (*selected["focus"], *selected["invalid"]):
         required.add(rows[test]["implementation"])
         required.add(rows[test]["case"].partition("#")[0])
     optional = set(data["optional"])
@@ -490,6 +494,7 @@ def read_plan(root, data):
     sizes, hashes = {}, {}
     for name in all_files:
         content = raw(root, name)
+        need(b"\x00" not in content, "non_text")
         sizes[name] = len(content.decode("utf-8-sig"))
         hashes[name] = sha(content)
     fingerprint = sha(json.dumps(["read-v1", summary["fingerprint"], risk, sorted(required),
@@ -625,7 +630,8 @@ def main():
     parser.add_argument("--expect-feedback-sha256", metavar="HEX",
                         help="check: require IMPROVEMENTS.json matching an independently reviewed SHA-256")
     parser.add_argument("--task")
-    parser.add_argument("--budget", type=int, default=1800)
+    parser.add_argument("--budget", type=int,
+                        help=f"summary characters (512-12000, brief 1800, read-plan {READ_PLAN_BUDGET})")
     parser.add_argument("--since")
     parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
     parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
@@ -650,11 +656,12 @@ def main():
     if cmd == "study":
         return study(load(root, args.input))
     if cmd == "read-plan":
-        return read_plan(root, load(root, args.input))
+        budget = READ_PLAN_BUDGET if args.budget is None else args.budget
+        return read_plan(root, load(root, args.input), budget)
     if cmd == "metrics":
         return metrics(load(root, args.input))
     if cmd == "brief":
-        return brief(root, args.task, args.budget, args.since)
+        return brief(root, args.task, 1800 if args.budget is None else args.budget, args.since)
     if cmd != "check" or args.require_contracts:
         if __package__:
             from . import portfolio
