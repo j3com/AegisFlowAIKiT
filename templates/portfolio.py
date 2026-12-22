@@ -316,16 +316,19 @@ def recovery_time(value):
     from datetime import datetime
     # fromisoformat truncates fractional seconds and can normalize invalid offsets.
     need(isinstance(value, str), "drill_time")
-    zone = re.search(r"(?:Z|[+-][0-9]{2}(?::?[0-5][0-9]){0,2})\Z", value)
-    need(zone, "drill_time")
-    local = value[:zone.start()]
-    if "." in local or "," in local:
-        fraction = re.search(r"[0-9]{2}:?[0-9]{2}:?[0-9]{2}[.,]([0-9]{1,6})0*\Z", local)
-        need(fraction, "drill_time")
+    match = re.fullmatch(
+        r"(?P<date>[0-9]{4}(?:-?[0-9]{2}-?[0-9]{2}|-?W[0-9]{2}(?:-?[1-7])?))"
+        r"[Tt ](?P<time>[0-9]{2}(?::?[0-9]{2}){0,2})"
+        r"(?:[.,](?P<fraction>[0-9]{1,6})0*)?"
+        r"(?P<zone>Z|[+-][0-9]{2}(?::?[0-5][0-9]){0,2})", value)
+    need(match, "drill_time")
+    local = match["date"] + "T" + match["time"]
+    if match["fraction"]:
+        need(len(match["time"].replace(":", "")) == 6, "drill_time")
         # Give Python 3.10 exactly six digits without changing the original receipt.
-        local = local[:fraction.start(1) - 1] + "." + fraction[1].ljust(6, "0")
+        local += "." + match["fraction"].ljust(6, "0")
     try:
-        return datetime.fromisoformat(local + ("+00:00" if zone[0] == "Z" else zone[0]))
+        return datetime.fromisoformat(local + ("+00:00" if match["zone"] == "Z" else match["zone"]))
     except ValueError as exc:
         raise ValueError("drill_time") from exc
 

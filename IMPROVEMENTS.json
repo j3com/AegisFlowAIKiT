@@ -223,12 +223,12 @@
     "state": "review",
     "before": {
       "file": "docs/verification/KIT-721A-before.md",
-      "sha256": "5b6e44dca6d4c93ec7feaf519583f9cdbbea5047d199fc0bd17429646d8ff97e"
+      "sha256": "8a2f362600ed37ad5932a9391be85d28ca1c304532310ed198f93046b3de4d7e"
     },
     "result": "PASS",
     "after": {
       "file": "docs/verification/KIT-721A-after.md",
-      "sha256": "48f980398aea558e4bb6bb263893f8b059bb4b102b9c7fa54e2bd0939ea9ad76"
+      "sha256": "5135c57508bd4a374c01bafd6bf48959ff2542a798d32bd291cfe486b5cb611a"
     },
     "cause": "只核对时间排序和保留期，未区分计划与完成回执，解析器可能丢弃时间精度",
     "prevention": "对同一检查时刻核对完成时间和保留期，输入及回执分别校验用途，固定边界与命令行反例，拒绝精度丢失",

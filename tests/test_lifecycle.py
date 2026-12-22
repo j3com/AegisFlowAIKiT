@@ -533,6 +533,16 @@ class Lifecycle(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "site_receipt"):
                 p.recovery(self.root, dict(data, receipt=self.write("receipt.json", receipt)))
 
+    def test_recovery_fraction_format(self):
+        for stamp in ("2026-12-21:00:00.5+00:00", "2026-12-2101234.5Z",
+                      "2026-12-21T00:00.5Z", "2026-12-21T00.5Z"):
+            with self.subTest(stamp=stamp), self.assertRaisesRegex(ValueError, "drill_time"):
+                p.recovery_time(stamp)
+        expected = dt.datetime(2026, 12, 21, microsecond=500000, tzinfo=dt.timezone.utc)
+        for stamp in ("2026-12-21T00:00:00.5Z", "2026-12-21 01:00:00,500+01:00"):
+            with self.subTest(stamp=stamp):
+                self.assertEqual(p.recovery_time(stamp), expected)
+
     def test_recovery_purpose(self):
         data, receipt = self.recovery_case(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
         for request_fields in ({}, {"purpose": "completed"}):

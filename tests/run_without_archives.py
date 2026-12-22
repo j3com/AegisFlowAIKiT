@@ -71,6 +71,7 @@ CRITICAL = {
     "test_lifecycle.Lifecycle.test_dependencies",
     "test_lifecycle.Lifecycle.test_recovery",
     "test_lifecycle.Lifecycle.test_recovery_clock",
+    "test_lifecycle.Lifecycle.test_recovery_fraction_format",
     "test_lifecycle.Lifecycle.test_recovery_purpose",
     "test_lifecycle.Lifecycle.test_recovery_cli",
     "test_lifecycle.Lifecycle.test_state",
