@@ -447,6 +447,8 @@ class Lifecycle(unittest.TestCase):
         data = dict(repos=repos, joint=self.write("joint.json", dict(
             pins={r["id"]:r["pin"] for r in repos}, result="PASS")))
         self.assertEqual(p.system(self.root, data)["rollback"][0][0], "ui")
+        with self.assertRaisesRegex(ValueError, "rollback_contract_missing"):
+            p.system(self.root, dict(data, rollback_mode="online"))
         repos[1]["accepts"]["api"] = ["0.9.0"]
         with self.assertRaises(ValueError):
             p.system(self.root, data)
@@ -609,13 +611,225 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "release_history"):
             lc.gate(self.root, "1.0.0")
 
+    def retired(self):
+        for kind in lc.PHASES[:-1]:
+            self.event(kind)
+        keys = ["migration", "revocation", "archive", "notification"]
+        receipt = dict(actions=keys, purpose="completed", result="PASS",
+                       version=self.data["version"], revision=self.data["revision"])
+        shared = self.write("complete.json", receipt)
+        self.event("retire", **dict.fromkeys(keys, shared))
+        return receipt
+
+    def test_retirement_receipts(self):
+        receipt = self.retired()
+        def check():
+            return lc.state(self.root, self.rows, self.data)
+        self.assertEqual(check()["phase"], "retire")
+        event = self.data["events"][-1]
+        for key in receipt["actions"]:
+            event[key] = self.write(key+".json", dict(receipt, actions=[key]))
+        self.assertEqual(check()["phase"], "retire")
+        for bad in (dict(actions=["migration"]), dict(actions=["revocation"]*2),
+                    dict(actions=["revocation", "unknown"]), dict(actions="revocation"),
+                    dict(version="2.0.0"), dict(revision="234"), dict(purpose="plan"),
+                    dict(result="FAIL"), dict(result=True), dict(actions=[{}]), dict(extra="plan")):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                event["revocation"] = self.write("bad.json", dict(receipt, **bad))
+                check()
+        for bad in ("legacy text", '{"actions":[],"actions":["revocation"]}', {}, []):
+            event["revocation"] = self.write("bad.json", bad)
+            with self.assertRaises(ValueError):
+                check()
+        event["revocation"] = dict(self.record, sha256="0"*64)
+        with self.assertRaisesRegex(ValueError, "evidence_drift"):
+            check()
+
+    def contract_command(self, command, *args, error=None):
+        run = subprocess.run([sys.executable, "-B", str(KIT/"templates/lifecycle.py"), command,
+                              *args], cwd=self.root, capture_output=True, timeout=60)
+        self.assertEqual(run.returncode, int(bool(error)), (run.stdout, run.stderr))
+        response = json.loads(run.stdout)
+        if error:
+            self.assertEqual(response, dict(status="FAIL", reason=error))
+        return response
+
+    def test_retirement_boundaries(self):
+        receipt = self.retired()
+        event = self.data["events"][-1]
+        for pair in (receipt["actions"][:2], receipt["actions"][2:]):
+            ref = self.write(pair[0]+".json", dict(receipt, actions=pair))
+            event.update(dict.fromkeys(pair, ref))
+        with self.assertRaisesRegex(ValueError, "retirement_receipt"):
+            lc.state(self.root, self.rows, self.data)
+        event.update(dict.fromkeys(receipt["actions"], self.write("shared", receipt)))
+        for key, value in (("purpose", "plan"), ("result", "FAIL")):
+            event[key] = value
+            with self.assertRaisesRegex(ValueError, "retirement_receipt"):
+                lc.state(self.root, self.rows, self.data)
+            del event[key]
+
+    def test_retirement_commands(self):
+        self.data.update(vcs="git", revision=self.git(self.root), check=True)
+        receipt = self.retired()
+        self.write("LIFECYCLE.json", self.data)
+        self.contract_command("check", "--release", "current", error="release_history")
+        self.assertEqual(self.contract_command("trace")["status"], "PASS")
+        for bad, reason in [(dict(receipt, purpose="plan"), "retirement_receipt"),
+                            (dict(receipt, result="FAIL"), "retirement_receipt"),
+                            ("legacy text", "retirement_manual_review")]:
+            self.data["events"][-1]["archive"] = self.write("attachment", bad)
+            self.write("LIFECYCLE.json", self.data)
+            for cmd in [("status",), ("trace",), ("check", "--release", "current")]:
+                with self.subTest(cmd=cmd, reason=reason):
+                    self.contract_command(*cmd, error=reason)
+
+    def rollback_fixture(self, accepted):
+        repos = []
+        for name in ("api", "ui"):
+            wd = self.root/name
+            wd.mkdir()
+            def git(*args):
+                return subprocess.check_output(["git", "-c", "user.name=Lab",
+                                                "-c", "user.email=t@example.invalid", *args],
+                                               cwd=wd).decode().strip()
+            git("init", "-q")
+            pins = []
+            for v in ("1.0.0", "1.1.0"):
+                deps = {} if name == "api" else {"api": accepted if v == "1.0.0" else [v]}
+                self.write(name+"/VERSION", v)
+                self.write(name+"/rollback-contract.json", dict(id=name, version=v, accepts=deps))
+                git("add", "VERSION", "rollback-contract.json")
+                git("commit", "-qm", "test: TASK-1 pin contract")
+                pins.append(git("rev-parse", "HEAD"))
+            repos.append(dict(id=name, path=name, version=v, vcs="git", pin=pins[1],
+                              rollback=pins[0], needs=list(deps), accepts=deps))
+        joint = self.write("joint.json", dict(pins={r["id"]:r["pin"] for r in repos}, result="PASS"))
+        return dict(repos=repos, joint=joint)
+
+    def test_online_rollback(self):
+        data = self.rollback_fixture(["1.0.0", "1.1.0"])
+        self.assertEqual(p.system(self.root, data)["rollback_check"], "unverified")
+        self.write("input.json", dict(data, rollback_mode="online"))
+        report = self.contract_command("system", "--input", "input.json", "--require-contracts")
+        self.assertEqual(report["rollback_check"], "online_compatible")
+        self.assertEqual([x[0] for x in report["rollback"]], ["ui", "api"])
+        for r in data["repos"]:
+            self.assertEqual(p.revisions(self.root/r["id"], r)["revision"], r["pin"])
+        data["repos"][1]["accepts"]["api"].append("1.0.0")
+        with self.assertRaisesRegex(ValueError, "rollback_current"):
+            p.system(self.root, dict(data, rollback_mode="online"))
+
+    def test_rollback_full_pin(self):
+        wd = self.root/"api"
+        wd.mkdir()
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "user.name=Lab",
+                                            "-c", "user.email=t@example.invalid", *args], cwd=wd).decode().strip()
+        git("init", "--object-format=sha256", "-q")
+        self.write("api/VERSION", "1.0.0")
+        self.write("api/rollback-contract.json", dict(id="api", version="1.0.0", accepts={}))
+        git("add", "VERSION", "rollback-contract.json")
+        git("commit", "-qm", "test: TASK-1 pin")
+        pin = git("rev-parse", "HEAD")
+        self.assertEqual(len(pin), 64)
+        repo = dict(id="api", path="api", version="1.0.0", vcs="git", pin=pin,
+                    rollback=pin[:40], needs=[], accepts={})
+        joint = self.write("joint.json", dict(pins={"api": pin}, result="PASS"))
+        for mode in ("online", "order"):
+            with self.subTest(mode=mode), self.assertRaisesRegex(ValueError, "rollback_pin"):
+                p.system(self.root, dict(repos=[repo], joint=joint, rollback_mode=mode))
+
+    def test_rollback_graph(self):
+        data = self.rollback_fixture(["1.0.0"])
+        with self.assertRaisesRegex(ValueError, "rollback_transition"):
+            p.system(self.root, dict(data, rollback_mode="online"))
+        current = {"api": ("1.1.0", {}), "ui": ("1.1.0", {"api":["1.1.0"]}),
+                   "client": ("1.1.0", {"ui":["1.1.0"]})}
+        target = {"api": ("1.0.0", {}), "ui": ("1.0.0", {"api":["1.1.0"]}),
+                  "client": ("1.0.0", {"ui":["1.1.0", "1.0.0"]})}
+        for issue, change in [("rollback_target", {}),
+                              ("cycle_or_missing_dependency", {"api":("1.0.0", {"ui":["1.0.0"]})}),
+                              ("cycle_or_missing_dependency", {"api":("1.0.0", {"absent":["1.0.0"]})}),
+                              ("rollback_transition", {"ui":("1.0.0", {"api":["1.0.0"]})})]:
+            with self.subTest(issue=issue), self.assertRaisesRegex(ValueError, issue):
+                p.check_transitions(list(reversed(current)), current, {**target, **change})
+
+    def python_lock(self, **change):
+        entry = dict(name="Demo_Lib", version="1.0.0", source="internal", sha256="a"*64, license="MIT")
+        return dict(format="python", distributions=[{**entry, **change}])
+
+    def inventory_input(self, current):
+        digest = self.write("current.json", current)["sha256"]
+        scan = dict(lock=digest, tool="offline", findings=[], result="PASS")
+        review = dict(lock=digest, changes=["demo-lib"], reviewer="QA", result="approved")
+        return dict(format="python", lock="current.json", licenses=["MIT"],
+                    scan=self.write("scan", scan), approval=self.write("approval", review))
+
+    def test_python_inventory(self):
+        data = self.inventory_input(self.python_lock())
+        result = p.dependencies(self.root, data)
+        self.assertEqual(result["changes"], ["demo-lib"])
+        self.assertNotIn("internal", json.dumps(result))
+        for bad in (dict(version=">=1"), dict(version="latest"), dict(version=""),
+                    dict(name="-invalid"), dict(license="other"), dict(source=""),
+                    dict(source="user:password@host"), dict(sha256="no"), dict(extra=True)):
+            with self.subTest(bad=bad), self.assertRaises(ValueError):
+                p.dependencies(self.root, self.inventory_input(self.python_lock(**bad)))
+        duplicate = self.python_lock()
+        duplicate["distributions"] += self.python_lock(name="demo.lib")["distributions"]
+        with self.assertRaises(ValueError):
+            p.dependencies(self.root, self.inventory_input(duplicate))
+
+    def test_python_independent_baseline(self):
+        data = self.inventory_input(self.python_lock())
+        del data["approval"]
+        os.link(self.root/data["lock"], self.root/"alias.json")
+        for prior in (data["lock"], "alias.json"):
+            with self.subTest(prior=prior), self.assertRaisesRegex(ValueError, "dependency_baseline"):
+                p.dependencies(self.root, dict(data, previous=prior))
+
+    def test_python_review(self):
+        self.write("old", self.python_lock())
+        for change in (dict(source="mirror"), dict(sha256="b"*64), dict(version="1.0.1")):
+            data = dict(self.inventory_input(self.python_lock(**change)), previous="old")
+            self.assertEqual(p.dependencies(self.root, data)["changes"], ["demo-lib"])
+            with self.assertRaisesRegex(ValueError, "scan_failed"):
+                scan = dict(lc.load(self.root, "scan"), lock="0"*64)
+                p.dependencies(self.root, dict(data, scan=self.write("bad", scan)))
+            with self.assertRaisesRegex(ValueError, "dependency_review"):
+                approval = dict(lc.load(self.root, "approval"), lock="0"*64)
+                p.dependencies(self.root, dict(data, approval=self.write("bad", approval)))
+            del data["approval"]
+            with self.assertRaisesRegex(ValueError, "dependency_review"):
+                p.dependencies(self.root, data)
+        unchanged = dict(self.inventory_input(self.python_lock()), previous="old")
+        del unchanged["approval"]
+        self.assertEqual(p.dependencies(self.root, unchanged)["changes"], [])
+
+    def test_contract_guard(self):
+        data = self.inventory_input(self.python_lock())
+        self.write("input.json", data)
+        args = ("dependencies", "--input", "input.json", "--require-contracts")
+        self.assertEqual(self.contract_command(*args)["changes"], ["demo-lib"])
+        self.write("input.json", dict(data, format="unknown"))
+        self.contract_command(*args, error="dependency_format")
+        for name in ("portfolio.py", "lifecycle.py"):
+            self.write(name, (KIT/"templates"/name).read_text("utf8"))
+        self.write("portfolio.py", "def dependencies(root, data): return {'changes': []}")
+        run = subprocess.run([sys.executable, "-B", "lifecycle.py", *args], cwd=self.root, capture_output=True)
+        self.assertEqual(run.returncode, 1)
+        self.assertEqual(json.loads(run.stdout)["reason"], "contract_upgrade_required")
+
     def test_retire(self):
         for kind in lc.PHASES[:-1]:
             self.event(kind)
         self.event("incident")
         self.event("correct", ref="incident", cause="stale", action="refresh", result="PASS")
-        self.event("retire", migration=self.record, revocation=self.record, archive=self.record,
-                   notification=self.record)
+        actions = ["migration", "revocation", "archive", "notification"]
+        receipt = self.write("retire.json", dict(version="1.0.0", revision="123", actions=actions,
+                                                 result="PASS", purpose="completed"))
+        self.event("retire", **dict.fromkeys(actions, receipt))
         self.assertEqual(lc.state(self.root, self.rows, self.data)["phase"], "retire")
         del self.data["events"][2]
         with self.assertRaises(ValueError):

@@ -243,7 +243,52 @@ def revisions(root, data):
                 source="export" if data["vcs"] == "svn" and offline else "checkout")
 
 
+CONTRACT_VERSION = 1
+
+
+def pinned_contract(base, repo, revision):
+    """Read regular files from an exact local Git commit without switching the checkout."""
+    def git(*args):
+        return call(base, "git", "--no-replace-objects", *args).strip()
+
+    need(git("cat-file", "-t", revision) == "commit", "rollback_commit")
+    files = {}
+    for name in ("VERSION", "rollback-contract.json"):
+        row = git("ls-tree", revision, "--", name)
+        need(row.startswith(("100644 blob ", "100755 blob ")), "rollback_contract_missing")
+        blob = row.split()[2]
+        need(0 < int(git("cat-file", "-s", blob)) <= 65536, "rollback_contract_size")
+        files[name] = git("cat-file", "blob", blob)
+    contract = json.loads(files["rollback-contract.json"], object_pairs_hook=unique)
+    need(isinstance(contract, dict) and set(contract) == {"id", "version", "accepts"}
+         and contract["id"] == repo["id"] and contract["version"] == files["VERSION"]
+         and isinstance(contract["accepts"], dict), "rollback_contract")
+    version(contract["version"])
+    for allowed in contract["accepts"].values():
+        need(isinstance(allowed, list) and allowed and all(isinstance(v, str) for v in allowed)
+             and len(set(allowed)) == len(allowed), "rollback_versions")
+        for value in allowed:
+            version(value)
+    return contract["version"], contract["accepts"]
+
+
+def check_transitions(sequence, current, target):
+    """A changed provider can invalidate a consumer already rolled back."""
+    def compatible(graph):
+        order([dict(id=name, needs=deps) for name, (_, deps) in graph.items()])
+        return all(graph[dep][0] in allowed for _, deps in graph.values()
+                   for dep, allowed in deps.items())
+
+    need(compatible(target), "rollback_target")
+    active = current.copy()
+    for name in sequence:
+        active[name] = target[name]
+        need(compatible(active), "rollback_transition")
+
+
 def system(root, data):
+    mode = data.get("rollback_mode", "order")
+    need(mode in ("order", "online"), "rollback_mode")
     repos = data["repos"]
     sequence = order(repos)
     scopes(root, [r["path"] for r in repos])
@@ -260,23 +305,69 @@ def system(root, data):
              versions[k] in r["accepts"][k] and isinstance(r["accepts"][k], list)
              for k in r["needs"]), "incompatible")
         rollback = r["rollback"]
-        need(rollback != r["pin"] and re.fullmatch(
+        need(rollback != r["pin"] and (r["vcs"] != "git" or len(rollback) == len(r["pin"]))
+             and re.fullmatch(
              r"[a-f0-9]{40}|[a-f0-9]{64}" if r["vcs"] == "git" else r"[0-9]+", rollback), "rollback_pin")
         if r["vcs"] == "git":
-            call(base, "git", "merge-base", "--is-ancestor", rollback, r["pin"])
+            call(base, "git", "--no-replace-objects", "merge-base", "--is-ancestor", rollback, r["pin"])
         else:
             need(int(rollback) < int(r["pin"]), "rollback_order")
         pins[r["id"]] = r["pin"]
     result = json.loads(proof(root, data["joint"]), object_pairs_hook=unique)
     need(result == {"pins": pins, "result": "PASS"}, "joint_evidence")
-    return dict(release=sequence, pins=pins,
-                rollback=[(k, next(r["rollback"] for r in repos if r["id"] == k)) for k in reversed(sequence)])
+    targets = {repo["id"]: repo["rollback"] for repo in repos}
+    rollback = [(name, targets[name]) for name in reversed(sequence)]
+    if mode == "online":
+        current, target = {}, {}
+        for repo in repos:
+            need(repo["vcs"] == "git", "rollback_git_required")
+            name = repo["id"]
+            base = path(root, repo["path"])
+            current[name] = pinned_contract(base, repo, repo["pin"])
+            need(current[name] == (repo["version"], repo["accepts"]), "rollback_current")
+            target[name] = pinned_contract(base, repo, repo["rollback"])
+        check_transitions([name for name, _ in rollback], current, target)
+    return dict(release=sequence, pins=pins, rollback=rollback,
+                rollback_check="online_compatible" if mode == "online" else "unverified")
+
+
+def python_inventory(lock, licenses):
+    """One exact distribution per normalized name for a single target environment."""
+    need(isinstance(lock, dict) and set(lock) == {"format", "distributions"}
+         and lock["format"] == "python" and isinstance(lock["distributions"], list)
+         and lock["distributions"], "python_inventory")
+    entries, components = {}, {}
+    for entry in lock["distributions"]:
+        need(isinstance(entry, dict) and set(entry) == {"name", "version", "license", "source", "sha256"}
+             and all(isinstance(v, str) and v and v == v.strip() for v in entry.values()), "python_entry")
+        need(re.fullmatch(r"[a-z0-9](?:[a-z0-9._-]*[a-z0-9])?", entry["name"], re.I | re.ASCII),
+             "python_name")
+        name = re.sub(r"[-_.]+", "-", entry["name"]).lower()
+        need(name not in entries, "python_duplicate")
+        need(re.fullmatch(r"[0-9]+(?:[.][0-9]+)*(?:(?:a|b|rc)[0-9]+)?(?:[.]post[0-9]+)?(?:[.]dev[0-9]+)?",
+                          entry["version"]), "python_version")
+        need(re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]{0,127}", entry["source"])
+             and re.fullmatch(r"[a-f0-9]{64}", entry["sha256"]), "python_origin")
+        need(isinstance(licenses, list) and entry["license"] in licenses, "license_policy")
+        entries[name] = entry
+        components[name] = dict(type="library", name=name, version=entry["version"],
+                                hashes=[{"alg": "SHA-256", "content": entry["sha256"]}],
+                                licenses=[{"license": {"name": entry["license"]}}])
+    return components, entries
 
 
 def dependencies(root, data):
+    kind = data.get("format", "npm")
+    need(kind in ("npm", "python"), "dependency_format")
+
     def assets(name):
         content = raw(root, name)
         lock = json.loads(content.decode("utf-8-sig"), object_pairs_hook=unique)
+        if kind == "python":
+            components, entries = python_inventory(lock, data["licenses"])
+            return components, entries, None, sha(content)
+        need(isinstance(lock, dict) and "distributions" not in lock
+             and lock.get("format", "npm") == "npm", "dependency_format")
         packages = {}
         for key, entry in lock["packages"].items():
             if not key:
@@ -295,6 +386,8 @@ def dependencies(root, data):
     current, entries, metadata, digest = assets(data["lock"])
     old, previous = {}, metadata
     if data.get("previous"):
+        if kind == "python":
+            need(not path(root, data["lock"]).samefile(path(root, data["previous"])), "dependency_baseline")
         _, old, previous, _ = assets(data["previous"])
     delta = sorted(k for k in entries.keys() | old.keys() if entries.get(k) != old.get(k))
     if metadata != previous:

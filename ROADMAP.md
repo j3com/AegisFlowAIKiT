@@ -63,3 +63,10 @@
 |7.2.1|REQ-55|KIT-721A|verified|按同一时钟拒绝未来恢复并核对保留期|templates/portfolio.py|TEST-55|tests/test_lifecycle.py#test_recovery_clock|
 |7.2.1|REQ-56|KIT-721A|verified|输入及回执缺省兼容且显式用途只允许 completed|templates/portfolio.py|TEST-56|tests/test_lifecycle.py#test_recovery_purpose|
 |7.2.1|REQ-57|KIT-721A|verified|命令行保持旧成功输出并拒绝计划和未来恢复|templates/portfolio.py|TEST-57|tests/test_lifecycle.py#test_recovery_cli|
+|7.3.0|REQ-58|KIT-730|verified|退役单项与综合回执绑定用途、版本、修订和完成结果|templates/lifecycle.py|TEST-58|tests/test_lifecycle.py#test_retirement_receipts|
+|7.3.0|REQ-59|KIT-730|verified|状态、发布与带事件追溯一致拒绝无效退役凭据|templates/lifecycle.py|TEST-59|tests/test_lifecycle.py#test_retirement_commands|
+|7.3.0|REQ-60|KIT-730|verified|多仓旧顺序标明未验证，在线模式核对固定提交与过渡组合|templates/portfolio.py|TEST-60|tests/test_lifecycle.py#test_online_rollback|
+|7.3.0|REQ-61|KIT-730|verified|回退目标不兼容、缺失契约和依赖环均拒绝|templates/portfolio.py|TEST-61|tests/test_lifecycle.py#test_rollback_graph|
+|7.3.0|REQ-62|KIT-730|verified|Python 离线清单约束名称、固定版本、许可、来源与摘要|templates/portfolio.py|TEST-62|tests/test_lifecycle.py#test_python_inventory|
+|7.3.0|REQ-63|KIT-730|verified|Python 变更绑定扫描与审批，旧 npm 行为兼容|templates/portfolio.py|TEST-63|tests/test_lifecycle.py#test_python_review|
+|7.3.0|REQ-64|KIT-730|verified|新契约命令可检测旧版与脚本不匹配|templates/lifecycle.py|TEST-64|tests/test_lifecycle.py#test_contract_guard|
