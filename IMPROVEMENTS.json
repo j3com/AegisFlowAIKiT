@@ -238,5 +238,43 @@
       "file": "docs/verification/KIT-721A-review.md",
       "sha256": "d921542a920d240517a9f193929c20752df377278e0a582bbd075d4859d947a0"
     }
+  },
+  {
+    "id": "FIX-730-58",
+    "owner": "kit-maintainer",
+    "test": "TEST-58",
+    "symptom": "退役附件明确计划或失败仍进入完成状态",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-730-before.md",
+      "sha256": "527c9bdbf5945161e80e6f3acd1e521e904517c5a8b8cac2dff459274bf6c6b5"
+    },
+    "cause": "附件只核对非空与摘要",
+    "prevention": "验四项用途、版本、修订、完成结果和退役顺序",
+    "rollback": "副本恢复原快照，退役与回退组合须独立人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-730-after.md",
+      "sha256": "255f2f94956c3abfc864d6a4e2cda69c8176b31d987e83879cd980adb6f24ef0"
+    }
+  },
+  {
+    "id": "FIX-730-60",
+    "owner": "kit-maintainer",
+    "test": "TEST-60",
+    "symptom": "回退顺序无法证明中间与目标组合兼容",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-730-before.md",
+      "sha256": "527c9bdbf5945161e80e6f3acd1e521e904517c5a8b8cac2dff459274bf6c6b5"
+    },
+    "cause": "只核对当前组合与回退祖先",
+    "prevention": "在线模式核对两端提交契约并逐步验算依赖图",
+    "rollback": "副本恢复原快照，退役与回退组合须独立人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-730-after.md",
+      "sha256": "255f2f94956c3abfc864d6a4e2cda69c8176b31d987e83879cd980adb6f24ef0"
+    }
   }
 ]

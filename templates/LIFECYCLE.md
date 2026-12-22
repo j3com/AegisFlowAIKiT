@@ -96,9 +96,9 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 |adopt|{"mode":"light"}。依次 light、standard、strict，检查缺口和需保留的文件。将上次 inventory 放入 before 得到实际变化。确认后另用 init_ai_kit.py --governance 同级别 --dry-run 检查真实计划，切换前 --backup。|
 |modules|{"mode":"standard","modules":[{"path":"api","mode":"strict"}]}。默认父子规则叠加，independent=true 要求自己的 AGENTS.md。禁止降低下限和重叠路径。输出模块参数交给 verify.py。|
 |revisions|{"vcs":"git","check":true} 检查 HEAD，可传完整 base 查看之后最多 500 条。提交首行要带类型和冒号，正文有路线 ID。SVN 用 vcs=svn，log 指向独立导出的 svn log -v --xml，base 为起始修订号且不包含该修订。默认仅当前修订，拒绝混合工作副本。没有 svn CLI 可指定 info 和 status 为 svn info --depth infinity --xml 和 svn status --ignore-externals --xml 的导出文件。导出来源、日志完整性须另核对。|
-|system|repos 数组内每仓给 id、path、vcs、version、pin、rollback、needs 数组、accepts 依赖到允许版本数组映射。工作副本须干净，Git 回退须为祖先。joint 证据指向含 pins 仓库到修订映射和 result=PASS 的独立联测 JSON。输出发布与反向回退顺序。|
+|system|repos 数组内每仓给 id、path、vcs、version、pin、rollback、needs 数组、accepts 依赖到允许版本数组映射。工作副本须干净，Git 回退须为祖先。joint 证据指向含 pins 仓库到修订映射和 result=PASS 的独立联测 JSON。输出发布与反向回退顺序。在线检查见下文 v7.3.0。|
 |claims|tasks 数组每项 id、owner、branch、paths、needs、state。claimed 到 reviewed 再到 merged，后两者要 reviewer 和 review 证据。先同步同一份任务清单，按 ready 合并。此为冲突检查，无分布式锁。|
-|dependencies|lock 为 npm package-lock v2/3 路径，可选 previous。licenses 为允许值数组。scan 证据 JSON 含 lock 摘要、tool、result=PASS、findings 空数组。变更须有 approval 证据 JSON，含 lock 摘要、changes 排序包路径、reviewer、result=approved。输出 CycloneDX 组件清单。扫描器由项目运行并转换报告，不联网查漏洞。|
+|dependencies|默认 lock 为 npm package-lock v2/3 路径，Python 格式见下文，可选 previous。licenses 为允许值数组。scan 证据 JSON 含 lock 摘要、tool、result=PASS、findings 空数组。变更须有 approval 证据 JSON，含 lock 摘要、changes 排序包路径、reviewer、result=approved。输出 CycloneDX 组件清单。扫描器由项目运行并转换报告，不联网查漏洞。|
 |recovery|backup、restored_data 分别引用备份与隔离恢复文件。checkpoint、failure、restored、retain_until 使用带时区 ISO 时间，rpo 和 rto 为秒，custodian 为保管人。receipt 引用含 site、reviewer、result=PASS、sha256 备份摘要及 restored 的验收 JSON。核对数据和时间，不操作真实服务。|
 |trace|在 revisions 参数外给 version，可加下节事件。SVN 须明示 prefix 如 /trunk/app。提交 ID 与实现路径联合匹配，返回按 TEST 编号的矩阵、反向索引和缺口。仅覆盖所选提交范围。已报告的本地修改涉及版本、路线、实现或用例时列入 dirty_inputs 并拒绝通过。SVN 修订号不能重复。导出 XML 仅代表导出时的状态，核实当前改动请用本机工作副本。|
 
@@ -112,7 +112,7 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 ## 阶段记录
 
-可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 证据。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。
+可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 四项结构化回执，详见下文。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。
 
 ## v7.2.1 恢复回执
 
@@ -156,3 +156,37 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 2. 目标项目独立评估适用性。首次由负责人创建本机 EXCHANGE.json，内容为 {}。以后保留原始台账、每次草稿及审查材料，禁止重新初始化绕过撤回。先在副本按编号设计回归并执行，建立本版 verified 路线，形成用例回执。由不同于 owner 的 reviewer 审查同意、版本、撤回方法和测试结果。
 3. decision.json 包含 action、consent=true、proposal、review、regression。proposal 是导出的两字段原件，后两项为含 file 和 sha256 的本机证据引用。review 文件为 JSON，包含 owner、reviewer、decision=approved、action、pattern、version、test、previous、regression。previous 是 EXCHANGE.json 当前原始摘要，regression 是本次回执原始摘要。回执本身为 JSON，含与本次审核一致的 action、version、test、pattern、previous，以及文本 verdict（例如 test_ok PASS）。升级和撤回均须重新运行并绑定新的台账和操作，不能复用旧回执。命令核对声明与证据引用，不鉴定身份。
 4. adopt 仅首次采纳。版本增加后用 migrate 重新执行测试和复核。withdraw 需验证撤回后的本地用例。输出 DRAFT 中 ledger 由负责人确认并保存为新台账，撤回标记保留以拒绝重放。真实规则修改、备份、分发及恢复由项目控制，工具不会自动修改规则或共享资料。
+
+## v7.3.0 交付与运维校验
+
+在生成项目的根目录运行下列命令。维护仓库改用 templates/lifecycle.py。先在副本确认脚本、说明与技能均已升级。--require-contracts 核对两个脚本的契约版本，旧版入口会拒绝该选项。它不代替 --registration、独立摘要或实际业务验收。status 在没有事件文件时仍报告 unrecorded。trace 只在输入含 events 时校验事件。
+
+### 退役
+
+运行 python -B scripts/lifecycle.py status --require-contracts。另执行 check --release current --require-contracts 及带事件的 trace --input trace.json --require-contracts。保留退役事件本身的 proof、完整测试和身份要求。migration、revocation、archive、notification 各自指向一份仅含 file 与 sha256 的引用，文件为如下 JSON。版本和修订与事件逐字相同。
+
+```json
+{"actions":["migration","revocation","archive","notification"],"version":"1.0.0","revision":"123","purpose":"completed","result":"PASS"}
+```
+
+可四项共用或分别使用 actions 只有对应项的回执。必须包含当前用途，禁止重复、未知用途、额外字段、计划与失败。旧文本会停止校验，保留原始文件和摘要，交原责任人复核，不能把计划自动转成完成。合格退役记录阻止再次发布该版本。
+
+### 多仓在线回退
+
+python -B scripts/lifecycle.py system --input system.json --require-contracts 要求在原 system 输入顶层显式给 rollback_mode 为 online。旧输入不带选项仍可取顺序，rollback_check 为 unverified。在线模式限 Git，各仓当前与目标提交根目录必须有 VERSION 和 rollback-contract.json。示例为 ui 在目标提交同时接受两版 api。
+
+```json
+{"id":"ui","version":"1.0.0","accepts":{"api":["1.0.0","1.1.0"]}}
+```
+
+每个契约须与所属仓 ID 和该提交 VERSION 一致，无依赖用空对象。当前依赖与输入 accepts 完全一致。顺序沿用当前依赖的逆序，按每个目标的依赖重新检查全部活动版本。目标不兼容返回 rollback_target，过渡冲突返回 rollback_transition，环或缺仓拒绝。成功才返回 rollback_check=online_compatible。未登记历史契约时不要改写旧提交，保留未验证结果并单独评估停机窗口或隔离迁移。只读对象，不执行签出、回退或服务探测。
+
+### Python 离线清单
+
+python -B scripts/lifecycle.py dependencies --input deps.json --require-contracts。deps.json 沿用表中 lock、previous、licenses、scan、approval 字段，另给 format 为 python。扫描和审批均引用独立输出。lock 与可选 previous 指向下列格式，限单一目标环境。样例摘要为合成值，实际须使用独立导出的制品摘要。
+
+```json
+{"format":"python","distributions":[{"name":"Demo_Lib","version":"1.0.0","source":"internal","sha256":"aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa","license":"MIT"}]}
+```
+
+字段须齐全，拒绝多余字段。名称按小写并将连续的点、下划线和短横线合为一个短横线，规范名唯一。版本仅接受数字点分段及可选 a、b、rc、.post、.dev 数字后缀，不支持范围、epoch 或本地后缀。source 是项目独立维护的来源标识，1 至 128 位 ASCII 字母、数字、点、下划线或短横线，首位字母或数字。来源地址变化须同步更换标识。sha256 为 64 位小写十六进制，许可须在白名单内。changes 为排序后的规范名，首次全量审批，增删和任意条目变化均须审批。扫描回执始终绑定当前原件摘要。SBOM 包含摘要，省略来源。工具不下载依赖，不验证实体制品或扫描器的真实性。原 npm 输入默认保留。

@@ -9,3 +9,5 @@ description: 维护 ROADMAP.md，按任务压缩续接信息，处理用户反�
 4. 运行 check 和 status，更新 TASK_CONTEXT.md 唯一下一步。发布前 check --release X.Y.Z，核对实测、追溯和审批。缺证据阻塞，通过不等于已发布。
 
 草稿用 import-trace、propose。新运行用稳定 run_id 区分复发。按 LIFECYCLE.md 使用 read-plan，失效全读，强制资料和门禁始终保留。study 分组报告失配与失败，真实收益缺证据时写未知。仅经明确同意使用 exchange 生成本地目录提案，独立审查、回归、迁移和撤回均留存台账。metrics 同口径比较总用量、读取、返工和工时，计入完整规范和必要展开资料。离线分词不能证明真实收益。输入输出须脱敏，套件说明见 templates/LIFECYCLE.md。
+
+v7.3 起，核对退役、在线回退或 Python 离线清单前先确认脚本成套升级，命令附 --require-contracts。旧回执人工复核，回退顺序不证明在线兼容，清单核验不安装依赖。

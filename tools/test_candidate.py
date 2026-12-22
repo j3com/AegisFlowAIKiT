@@ -22,6 +22,11 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_contract_trace(self):
+        check_trace(ROOT, "7.3.0", "452548f59fd099e7de82dde9040cb2a937bc80dc")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.3.0", RELEASE)
+
     def test_candidate_trace(self):
         base = "ecf1a2410fb9bfd61862c4e2f4d5bada79c4abbb"
         check_trace(ROOT, "7.2.1", base)
@@ -71,7 +76,17 @@ class PromotionTests(unittest.TestCase):
     def phase(self, phase):
         return self.replace("CONTEXT.md", "handoff-phase: candidate", "handoff-phase: " + phase)
 
-    def recovery_upgrade(self, edited):
+    def test_contract_upgrade(self):
+        previous = "348de6e750ff631018e2e6155621d534852fa36e"
+        with tempfile.TemporaryDirectory() as tmp:
+            self.root = Path(tmp).resolve() / "kit"
+            git(ROOT, "clone", "--shared", "-qn", "-c", "core.autocrlf=false", str(ROOT), str(self.root))
+            git(self.root, "checkout", "-q", "--detach", previous)
+            for edited in (False, True):
+                with self.subTest(edited=edited):
+                    self.recovery_upgrade(edited, contracts=True)
+
+    def recovery_upgrade(self, edited, contracts=False):
         tmp = tempfile.TemporaryDirectory(prefix="aegis-test-")
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
@@ -94,6 +109,17 @@ class PromotionTests(unittest.TestCase):
         common = ("--json", "--project-root", target, "--codex-home", home)
         invoke(self.root / "init_ai_kit.py", *common, "--stack", "general", "--all")
         script = target / "scripts/portfolio.py"
+        def check_pair(code):
+            result = subprocess.run([sys.executable, "-B", "scripts/lifecycle.py", "status",
+                                     "--require-contracts"], cwd=target, env=env, capture_output=True, timeout=60)
+            self.assertEqual(result.returncode, code, (result.stdout, result.stderr))
+            if code == 1:
+                self.assertEqual(json.loads(result.stdout)["reason"], "contract_upgrade_required")
+            if code == 0:
+                self.assertEqual(json.loads(result.stdout)["context"]["status"], "PASS")
+
+        if contracts:
+            check_pair(2)
         if edited:
             script.write_bytes(script.read_bytes() + b"\n# local edit\n")
         (target / "unmanaged.txt").write_bytes(b"local note")
@@ -105,6 +131,8 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(preview[:-1], applied[:-1])
         snapshot = applied[-1]["message"].split()[-1]
         upgraded = inventory()
+        if contracts:
+            check_pair(1 if edited else 0)
         rows = manage("--registration", fail=edited)
         self.assertEqual(original[Path("unmanaged.txt")], upgraded[Path("unmanaged.txt")])
         self.assertEqual(json.loads(upgraded[Path(".ai-kit/manifest.json")])["version"],
@@ -125,6 +153,8 @@ class PromotionTests(unittest.TestCase):
         self.assertEqual(upgraded, inventory())
         manage("--restore", snapshot)
         self.assertEqual(original, inventory())
+        if contracts:
+            check_pair(2)
 
     def test_recovery_upgrade(self):
         self.recovery_upgrade(False)

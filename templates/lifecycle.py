@@ -258,6 +258,29 @@ def brief(root, task, budget, since):
 PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
 
 
+CONTRACT_VERSION = 1
+RETIREMENT_ACTIONS = ("migration", "revocation", "archive", "notification")
+
+
+def verify_retirement(root, event):
+    for action in RETIREMENT_ACTIONS:
+        ref = event.get(action)
+        need(isinstance(ref, dict) and set(ref) == {"file", "sha256"}, "retirement_reference")
+        content = proof(root, ref)
+        try:
+            receipt = json.loads(content.decode("utf-8-sig"), object_pairs_hook=unique)
+        except (UnicodeError, json.JSONDecodeError):
+            raise ValueError("retirement_manual_review") from None
+        need(isinstance(receipt, dict) and set(receipt) == {
+            "version", "revision", "purpose", "result", "actions"}, "retirement_receipt")
+        actions = receipt["actions"]
+        need(receipt["version"] == event["version"] and receipt["revision"] == event["revision"]
+             and receipt["purpose"] == "completed" and receipt["result"] == "PASS"
+             and isinstance(actions, list) and action in actions
+             and all(key in RETIREMENT_ACTIONS for key in actions)
+             and len(actions) == len(set(actions)), "retirement_receipt")
+
+
 def state(root, rows, data, *, expect_feedback_sha256=None):
     v = data["version"]
     need(data["revision"].strip() and text(root, "VERSION").strip() == v, "state_version")
@@ -286,8 +309,7 @@ def state(root, rows, data, *, expect_feedback_sha256=None):
             if kind != "build":
                 lessons(root, roadmap(root, v), v, expect_feedback_sha256=expect_feedback_sha256)
             if kind == "retire":
-                for key in ("migration", "revocation", "archive", "notification"):
-                    proof(root, e[key])
+                verify_retirement(root, e)
             phases.append(kind)
     return dict(phase=phases[-1] if phases else "source", risks=sorted(open_risks), events=links,
                 version=v, revision=data["revision"])
@@ -595,6 +617,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
+    parser.add_argument("--require-contracts", action="store_true",
+                        help="require paired lifecycle/portfolio scripts and checked online rollback for system")
     parser.add_argument("--expect-feedback-sha256", metavar="HEX",
                         help="check: require IMPROVEMENTS.json matching an independently reviewed SHA-256")
     parser.add_argument("--task")
@@ -610,6 +634,17 @@ def main():
     need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
     need(not (args.fingerprints and args.compare is not None), "module_options")
     need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
+    if args.require_contracts:
+        need(cmd in ("system", "dependencies", "check", "status", "trace"), "contract_option")
+        if __package__:
+            from . import portfolio
+        else:
+            import portfolio
+        need(getattr(portfolio, "CONTRACT_VERSION", None) == CONTRACT_VERSION, "contract_upgrade_required")
+        if cmd == "system":
+            plan = load(root, args.input)
+            need(plan.get("rollback_mode") == "online", "online_contract_required")
+            return portfolio.system(root, plan)
     if cmd == "import-trace":
         return import_trace(root)
     if cmd == "select":

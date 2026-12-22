@@ -239,15 +239,21 @@ class Distribution(unittest.TestCase):
                 self.assertTrue(lc.passed_case(historical, case))
                 self.assertFalse(lc.passed_case(historical+b" ", case))
 
+    def test_contract_route_omission(self):
+        self.check_omissions(range(58, 65))
+
     def test_recovery_route_omission(self):
+        self.check_omissions((55, 56, 57))
+
+    def check_omissions(self, numbers):
         route = self.root / "ROADMAP.md"
         source = route.read_text("utf8")
-        for number in (55, 56, 57):
+        for number in numbers:
             with self.subTest(number=number):
                 changed = source.replace(f"|REQ-{number}|", f"|REQ-absent-{number}|")
                 self.assertNotEqual(source, changed)
                 route.write_text(changed, encoding="utf8")
-                pub.git(self.root, "commit", "-qm", "test: changed recovery route", "--", "ROADMAP.md")
+                pub.git(self.root, "commit", "-qm", "test: changed required route", "--", "ROADMAP.md")
                 self.approved()
                 with self.assertRaisesRegex(ValueError, "缺少已登记的基线路线"):
                     pub.run(self.root, "dry-run")
