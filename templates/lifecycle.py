@@ -458,7 +458,10 @@ def study(data):
                 else "review_required")
 
 
-def read_plan(root, data, budget=1200):
+READ_PLAN_BUDGET = 1200
+
+
+def read_plan(root, data, budget=READ_PLAN_BUDGET):
     """Only defer optional reading when a complete same-session input set still matches."""
     summary = brief(root, None, budget, None)
     selected = select_tests(root, data)
@@ -627,7 +630,8 @@ def main():
     parser.add_argument("--expect-feedback-sha256", metavar="HEX",
                         help="check: require IMPROVEMENTS.json matching an independently reviewed SHA-256")
     parser.add_argument("--task")
-    parser.add_argument("--budget", type=int, help="summary characters (512-12000, brief 1800, read-plan 1200)")
+    parser.add_argument("--budget", type=int,
+                        help=f"summary characters (512-12000, brief 1800, read-plan {READ_PLAN_BUDGET})")
     parser.add_argument("--since")
     parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
     parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
@@ -652,7 +656,8 @@ def main():
     if cmd == "study":
         return study(load(root, args.input))
     if cmd == "read-plan":
-        return read_plan(root, load(root, args.input), 1200 if args.budget is None else args.budget)
+        budget = READ_PLAN_BUDGET if args.budget is None else args.budget
+        return read_plan(root, load(root, args.input), budget)
     if cmd == "metrics":
         return metrics(load(root, args.input))
     if cmd == "brief":
