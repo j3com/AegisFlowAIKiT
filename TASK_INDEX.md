@@ -4,8 +4,11 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-731B 候选复核 | 待复核 | [复核范围](docs/verification/KIT-731-review.md) |
-| KIT-731 读取计划候选 | 专项已通过 | [验收](docs/archive/KIT-731.md) |
+| KIT-731E 读取复用评估 | 待评估 | [评估范围](docs/archive/KIT-731D.md) |
+| KIT-731D 正式版共享交接 | 已完成 | [维护范围](docs/archive/KIT-731D.md) |
+| KIT-731C 正式发布 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.1.md) |
+| KIT-731B 托管验证 | 已通过 | [检查记录](docs/verification/BASELINE-7.3.1.md) |
+| KIT-731 读取计划修订 | 已发布 | [验收](docs/archive/KIT-731.md) |
 | KIT-730F 读取修订范围 | 已确认 | [约定](docs/archive/KIT-731.md) |
 | KIT-730E 按需读取与回退评估 | 已完成 | [评估范围](docs/archive/KIT-730D.md) |
 | KIT-730D 正式版共享交接 | 已完成 | [维护范围](docs/archive/KIT-730D.md) |
