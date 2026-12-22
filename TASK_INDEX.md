@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-720D 维护修订复核 | 待评审 | [验收范围](docs/archive/KIT-720C.md) |
+| KIT-721A 恢复回执校验 | 待复核 | [验收](docs/archive/KIT-721A.md) |
+| KIT-720E 恢复与多仓评审 | 已完成 | [恢复边界](docs/archive/KIT-721A.md) |
+| KIT-720D 维护修订复核 | 已完成 | [验收范围](docs/archive/KIT-720C.md) |
 | KIT-720C 正式目录与共享交接 | 已完成 | [维护修订](docs/archive/KIT-720C.md) |
 | KIT-720B 正式发布 | 已完成 | [发布记录](docs/verification/BASELINE-7.2.0.md) |
 | KIT-720 累计候选 | 已完成 | [验收](docs/tasks/KIT-720.md) · [复核](docs/verification/KIT-720-review.md) |

@@ -316,13 +316,16 @@ def recovery(root, data):
     from datetime import datetime, timezone
     need(all(type(data[k]) is int and data[k] >= 0 for k in ("rpo", "rto")), "invalid_target")
     stamps = [datetime.fromisoformat(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
-    need(all(t.tzinfo for t in stamps) and stamps == sorted(stamps)
-         and stamps[-1] > datetime.now(timezone.utc), "drill_time")
+    now = datetime.now(timezone.utc)
+    need(all(t.tzinfo for t in stamps)
+         and stamps[0] <= stamps[1] <= stamps[2] <= now < stamps[3], "drill_time")
     rpo, rto = [(y-x).total_seconds() for x, y in zip(stamps, stamps[1:3])]
     need(rpo <= data["rpo"] and rto <= data["rto"], "recovery_target")
     need(not path(root, data["backup"]["file"]).samefile(path(root, data["restored_data"]["file"]))
          and proof(root, data["backup"]) == proof(root, data["restored_data"]), "restore_mismatch")
     receipt = json.loads(proof(root, data["receipt"]), object_pairs_hook=unique)
+    need(all(record.get("purpose", "completed") == "completed" for record in (data, receipt)),
+         "recovery_purpose")
     need(receipt["site"].strip() and receipt["reviewer"].strip() and data["custodian"].strip()
          and receipt["result"] == "PASS" and receipt["sha256"] == data["backup"]["sha256"]
          and receipt["restored"] == data["restored"], "site_receipt")

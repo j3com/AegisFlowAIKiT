@@ -214,5 +214,24 @@
       "file": "docs/verification/KIT-720-review.md",
       "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
     }
+  },
+  {
+    "id": "FIX-721A",
+    "owner": "kit-maintainer",
+    "test": "TEST-55",
+    "symptom": "未来恢复和计划回执可误报完成",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-721A-before.md",
+      "sha256": "a8e95c83d1a48ec10cdc4a920be4939fad04481ec1ba78e05fe964ec8978a2b5"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-721A-after.md",
+      "sha256": "d93585f0b9811e38f0622364ec0aabb09ba8da4790e1c5b59f73780d5d0dd3bf"
+    },
+    "cause": "只核对时间排序和保留期，未区分计划与完成回执",
+    "prevention": "对同一检查时刻核对完成时间和保留期，输入及回执分别校验用途，固定边界与命令行反例",
+    "rollback": "暂停使用核验结果，在副本恢复升级快照并比对独立备份，人工复核时间和用途"
   }
 ]
