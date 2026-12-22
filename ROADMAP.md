@@ -60,3 +60,6 @@
 |7.2.0|REQ-52|KIT-720|verified|按需读取遇到失效回退全量|templates/lifecycle.py|TEST-52|tests/test_lifecycle.py#test_evolution_read_plan|
 |7.2.0|REQ-53|KIT-720|verified|两项目离线经验提案及撤回演练|templates/lifecycle.py|TEST-53|tests/test_lifecycle.py#test_evolution_exchange|
 |7.2.0|REQ-54|KIT-720|verified|隔离交付与服务失败恢复演练|tests/test_validation.py|TEST-54|tests/test_validation.py#test_evolution_pilot|
+|7.2.1|REQ-55|KIT-721A|verified|按同一时钟拒绝未来恢复并核对保留期|templates/portfolio.py|TEST-55|tests/test_lifecycle.py#test_recovery_clock|
+|7.2.1|REQ-56|KIT-721A|verified|输入及回执缺省兼容且显式用途只允许 completed|templates/portfolio.py|TEST-56|tests/test_lifecycle.py#test_recovery_purpose|
+|7.2.1|REQ-57|KIT-721A|verified|命令行保持旧成功输出并拒绝计划和未来恢复|templates/portfolio.py|TEST-57|tests/test_lifecycle.py#test_recovery_cli|

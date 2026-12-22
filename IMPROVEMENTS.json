@@ -214,5 +214,29 @@
       "file": "docs/verification/KIT-720-review.md",
       "sha256": "baa161a2c71d6c26c12d82edc31beade00f1fd5efcd4a03f72824e884e12c3a0"
     }
+  },
+  {
+    "id": "FIX-721A",
+    "owner": "kit-maintainer",
+    "test": "TEST-55",
+    "symptom": "未来恢复和计划回执可误报完成",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-721A-before.md",
+      "sha256": "8a2f362600ed37ad5932a9391be85d28ca1c304532310ed198f93046b3de4d7e"
+    },
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-721A-after.md",
+      "sha256": "5135c57508bd4a374c01bafd6bf48959ff2542a798d32bd291cfe486b5cb611a"
+    },
+    "cause": "只核对时间排序和保留期，未区分计划与完成回执，解析器可能丢弃时间精度",
+    "prevention": "对同一检查时刻核对完成时间和保留期，输入及回执分别校验用途，固定边界与命令行反例，拒绝精度丢失",
+    "rollback": "暂停使用核验结果，在副本恢复升级快照并比对独立备份，人工复核时间和用途",
+    "reviewer": "review721_standards + review721_spec",
+    "review": {
+      "file": "docs/verification/KIT-721A-review.md",
+      "sha256": "d921542a920d240517a9f193929c20752df377278e0a582bbd075d4859d947a0"
+    }
   }
 ]

@@ -114,6 +114,14 @@ python -B scripts/lifecycle.py check --release 1.0.0 --expect-feedback-sha256 "$
 
 可选根文件 LIFECYCLE.json 包含 version、revision、events。每项给唯一 id、同一 version 和 revision、kind、owner、tests 数组、proof 证据。按 build、release、deploy、accept、operate、retire 顺序，每阶段覆盖该版全部 TEST。风险 risk 和运维事故 incident 须以 correct 引用 ref、cause、action 和 result=PASS，覆盖原测试。退役须另附 migration、revocation、archive、notification 证据。status 报告开放风险，发布检查遇到开放风险、未构建或已退役会阻止晋级。换版本前保留历史。登记的阶段只代表已核对的记录，真实运行和授权须独立确认。
 
+## v7.2.1 恢复回执
+
+运行 `python -B scripts/lifecycle.py recovery --input recovery.json`。以检查机一次采样的 UTC 时刻为准，忽略输入中的 now。四个时间均须有时区，按实际时刻满足 checkpoint ≤ failure ≤ restored ≤ 检查时刻 < retain_until。未来完成、过期或倒序返回 drill_time。时钟异常先校时，再复核原件。日期与时间之间用 T、t 或空格分隔。秒的小数最多精确到微秒，额外尾零可保留。拒绝无法精确表示的非零尾数、小时或分钟的小数及带小数的时区偏移。偏移中的分和秒须在 00 至 59 之间。
+
+输入 JSON 和独立 receipt 文件内均可省略 purpose，按旧完成记录核验。任一方提供时只接受字符串 `"completed"`。计划单独保存，`"plan"`、空值、其他类型或双方冲突返回 recovery_purpose。旧检查器会忽略新字段，先更新两个脚本并核对登记，勿用计划回执作验收。
+
+receipt 中的 restored 必须与输入逐字相同，即使两个偏移量表示同一时刻。成功仍返回 rpo、rto 和 checked=records_only。只核对记录与文件，不证明服务恢复或现场签收。失败退出码为 1，保留原始回执和摘要。
+
 ## v7.2.0 严格追溯和复发
 
 - Git 的 trace 在 check=true 时核对目标提交中的 VERSION、ROADMAP.md、实现和用例，要求常规文件及内容相符。允许文本 CRLF 检出。忽略文件和索引隐藏差异也不能作为证据。dirty_inputs 或 gaps 非空时停止晋级。自定义 clean 过滤器或非原始检出应在干净副本复核。SVN 只核对导出范围。

@@ -312,17 +312,41 @@ def dependencies(root, data):
                 version=1, components=list(current.values())))
 
 
+def recovery_time(value):
+    from datetime import datetime
+    # fromisoformat truncates fractional seconds and can normalize invalid offsets.
+    need(isinstance(value, str), "drill_time")
+    match = re.fullmatch(
+        r"(?P<date>[0-9]{4}(?:-?[0-9]{2}-?[0-9]{2}|-?W[0-9]{2}(?:-?[1-7])?))"
+        r"[Tt ](?P<time>[0-9]{2}(?::?[0-9]{2}){0,2})"
+        r"(?:[.,](?P<fraction>[0-9]{1,6})0*)?"
+        r"(?P<zone>Z|[+-][0-9]{2}(?::?[0-5][0-9]){0,2})", value)
+    need(match, "drill_time")
+    local = match["date"] + "T" + match["time"]
+    if match["fraction"]:
+        need(len(match["time"].replace(":", "")) == 6, "drill_time")
+        # Give Python 3.10 exactly six digits without changing the original receipt.
+        local += "." + match["fraction"].ljust(6, "0")
+    try:
+        return datetime.fromisoformat(local + ("+00:00" if match["zone"] == "Z" else match["zone"]))
+    except ValueError as exc:
+        raise ValueError("drill_time") from exc
+
+
 def recovery(root, data):
     from datetime import datetime, timezone
     need(all(type(data[k]) is int and data[k] >= 0 for k in ("rpo", "rto")), "invalid_target")
-    stamps = [datetime.fromisoformat(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
-    need(all(t.tzinfo for t in stamps) and stamps == sorted(stamps)
-         and stamps[-1] > datetime.now(timezone.utc), "drill_time")
+    stamps = [recovery_time(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
+    now = datetime.now(timezone.utc)
+    need(all(t.tzinfo for t in stamps)
+         and stamps[0] <= stamps[1] <= stamps[2] <= now < stamps[3], "drill_time")
     rpo, rto = [(y-x).total_seconds() for x, y in zip(stamps, stamps[1:3])]
     need(rpo <= data["rpo"] and rto <= data["rto"], "recovery_target")
     need(not path(root, data["backup"]["file"]).samefile(path(root, data["restored_data"]["file"]))
          and proof(root, data["backup"]) == proof(root, data["restored_data"]), "restore_mismatch")
     receipt = json.loads(proof(root, data["receipt"]), object_pairs_hook=unique)
+    need(all(record.get("purpose", "completed") == "completed" for record in (data, receipt)),
+         "recovery_purpose")
     need(receipt["site"].strip() and receipt["reviewer"].strip() and data["custodian"].strip()
          and receipt["result"] == "PASS" and receipt["sha256"] == data["backup"]["sha256"]
          and receipt["restored"] == data["restored"], "site_receipt")

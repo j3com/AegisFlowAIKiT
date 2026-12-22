@@ -1,4 +1,5 @@
 """Offline lifecycle scenarios. No external projects or services."""
+import datetime as dt
 import json
 import os
 import subprocess
@@ -475,6 +476,104 @@ class Lifecycle(unittest.TestCase):
         data["scan"] = self.write("scan.json", dict(scan, findings=["high"]))
         with self.assertRaises(ValueError):
             p.dependencies(self.root, data)
+
+    def recovery_case(self, when):
+        backup = self.write("backup.dat", "business")
+        restored = when.isoformat()
+        receipt = dict(site="lab", reviewer="QA", result="PASS", sha256=backup["sha256"],
+                       restored=restored)
+        data = dict(backup=backup, restored_data=self.write("restore.dat", "business"),
+                    custodian="ops", rpo=5, rto=60, restored=restored,
+                    checkpoint=(when - dt.timedelta(seconds=65)).isoformat(),
+                    failure=(when - dt.timedelta(seconds=60)).isoformat(),
+                    retain_until=(when + dt.timedelta(days=3)).isoformat())
+        return data, receipt
+
+    def test_recovery_clock(self):
+        fixed = dt.datetime(2026, 12, 21, tzinfo=dt.timezone.utc)
+        calls = []
+
+        class Clock(dt.datetime):
+            @classmethod
+            def now(cls, tz=None):
+                calls.append(tz)
+                return fixed.astimezone(tz)
+
+        with patch("datetime.datetime", Clock):
+            for us, offset in [(-1, 14), (0, 0), (0, -8), (1, 0), (1, -8), (1000000, 0)]:
+                with self.subTest(us=us, offset=offset):
+                    calls.clear()
+                    when = (fixed + dt.timedelta(microseconds=us)).astimezone(
+                        dt.timezone(dt.timedelta(hours=offset)))
+                    data, receipt = self.recovery_case(when)
+                    data.update(receipt=self.write("receipt.json", receipt), now=data["retain_until"])
+                    if us > 0:
+                        with self.assertRaisesRegex(ValueError, "drill_time"):
+                            p.recovery(self.root, data)
+                    else:
+                        self.assertEqual(p.recovery(self.root, data),
+                                         dict(rpo=5, rto=60, checked="records_only"))
+                    self.assertEqual(calls, [dt.timezone.utc])
+            data, receipt = self.recovery_case(fixed)
+            data["receipt"] = self.write("receipt.json", receipt)
+            for key, value in [("retain_until", fixed), ("retain_until", fixed - dt.timedelta(seconds=1)),
+                               ("failure", fixed - dt.timedelta(seconds=66)),
+                               ("checkpoint", fixed.replace(tzinfo=None))]:
+                with self.subTest(field=key), self.assertRaisesRegex(ValueError, "drill_time"):
+                    p.recovery(self.root, {**data, key: value.isoformat()})
+            for suffix in (".0000001+00:00", ",00000001+00:00", "-00:00:00.5", "+00:60"):
+                with self.subTest(suffix=suffix), self.assertRaisesRegex(ValueError, "drill_time"):
+                    stamp = ("2026-12-21T01:00:00" if suffix == "+00:60" else "2026-12-21T00:00:00") + suffix
+                    ref = self.write("precision.json", dict(receipt, restored=stamp))
+                    p.recovery(self.root, dict(data, restored=stamp, receipt=ref))
+            stamp = "2026-12-21T00:00:00.000000000+00:00"
+            ref = self.write("precision.json", dict(receipt, restored=stamp))
+            self.assertEqual(p.recovery(self.root, dict(data, restored=stamp, receipt=ref))["rto"], 60)
+            receipt["restored"] = receipt["restored"].replace("+00:00", "Z")
+            with self.assertRaisesRegex(ValueError, "site_receipt"):
+                p.recovery(self.root, dict(data, receipt=self.write("receipt.json", receipt)))
+
+    def test_recovery_fraction_format(self):
+        for stamp in ("2026-12-21:00:00.5+00:00", "2026-12-2101234.5Z",
+                      "2026-12-21T00:00.5Z", "2026-12-21T00.5Z"):
+            with self.subTest(stamp=stamp), self.assertRaisesRegex(ValueError, "drill_time"):
+                p.recovery_time(stamp)
+        expected = dt.datetime(2026, 12, 21, microsecond=500000, tzinfo=dt.timezone.utc)
+        for stamp in ("2026-12-21T00:00:00.5Z", "2026-12-21 01:00:00,500+01:00"):
+            with self.subTest(stamp=stamp):
+                self.assertEqual(p.recovery_time(stamp), expected)
+
+    def test_recovery_purpose(self):
+        data, receipt = self.recovery_case(dt.datetime.now(dt.timezone.utc) - dt.timedelta(days=1))
+        for request_fields in ({}, {"purpose": "completed"}):
+            for receipt_fields in ({}, {"purpose": "completed"}):
+                ref = self.write("receipt.json", {**receipt, **receipt_fields})
+                self.assertEqual(p.recovery(self.root, dict(data, receipt=ref, **request_fields))["checked"], "records_only")
+        for value in ("plan", "unknown", "Completed", "completed ", "", None, 1, False, [], {}):
+            for request_use, receipt_use in [(value, "completed"), ("completed", value), (value, value)]:
+                with self.subTest(request=request_use, receipt=receipt_use):
+                    ref = self.write("receipt.json", dict(receipt, purpose=receipt_use))
+                    with self.assertRaisesRegex(ValueError, "recovery_purpose"):
+                        p.recovery(self.root, dict(data, purpose=request_use, receipt=ref))
+
+    def test_recovery_cli(self):
+        cases = [(-1, {}, {}, None),
+                 (-1, {"purpose": "completed"}, {"purpose": "completed"}, None),
+                 (1, {}, {}, "drill_time"),
+                 (-1, {"purpose": "plan"}, {}, "recovery_purpose"),
+                 (-1, {}, {"purpose": "plan"}, "recovery_purpose")]
+        for days, request_fields, receipt_fields, error in cases:
+            with self.subTest(days=days, request=request_fields, receipt=receipt_fields):
+                data, receipt = self.recovery_case(dt.datetime.now(dt.timezone.utc) + dt.timedelta(days=days))
+                ref = self.write("receipt.json", {**receipt, **receipt_fields})
+                self.write("case.json", dict(data, receipt=ref, **request_fields))
+                run = subprocess.run([sys.executable, "-B", str(KIT/"templates/lifecycle.py"),
+                                      "recovery", "--input", "case.json"], cwd=self.root,
+                                     capture_output=True, text=True, encoding="utf8")
+                self.assertEqual(run.returncode, int(bool(error)), run.stdout + run.stderr)
+                expected = (dict(status="FAIL", reason=error) if error else
+                            dict(rpo=5, rto=60, checked="records_only"))
+                self.assertEqual(json.loads(run.stdout), expected)
 
     def test_recovery(self):
         backup = self.write("backup.dat", "business")

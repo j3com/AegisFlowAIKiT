@@ -60,6 +60,8 @@ def snapshot(root):
     from templates.lifecycle import roadmap
     route = roadmap(root, version, files=files)
     required = {f"REQ-{n}" for n in range(1, 55)}
+    if tuple(map(int, version.split("."))) >= (7, 2, 1):
+        required.update({"REQ-55", "REQ-56", "REQ-57"})
     if not required <= {row["requirement"] for row in route.values()}:
         raise ValueError("缺少已登记的基线路线")
     from templates.lifecycle import lessons

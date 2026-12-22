@@ -53,6 +53,15 @@ def check_directory(root, pins):
         current[0]), "directory_version")
 
 
+def check_trace(root, candidate, maintenance):
+    names = {"7.2.0": "KIT-720", "7.2.1": "KIT-721A"}
+    need(candidate in names, "trace_version")
+    trace = load(root, "docs/verification/" + names[candidate] + "-trace.json")
+    need(isinstance(trace, dict) and trace.get("check") is True
+         and trace == dict(vcs="git", version=candidate, base=maintenance, check=True),
+         "maintenance_record")
+
+
 def verify(root, pins, expected_head=None):
     candidate, baseline = pins["version"], pins["baseline"]
     release, maintenance = pins["release"], pins["maintenance"]
@@ -77,7 +86,7 @@ def verify(root, pins, expected_head=None):
     evidence = text(root, "docs/verification/BASELINE-"+baseline+".md")
     need("发布提交为 "+release in evidence and git(root, "rev-parse", release+"^{tree}") in evidence,
          "release_record")
-    need(load(root, "docs/verification/KIT-720-trace.json")["base"] == maintenance, "maintenance_record")
+    check_trace(root, candidate, maintenance)
     git(root, "merge-base", "--is-ancestor", release, maintenance)
     git(root, "merge-base", "--is-ancestor", maintenance, head)
     need(re.fullmatch("[0-9a-f]{64}", pins["feedback"]), "feedback_pin")

@@ -1,10 +1,14 @@
 """Replay both sides of the v7.2.0 promotion in a disposable, offline checkout."""
 from contextlib import contextmanager
 from pathlib import Path
+import json
+import os
+import subprocess
+import sys
 import tempfile
 import unittest
 
-from check_candidate import ROOT, git, load, verify, verify_publication
+from check_candidate import ROOT, check_trace, git, load, verify, verify_publication
 
 
 # Freeze the transition independently of future edits to tools/candidate.json.
@@ -15,6 +19,26 @@ PUBLISHED = dict(commit=RELEASE,
                  tree="627f586af42c97f7f4b1b4648284dbd05e1e3ce1",
                  evidence="5588d5140e2453eed24d7ebb0b6e3ea1c170ff2337679aa484331c49838dac4e",
                  manifest="5f54134722817de6ca375490310aadf9446e27f30dc52999120164756b2c2b75")
+
+
+class TraceTests(unittest.TestCase):
+    def test_candidate_trace(self):
+        base = "ecf1a2410fb9bfd61862c4e2f4d5bada79c4abbb"
+        check_trace(ROOT, "7.2.1", base)
+        with self.assertRaisesRegex(ValueError, "trace_version"):
+            check_trace(ROOT, "7.2.2", base)
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp).resolve()
+            folder = root / "docs/verification"
+            folder.mkdir(parents=True)
+            data = dict(vcs="git", version="7.2.1", base=base, check=True)
+            (folder / "KIT-720-trace.json").write_text(json.dumps(data), encoding="utf8")
+            path = folder / "KIT-721A-trace.json"
+            for change in (dict(vcs="svn"), dict(version="7.2.0"), dict(base=RELEASE),
+                           dict(check=False), dict(check=1), dict(head=RELEASE)):
+                path.write_text(json.dumps({**data, **change}), encoding="utf8")
+                with self.subTest(change=change), self.assertRaisesRegex(ValueError, "maintenance_record"):
+                    check_trace(root, "7.2.1", base)
 
 
 class PromotionTests(unittest.TestCase):
@@ -46,6 +70,67 @@ class PromotionTests(unittest.TestCase):
 
     def phase(self, phase):
         return self.replace("CONTEXT.md", "handoff-phase: candidate", "handoff-phase: " + phase)
+
+    def recovery_upgrade(self, edited):
+        tmp = tempfile.TemporaryDirectory(prefix="aegis-test-")
+        self.addCleanup(tmp.cleanup)
+        root = Path(tmp.name).resolve()
+        target, home = root / "project", root / "home"
+        env = dict(os.environ, AI_KIT_TEST_ROOT=str(root), CODEX_HOME=str(home))
+
+        def invoke(script, *args, fail=False):
+            run = subprocess.run([sys.executable, "-B", "-X", "utf8", script, *args],
+                                 cwd=root, env=env, capture_output=True, timeout=60)
+            self.assertEqual(run.returncode, int(fail), (run.stdout, run.stderr))
+            return json.loads(run.stdout)
+
+        def manage(*args, fail=False):
+            return invoke(ROOT / "manage_ai_kit.py", "--scope", "project", *common, *args, fail=fail)
+
+        def inventory():
+            return {p.relative_to(target): p.read_bytes() for p in target.rglob("*")
+                    if p.is_file() and target / ".ai-kit/backups" not in p.parents}
+
+        common = ("--json", "--project-root", target, "--codex-home", home)
+        invoke(self.root / "init_ai_kit.py", *common, "--stack", "general", "--all")
+        script = target / "scripts/portfolio.py"
+        if edited:
+            script.write_bytes(script.read_bytes() + b"\n# local edit\n")
+        (target / "unmanaged.txt").write_bytes(b"local note")
+        original = inventory()  # Independent copy also covers files outside the manifest.
+        manage("--backup")
+        preview = manage("--upgrade", "--backup", "--dry-run")
+        self.assertEqual(original, inventory())
+        applied = manage("--upgrade", "--backup")
+        self.assertEqual(preview[:-1], applied[:-1])
+        snapshot = applied[-1]["message"].split()[-1]
+        upgraded = inventory()
+        rows = manage("--registration", fail=edited)
+        self.assertEqual(original[Path("unmanaged.txt")], upgraded[Path("unmanaged.txt")])
+        self.assertEqual(json.loads(upgraded[Path(".ai-kit/manifest.json")])["version"],
+                         (ROOT / "VERSION").read_text().strip())
+        if edited:
+            self.assertEqual(original[Path("scripts/portfolio.py")], script.read_bytes())
+            self.assertTrue(any(r["status"] == "WARN" and "scripts/portfolio.py" in r["message"]
+                                for r in preview))
+            self.assertTrue(any(r["status"] == "FAIL" and r.get("path") == "scripts/portfolio.py"
+                                for r in rows))
+        else:
+            self.assertEqual(rows[0]["status"], "PASS")
+            self.assertEqual(script.read_text("utf8"), (ROOT / "templates/portfolio.py").read_text("utf8"))
+        for args in [("--dry-run",), ()]:
+            self.assertFalse(any(r["status"] == "PLAN" for r in manage("--upgrade", *args)))
+            self.assertEqual(upgraded, inventory())
+        manage("--restore", snapshot, "--dry-run")
+        self.assertEqual(upgraded, inventory())
+        manage("--restore", snapshot)
+        self.assertEqual(original, inventory())
+
+    def test_recovery_upgrade(self):
+        self.recovery_upgrade(False)
+
+    def test_recovery_upgrade_preserves_edits(self):
+        self.recovery_upgrade(True)
 
     def test_candidate(self):
         self.assertEqual(verify(self.root, self.pins, RELEASE)["phase"], "candidate")
