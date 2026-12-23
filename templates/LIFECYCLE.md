@@ -154,6 +154,19 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 
 **read-plan** 输入示例为 {"files":["src/api.py"],"required":["docs/spec.md"],"optional":["docs/old-notes.md"],"risk":"L2"}。明确列全变动文件、任务额外必读及可选文本。根规范、上下文、任务索引、交接、路线、适用子目录规则、映射实现和测试始终保留。即使映射失效，也须读取直接匹配行的两端和适用规则。cases 仅列有效用例。缺失、越界、无法按 UTF-8 解码或含 NUL 时返回失败，须先核实材料。首次返回 full。同一会话已读完整资料且仍持有原文时，附 same_session=true 和 since 为上次 fingerprint。规则、内容、关联路线、清单或风险变化，映射失效、摘要截断及 L3/L4 均返回 full。路径无效、文件缺失或非文本时停止复用，人工重新核实完整范围。full 只针对已声明和推导的材料，额外必读文件由维护者补全。--budget 限制内部摘要正文，范围 512 至 12000。read-plan 默认 1200，brief 默认 1800。显式使用相同预算可对齐截断判断，预算变化后重新完整读取。升级后不要沿用旧指纹。read_chars 和 full_chars 仅为字符数。验证、审核和发布门禁不得省略。
 
+### 多份审批原件
+
+例中项目的独立清单要求核对变更审批单 `docs/approval.md` 和交付同意书 `review/gate/consent.md`，后者由前者间接引用。先按实际任务、授权与风险替换示例路径和等级。只列获准读取的项目内文件。把下面的 JSON 保存为项目根目录的 `read.json`。
+
+```json
+{"files":["main.py"],"required":["docs/approval.md","review/gate/consent.md"],"optional":["history.md"],"risk":"L4"}
+```
+
+1. 把独立清单与 `required` 逐项核对。所有额外必读原件都要显式列出。只有可省略的背景资料才放入 `optional`，没有时填空数组。声明的文件都必须存在。
+2. 在项目根目录执行 `python -B scripts/lifecycle.py read-plan --input read.json --budget 1200`。首次不带旧指纹。预期 `mode` 为 `full`，`full_gate_required` 为 true。核对 `read` 包含两份原件和实际存在的各级目录规则。
+3. 如果只填审批单，即使返回 `full` 也可能漏掉同意书。若误填到 `optional`，L2 同会话定向读取时还可能跳过它。发现遗漏先停下，补齐清单并重新完整读取。路径越界、来源不明或授权不清时请负责人核实，勿自动跟随任意链接。
+4. 实际打开每份原件，核对适用版本、有效期和授权范围。读取计划不授予操作权限，仍须完成审批和全部门禁。
+
 ## 离线经验复用
 
 1. 来源项目先完成反馈闭环。由负责人审查后输入 {"action":"export","fix":"FIX-1","pattern":"test-verdict","consent":true}。只输出 schema=1 和目录编号，四种选项为 test-verdict、commit-evidence、lock-review、restore-check。禁止添加自由正文或跨项目搬运日志、路径、标识和用户规则。命令不发送、不写文件。

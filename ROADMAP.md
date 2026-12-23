@@ -78,3 +78,5 @@
 |7.3.2|REQ-70|KIT-732|verified|保留当前任务卡和各级规则并核对指纹|templates/context_check.py|TEST-70|tests/test_lifecycle.py#test_read_plan_task_cards|
 |7.3.2|REQ-71|KIT-732|verified|拒绝缺失、不安全或无效的活动卡|templates/context_check.py|TEST-71|tests/test_lifecycle.py#test_read_plan_link_errors|
 |7.3.2|REQ-72|KIT-732|verified|阻塞有恢复条件或仅缺阶段时全读|templates/lifecycle.py|TEST-72|tests/test_lifecycle.py#test_read_plan_blocked_legacy|
+|7.3.3|REQ-73|KIT-733|verified|多原件示例可运行且缺件停止|templates/LIFECYCLE.md|TEST-73|tests/test_lifecycle.py#test_read_plan_approval_example|
+|7.3.3|REQ-74|KIT-733|verified|技能要求逐项核对并覆盖漏填与误列可选边界|templates/skills/roadmap.md|TEST-74|tests/test_lifecycle.py#test_read_plan_approval_scope|

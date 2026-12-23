@@ -113,6 +113,11 @@
 - [x] KIT-732B、KIT-732C 已完成托管验证和[正式发布](docs/verification/BASELINE-7.3.2.md)，发布提交 4b8b352。
 - [x] KIT-732D 对齐共享交接、目录与[维护追溯](docs/archive/KIT-732D.md)。安装情况与业务验收需独立核实。
 
+## 多份审批原件
+
+- [x] KIT-732E、KIT-732F 复核漏填、误列可选及多份原件的边界，决定沿用显式声明。
+- [x] KIT-733 补充[多份审批原件示例](templates/LIFECYCLE.md#多份审批原件)、技能指引、迁移与回归。[独立审查](docs/verification/KIT-733-review.md)已确认两项指引修订。[候选追溯](docs/verification/KIT-733-trace.json) 从 5e868a9 起算。正式基线仍为 v7.3.2。
+
 ## 唯一下一步
 
-- [ ] KIT-732E 按[评估范围](docs/archive/KIT-732D.md)对照跨会话读取与任务卡变动，核对必读材料、审批边界及复用条件。仅用本地合成样例。
+- [ ] KIT-733B 按[验收卡](docs/archive/KIT-733.md)复核固定提交的独立审查、完整回归、升级恢复与追溯，再确认托管范围。未经授权不推送、不发布、不改全局或业务项目。
