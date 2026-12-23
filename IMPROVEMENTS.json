@@ -478,5 +478,53 @@
       "file": "docs/verification/KIT-732-review.md",
       "sha256": "f646f58223d88896f27b30f5fdd08d0ea0b639a59747d9d87f842c93b7661b1c"
     }
+  },
+  {
+    "id": "FIX-733-73",
+    "owner": "kit-maintainer",
+    "test": "TEST-73",
+    "symptom": "缺少可执行的多原件读取示例",
+    "state": "closed",
+    "cause": "原示例只列一份规格文件",
+    "prevention": "从文档解析两份原件并验证 CLI 读取范围和缺件停止",
+    "rollback": "恢复快照后手工核对全部原件和授权",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-733-before.md",
+      "sha256": "f7a81b6ef375f9590de5ada6cef86b783da9c4536ed965bc6e14b8c4cc08769c"
+    },
+    "after": {
+      "file": "docs/verification/KIT-733-after.md",
+      "sha256": "70f96bc51bbb420b43b26f36958f3242443063f1756e075881d7b155b646cd0d"
+    },
+    "reviewer": "review733_standards + review733_spec",
+    "review": {
+      "file": "docs/verification/KIT-733-review.md",
+      "sha256": "a09c6c29f6b41914ae47ed0a1d57cd67dfa5ab8943d84b455c8abb0f3e029ea9"
+    }
+  },
+  {
+    "id": "FIX-733-74",
+    "owner": "kit-maintainer",
+    "test": "TEST-74",
+    "symptom": "缺少核对独立清单与读取结果的步骤",
+    "state": "closed",
+    "cause": "只强调声明必读资料，未说明漏填与误列可选的差异",
+    "prevention": "逐项核对独立清单、required 和 read，保留原件及目录规则",
+    "rollback": "恢复快照后手工核对全部原件和授权",
+    "result": "PASS",
+    "before": {
+      "file": "docs/verification/KIT-733-before.md",
+      "sha256": "f7a81b6ef375f9590de5ada6cef86b783da9c4536ed965bc6e14b8c4cc08769c"
+    },
+    "after": {
+      "file": "docs/verification/KIT-733-after.md",
+      "sha256": "70f96bc51bbb420b43b26f36958f3242443063f1756e075881d7b155b646cd0d"
+    },
+    "reviewer": "review733_standards + review733_spec",
+    "review": {
+      "file": "docs/verification/KIT-733-review.md",
+      "sha256": "a09c6c29f6b41914ae47ed0a1d57cd67dfa5ab8943d84b455c8abb0f3e029ea9"
+    }
   }
 ]

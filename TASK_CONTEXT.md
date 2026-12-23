@@ -116,7 +116,7 @@
 ## 多份审批原件
 
 - [x] KIT-732E、KIT-732F 复核漏填、误列可选及多份原件的边界，决定沿用显式声明。
-- [x] KIT-733 补充[多份审批原件示例](templates/LIFECYCLE.md#多份审批原件)、技能指引、迁移与回归。[候选追溯](docs/verification/KIT-733-trace.json) 从 5e868a9 起算。正式基线仍为 v7.3.2。
+- [x] KIT-733 补充[多份审批原件示例](templates/LIFECYCLE.md#多份审批原件)、技能指引、迁移与回归。[独立审查](docs/verification/KIT-733-review.md)已确认两项指引修订。[候选追溯](docs/verification/KIT-733-trace.json) 从 5e868a9 起算。正式基线仍为 v7.3.2。
 
 ## 唯一下一步
 
