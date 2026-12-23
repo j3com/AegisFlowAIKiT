@@ -1107,38 +1107,40 @@ class Lifecycle(unittest.TestCase):
 
     def test_read_plan_approval_scope(self):
         skill = lc.text(KIT, "templates/skills/roadmap.md")
-        for term in ("多份审批原件", "required", "optional", "独立清单"):
-            self.assertIn(term, skill)
+        guidance = [line for line in skill.splitlines() if line.startswith("多份审批原件")]
+        self.assertEqual(len(guidance), 1)
+        for term in ("独立清单", "逐项核对 required 和返回的 read", "勿将必读项放入 optional"):
+            self.assertIn(term, guidance[0])
         request = self.reading_request()
-        one, two = "docs/approval.md", "review/gate/consent.md"
+        approval, consent = "docs/approval.md", "review/gate/consent.md"
         rule = "review/gate/AGENTS.md"
-        for name in (one, two, rule):
+        for name in (approval, consent, rule):
             self.write(name, "original")
-        request["required"] = [one, two]
+        request["required"] = [approval, consent]
         first = lc.read_plan(self.root, request)
         repeat = dict(request, same_session=True, since=first["fingerprint"])
         warm = lc.read_plan(self.root, repeat)
         self.assertEqual(warm["mode"], "targeted")
-        self.assertTrue({one, two, rule} <= set(warm["read"]))
+        self.assertTrue({approval, consent, rule} <= set(warm["read"]))
         self.assertNotIn("history.md", warm["read"])
         self.assertTrue(warm["full_gate_required"])
-        for name in (one, two, rule):
+        for name in (approval, consent, rule):
             self.write(name, "changed")
             self.assertEqual(lc.read_plan(self.root, repeat)["mode"], "full")
             self.write(name, "original")
         # A nonempty list and a full response can both omit the second original.
-        omitted = lc.read_plan(self.root, dict(repeat, required=[one]))
+        omitted = lc.read_plan(self.root, dict(repeat, required=[approval]))
         self.assertEqual(omitted["mode"], "full")
-        self.assertEqual({one, two} - set(omitted["read"]), {two})
+        self.assertEqual({approval, consent} - set(omitted["read"]), {consent})
         self.assertNotIn(rule, omitted["read"])
-        optional = dict(repeat, required=[one], optional=[two])
+        optional = dict(repeat, required=[approval], optional=[consent])
         changed = lc.read_plan(self.root, optional)
         self.assertEqual(changed["mode"], "full")
-        self.assertIn(two, changed["read"])
+        self.assertIn(consent, changed["read"])
         optional["since"] = changed["fingerprint"]
         reused = lc.read_plan(self.root, optional)
         self.assertEqual(reused["mode"], "targeted")
-        self.assertNotIn(two, reused["read"])
+        self.assertNotIn(consent, reused["read"])
         self.assertTrue(reused["full_gate_required"])
 
     def test_read_plan_handoff(self):
