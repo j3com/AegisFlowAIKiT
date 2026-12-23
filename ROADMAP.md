@@ -80,3 +80,7 @@
 |7.3.2|REQ-72|KIT-732|verified|阻塞有恢复条件或仅缺阶段时全读|templates/lifecycle.py|TEST-72|tests/test_lifecycle.py#test_read_plan_blocked_legacy|
 |7.3.3|REQ-73|KIT-733|verified|多原件示例可运行且缺件停止|templates/LIFECYCLE.md|TEST-73|tests/test_lifecycle.py#test_read_plan_approval_example|
 |7.3.3|REQ-74|KIT-733|verified|技能要求逐项核对并覆盖漏填与误列可选边界|templates/skills/roadmap.md|TEST-74|tests/test_lifecycle.py#test_read_plan_approval_scope|
+|7.3.4|REQ-75|KIT-734|verified|首页预览无写入并完成登记和首任务核对|README.md|TEST-75|tests/test_user_docs.py#test_quick_start|
+|7.3.4|REQ-76|KIT-734|verified|四组接入与管理示例先预览|README_AI_KIT.md|TEST-76|tests/test_user_docs.py#test_setup_preview|
+|7.3.4|REQ-77|KIT-734|verified|版本能力表与当前版及正式历史一致|版本说明.md|TEST-77|tests/test_user_docs.py#test_version_history|
+|7.3.4|REQ-78|KIT-734|verified|用户文档的交付链接和标题可达|templates/deploy/GOVERNANCE.md|TEST-78|tests/test_user_docs.py#test_guide_links|

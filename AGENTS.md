@@ -10,4 +10,5 @@
 - 脚本修改后按 [测试说明](README_AI_KIT.md) 启用原生钩子和浏览器，运行 `python -B -X utf8 tests/run_without_archives.py`。发布工具另跑 `python -B -X utf8 tools/test_publish_dist.py`。报告失败和跳过项。
 - 用 [路线技能](templates/skills/roadmap.md) 维护 [ROADMAP.md](ROADMAP.md)。先用 python -B templates/lifecycle.py brief 定位任务，检查用 python -B templates/lifecycle.py check --release current。摘要只辅助定位，根文档和授权要求保持有效。
 - 双亲合并前按 [合并核对](docs/archive/KIT-700P.md) 固定本次追溯区间、双亲、树和完整消息，执行 tools/merge_guard.py 预演。合并后以实际 main 对象加 --actual 复核。维护专项另跑 python -B -X utf8 tools/test_merge_guard.py。
+- 每次正式迭代由发布维护者更新[版本能力演进](版本说明.md#版本能力演进)。准备候选时拟好一行用户可感知的变化，正式晋级前核对 VERSION、迁移说明、验收结果和首页入口，随版本提交。正式发布后按 main 首次引入该版本的提交复查，每个正式版本只保留一行，未单发的修订归入实际交付版本。维护提交不新增版本，禁止回写历史 dist。
 - 阶段结束同步上下文和任务索引，在 [当前交接](TASK_CONTEXT.md) 保留一个下一步。发布结果与安装、验收分开记录。
