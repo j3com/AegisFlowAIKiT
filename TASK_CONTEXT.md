@@ -109,8 +109,10 @@
 ## 交接与读取计划
 
 - [x] KIT-731E、KIT-731F 复现异常交接仍可复用，确认 v7.3.2 本地范围。
-- [x] KIT-732 完成[修订与专项](docs/verification/KIT-732-after.md)及[独立复审](docs/verification/KIT-732-review.md)，见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。正式版为 v7.3.1。
+- [x] KIT-732 完成[修订与专项](docs/verification/KIT-732-after.md)及[独立复审](docs/verification/KIT-732-review.md)，见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。当时正式版为 v7.3.1。
+- [x] KIT-732B、KIT-732C 已完成托管验证和[正式发布](docs/verification/BASELINE-7.3.2.md)，发布提交 4b8b352。
+- [x] KIT-732D 对齐共享交接、目录与[维护追溯](docs/archive/KIT-732D.md)。安装情况与业务验收需独立核实。
 
 ## 唯一下一步
 
-- [ ] KIT-732B 按[验收卡](docs/archive/KIT-732.md)复核候选证据、兼容性与追溯，再确认托管范围。未经授权不推送、不发布、不切换全局。
+- [ ] KIT-732E 按[评估范围](docs/archive/KIT-732D.md)对照跨会话读取与任务卡变动，核对必读材料、审批边界及复用条件。仅用本地合成样例。
