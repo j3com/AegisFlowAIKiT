@@ -116,8 +116,10 @@
 ## 多份审批原件
 
 - [x] KIT-732E、KIT-732F 复核漏填、误列可选及多份原件的边界，决定沿用显式声明。
-- [x] KIT-733 补充[多份审批原件示例](templates/LIFECYCLE.md#多份审批原件)、技能指引、迁移与回归。[独立审查](docs/verification/KIT-733-review.md)已确认两项指引修订。[候选追溯](docs/verification/KIT-733-trace.json) 从 5e868a9 起算。正式基线仍为 v7.3.2。
+- [x] KIT-733 补充[多份审批原件示例](templates/LIFECYCLE.md#多份审批原件)、技能指引、迁移与回归。[独立审查](docs/verification/KIT-733-review.md)已确认两项指引修订。[候选追溯](docs/verification/KIT-733-trace.json) 从 5e868a9 起算。
+- [x] KIT-733B、KIT-733C 完成双平台核验和[正式发布](docs/verification/BASELINE-7.3.3.md)，发布提交 5a81b5b。
+- [x] KIT-733D 区分维护与发布追溯，见[维护范围](docs/archive/KIT-733D.md)。安装情况与业务验收需独立核实。
 
 ## 唯一下一步
 
-- [ ] KIT-733B 按[验收卡](docs/archive/KIT-733.md)复核固定提交的独立审查、完整回归、升级恢复与追溯，再确认托管范围。未经授权不推送、不发布、不改全局或业务项目。
+- [ ] KIT-733E 按[评审范围](docs/archive/KIT-733D.md)核对首页、版本演进和用户手册的接入示例。涉及交付文件的变更按新候选处理。未经授权不推送、不发布、不改全局或业务项目。

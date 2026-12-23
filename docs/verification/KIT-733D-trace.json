@@ -1,0 +1,10 @@
+{
+  "vcs": "git",
+  "version": "7.3.3",
+  "base": "5a81b5b094f4af139bedbf518f31a881737276ec",
+  "check": true,
+  "inherited": {
+    "TEST-73": "0f0520094600bb9d00682591f0776631c0457bc2",
+    "TEST-74": "0f0520094600bb9d00682591f0776631c0457bc2"
+  }
+}

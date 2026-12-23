@@ -23,7 +23,8 @@
 │   ├── AegisFlowAIKiT-v7.2.1/  历史核验目录
 │   ├── AegisFlowAIKiT-v7.3.0/  历史核验目录
 │   ├── AegisFlowAIKiT-v7.3.1/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.3.2/  当前正式发布目录
+│   ├── AegisFlowAIKiT-v7.3.2/  历史核验目录
+│   ├── AegisFlowAIKiT-v7.3.3/  当前正式发布目录
 │   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
@@ -106,3 +107,7 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 ## v7.3.2 发布与维护
 
 [正式发布记录](docs/verification/BASELINE-7.3.2.md) 对应 4b8b352，按 LF 原始字节核验。交接状态与任务卡的兼容约定见[迁移与回退](README_AI_KIT.md#v732-交接与读取计划迁移)。检查维护提交时沿用原发布清单和文件模式，按[维护追溯](docs/verification/KIT-732D-trace.json)核对区间。
+
+## v7.3.3 发布与维护
+
+[正式发布记录](docs/verification/BASELINE-7.3.3.md) 对应 5a81b5b，按 LF 原始字节核验。维护检出沿用原发布的文件内容、模式及清单，另按[维护追溯](docs/verification/KIT-733D-trace.json)核对区间。

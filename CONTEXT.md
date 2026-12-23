@@ -4,12 +4,14 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.3.3 本地候选
+## v7.3.3 维护源码
 
-<!-- handoff-phase: candidate -->
+<!-- handoff-phase: source -->
 <!-- project-version: 7.3.3 -->
 
-[KIT-733](docs/archive/KIT-733.md) 补充多份审批原件的示例、核对步骤和回归，详见[迁移与回退](README_AI_KIT.md#v733-多份审批原件迁移)。命令、审批流程和读取范围保持兼容。候选追溯从维护提交 5e868a9 起算，发布依据仍为 [v7.3.2](docs/verification/BASELINE-7.3.2.md)。无新增依赖或持久变量。真实效率和业务验收仍需独立证据。
+[PR #25 正式发布](docs/verification/BASELINE-7.3.3.md) 对应 5a81b5b。[KIT-733](docs/archive/KIT-733.md) 补充多份原件示例，先按[迁移指引](README_AI_KIT.md#v733-多份审批原件迁移)核对独立清单、必读项与实际授权。
+
+维护检出运行 python -B tools/check_candidate.py，按 [KIT-733D](docs/archive/KIT-733D.md) 区分发布与维护追溯。克隆不会升级全局或项目。无新增依赖或持久变量。真实用量、工时和业务验收仍需独立证据。
 
 ## v7.3.2 维护源码
 
