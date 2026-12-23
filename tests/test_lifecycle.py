@@ -1075,6 +1075,72 @@ class Lifecycle(unittest.TestCase):
         self.write("history.md", "optional")
         return dict(files=["main.py"], required=[], optional=["history.md"], risk="L2")
 
+    def test_read_plan_approval_example(self):
+        self.reading_request()
+        guide = lc.text(KIT, "templates/LIFECYCLE.md")
+        section = guide.split("### 多份审批原件\n", 1)
+        self.assertEqual(len(section), 2)
+        example = section[1].split("```json\n", 1)[1].split("\n```", 1)[0]
+        request = json.loads(example, object_pairs_hook=lc.unique)
+        originals = {"docs/approval.md", "review/gate/consent.md"}
+        rules = {"review/AGENTS.md", "review/gate/AGENTS.md"}
+        self.assertCountEqual(request["required"], originals)
+        self.assertEqual(request["risk"], "L4")
+        self.assertEqual(request["optional"], ["history.md"])
+        self.assertEqual(request["files"], ["main.py"])
+        for name in originals | rules:
+            self.write(name, "synthetic")
+        self.write("read.json", request)
+        output = subprocess.check_output(
+            [sys.executable, "-B", str(KIT/"templates/lifecycle.py"), "read-plan",
+             "--input", "read.json", "--budget", "1200"], cwd=self.root)
+        first = json.loads(output)
+        self.assertEqual(first, lc.read_plan(self.root, request, 1200))
+        self.assertEqual(first["mode"], "full")
+        self.assertTrue(first["full_gate_required"])
+        self.assertTrue(originals | rules <= set(first["read"]))
+        repeat = dict(request, since=first["fingerprint"], same_session=True)
+        self.assertEqual(lc.read_plan(self.root, repeat, 1200), first)
+        (self.root/"review/gate/consent.md").unlink()
+        with self.assertRaisesRegex(ValueError, "missing_or_large_file"):
+            lc.read_plan(self.root, repeat, 1200)
+
+    def test_read_plan_approval_scope(self):
+        skill = lc.text(KIT, "templates/skills/roadmap.md")
+        for term in ("多份审批原件", "required", "optional", "独立清单"):
+            self.assertIn(term, skill)
+        request = self.reading_request()
+        one, two = "docs/approval.md", "review/gate/consent.md"
+        rule = "review/gate/AGENTS.md"
+        for name in (one, two, rule):
+            self.write(name, "original")
+        request["required"] = [one, two]
+        first = lc.read_plan(self.root, request)
+        repeat = dict(request, same_session=True, since=first["fingerprint"])
+        warm = lc.read_plan(self.root, repeat)
+        self.assertEqual(warm["mode"], "targeted")
+        self.assertTrue({one, two, rule} <= set(warm["read"]))
+        self.assertNotIn("history.md", warm["read"])
+        self.assertTrue(warm["full_gate_required"])
+        for name in (one, two, rule):
+            self.write(name, "changed")
+            self.assertEqual(lc.read_plan(self.root, repeat)["mode"], "full")
+            self.write(name, "original")
+        # A nonempty list and a full response can both omit the second original.
+        omitted = lc.read_plan(self.root, dict(repeat, required=[one]))
+        self.assertEqual(omitted["mode"], "full")
+        self.assertEqual({one, two} - set(omitted["read"]), {two})
+        self.assertNotIn(rule, omitted["read"])
+        optional = dict(repeat, required=[one], optional=[two])
+        changed = lc.read_plan(self.root, optional)
+        self.assertEqual(changed["mode"], "full")
+        self.assertIn(two, changed["read"])
+        optional["since"] = changed["fingerprint"]
+        reused = lc.read_plan(self.root, optional)
+        self.assertEqual(reused["mode"], "targeted")
+        self.assertNotIn(two, reused["read"])
+        self.assertTrue(reused["full_gate_required"])
+
     def test_read_plan_handoff(self):
         request = self.reading_request()
         rows = "|任务|状态|详情|\n|TASK-1|{}|[card](docs/tasks/one.md)|"
