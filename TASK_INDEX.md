@@ -4,8 +4,11 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-733B 候选复核与托管范围 | 待确认 | [验收](docs/archive/KIT-733.md) |
-| KIT-733 多份审批原件指引 | 本地候选 | [验收](docs/archive/KIT-733.md) |
+| KIT-733E 用户文档复核 | 待确认 | [范围](docs/archive/KIT-733D.md) |
+| KIT-733D 共享交接复核 | 已完成 | [维护范围](docs/archive/KIT-733D.md) |
+| KIT-733C 正式发布 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.3.md) |
+| KIT-733B 候选复核与托管范围 | 已完成 | [验收](docs/archive/KIT-733.md) |
+| KIT-733 多份审批原件指引 | 已完成 | [验收](docs/archive/KIT-733.md) |
 | KIT-732F 额外必读材料漏填风险评审 | 已完成 | [决策](docs/archive/KIT-733.md) |
 | KIT-732E 交接与读取复用评估 | 已完成 | [评估范围](docs/archive/KIT-732D.md) |
 | KIT-732D 共享交接复核 | 已完成 | [维护范围](docs/archive/KIT-732D.md) |
