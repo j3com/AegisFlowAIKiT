@@ -22,6 +22,11 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_handoff_trace(self):
+        check_trace(ROOT, "7.3.2", "89a7ce12f8dfabb2b59dcd688535e38c2f5d595b")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.3.2", "2ddb0c39f68b7e5a941c21a89c53a468607d3da7")
+
     def test_read_plan_trace(self):
         check_trace(ROOT, "7.3.1", "d5206c8cc4529053f1170664d1ccf1acd6ca280c")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):
@@ -84,6 +89,11 @@ class PromotionTests(unittest.TestCase):
     def test_contract_upgrade(self):
         self.upgrade_from("348de6e750ff631018e2e6155621d534852fa36e", contracts=True)
 
+    def test_handoff_upgrade(self):
+        for name in ("context_check.py", "lifecycle.py"):
+            with self.subTest(script=name):
+                self.upgrade_from("2ddb0c39f68b7e5a941c21a89c53a468607d3da7", script_name=name, reading=True)
+
     def test_read_plan_upgrade(self):
         self.upgrade_from("6179cd15906d56605c2ac3394952faf339a8f958", script_name="lifecycle.py")
 
@@ -96,7 +106,7 @@ class PromotionTests(unittest.TestCase):
                 with self.subTest(edited=edited):
                     self.recovery_upgrade(edited, **options)
 
-    def recovery_upgrade(self, edited, contracts=False, script_name="portfolio.py"):
+    def recovery_upgrade(self, edited, contracts=False, script_name="portfolio.py", reading=False):
         tmp = tempfile.TemporaryDirectory(prefix="aegis-test-")
         self.addCleanup(tmp.cleanup)
         root = Path(tmp.name).resolve()
@@ -145,6 +155,18 @@ class PromotionTests(unittest.TestCase):
         upgraded = inventory()
         if contracts:
             check_pair(1 if edited else 0)
+        if reading and (not edited or script_name == "context_check.py"):
+            request = target / "read.json"
+            request.write_text(json.dumps(dict(files=["unmanaged.txt"], required=[],
+                                               optional=[], risk="L2")), encoding="utf8")
+            result = invoke(target / "scripts/lifecycle.py", "read-plan", "--root", target,
+                            "--input", "read.json", fail=edited)
+            if edited:
+                self.assertEqual(result["reason"], "handoff_upgrade_required")
+            else:
+                self.assertEqual(result["mode"], "full")
+                self.assertTrue(result["full_gate_required"])
+            request.unlink()
         rows = manage("--registration", fail=edited)
         self.assertEqual(original[Path("unmanaged.txt")], upgraded[Path("unmanaged.txt")])
         self.assertEqual(json.loads(upgraded[Path(".ai-kit/manifest.json")])["version"],

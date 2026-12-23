@@ -215,6 +215,7 @@ def brief(root, task, budget, since):
         from . import context_check as context
     else:
         import context_check as context
+    need(hasattr(context, "index_cells"), "handoff_upgrade_required")
     current = context.outside_fences(docs["TASK_CONTEXT"])
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", current)
     need(len(focus) == 1, "focus_count")
@@ -227,7 +228,7 @@ def brief(root, task, budget, since):
     for line in context.outside_fences(docs["TASK_INDEX"]).splitlines():
         if not line.strip().startswith("|"):
             continue
-        cells = [x.strip() for x in line.strip().strip("|").split("|")]
+        cells = context.index_cells(line)
         match = context.TASK.search(cells[0])
         if not match:
             column = next((i for i, label in enumerate(cells) if label.casefold() in ("状态", "status")), column)
@@ -463,7 +464,16 @@ READ_PLAN_BUDGET = 1200
 
 def read_plan(root, data, budget=READ_PLAN_BUDGET):
     """Only defer optional reading when a complete same-session input set still matches."""
+    if __package__:
+        from . import context_check as context
+    else:
+        import context_check as context
+    need(getattr(context, "READING_SCOPE", None) == 1, "handoff_upgrade_required")
     summary = brief(root, None, budget, None)
+    handoff = context.inspect(root, reading=True)
+    for issue in handoff["issues"]:
+        # Legacy projects may still read everything, but strict checks remain mandatory.
+        need(issue["code"] == "missing_phase", issue["code"])
     selected = select_tests(root, data)
     risk = data["risk"]
     need(risk in ("L0", "L1", "L2", "L3", "L4"), "risk")
@@ -475,6 +485,7 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
     for field in ("required", "optional"):
         names = data[field]
         need(isinstance(names, list) and all(isinstance(n, str) and n.strip() for n in names), "reading_list")
+    required.update(handoff["cards"])
     required.update(data["files"])
     required.update(data["required"])
     rows = roadmap(root, verify=False)
@@ -490,6 +501,11 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
             rule = "/".join(parts[:i]+["AGENTS.md"])
             if path(root, rule).exists():
                 required.add(rule)
+    # Validate spellings before resolving aliases. On Windows resolve returns on-disk case.
+    if sys.platform == "win32":
+        origin = root.resolve()
+        required = {(root/name).resolve().relative_to(origin).as_posix() for name in required}
+        optional = {(root/name).resolve().relative_to(origin).as_posix() for name in optional}
     all_files = sorted(required | optional)
     sizes, hashes = {}, {}
     for name in all_files:
@@ -497,9 +513,10 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
         need(b"\x00" not in content, "non_text")
         sizes[name] = len(content.decode("utf-8-sig"))
         hashes[name] = sha(content)
-    fingerprint = sha(json.dumps(["read-v1", summary["fingerprint"], risk, sorted(required),
+    fingerprint = sha(json.dumps(["read-v2", summary["fingerprint"], risk, sorted(required),
                                   selected, hashes], sort_keys=True).encode())
-    reuse = (data.get("same_session") is True and data.get("since") == fingerprint
+    reuse = (handoff["status"] == "PASS" and not handoff["blocked"]
+             and data.get("same_session") is True and data.get("since") == fingerprint
              and not summary["truncated"] and selected["local"] == "targeted" and risk in ("L0","L1","L2"))
     chosen = sorted(required) if reuse else all_files
     return dict(mode="targeted" if reuse else "full", fingerprint=fingerprint,

@@ -11,6 +11,7 @@ from urllib.parse import unquote
 
 TASK = re.compile(r"(?<![\w-])([A-Z][A-Z0-9_]*-[A-Za-z0-9_.-]*\d[A-Za-z0-9_.-]*)(?![\w-])", re.ASCII)
 LINK = re.compile(r"\[[^\]\n]*\]\(([^)]+)\)")
+READING_SCOPE = 1
 CLOSED = {"done", "closed", "completed", "已完成", "已归档", "已关闭", "已取消", "取消", "完成"}
 BLOCKED = {"blocked", "阻塞", "已阻塞", "暂挂", "待解除"}
 
@@ -28,7 +29,7 @@ def local_path(root, source, value):
                 raise ValueError("outside project")
             path = path.parent
             continue
-        if part.casefold() in (".git", ".ai-kit", ".env", ".ssh", ".aws") or part.endswith((" ", ".")):
+        if part.casefold() in (".git", ".svn", ".ai-kit", ".env", ".ssh", ".aws") or part.endswith((" ", ".")):
             raise ValueError("private path")
         path /= part
         if path.is_symlink() or (path.exists() and
@@ -39,6 +40,22 @@ def local_path(root, source, value):
 
 def markdown(path):
     return outside_fences(path.read_text(encoding="utf-8-sig"))
+
+
+def index_cells(line):
+    """Split a leading-pipe Markdown row without shifting status on escaped pipes."""
+    cells = []
+    start = 1
+    escaped = False
+    line = line.strip()
+    for pos, char in enumerate(line[1:], 1):
+        if char == "|" and not escaped:
+            cells.append(line[start:pos].strip())
+            start = pos + 1
+        escaped = char == "\\" and not escaped
+    if start < len(line):
+        cells.append(line[start:].strip())
+    return cells or [""]
 
 
 def outside_fences(text):
@@ -149,7 +166,7 @@ def verify_handoff(root, documents, issue, strict, expected_phase, expected_vers
 
 
 def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
-            expect_commit=None, expect_evidence_sha256=None, planned=None):
+            expect_commit=None, expect_evidence_sha256=None, planned=None, reading=False):
     # The installer passes its in-memory writes when previewing an upgrade.
     planned = {} if planned is None else planned
 
@@ -163,8 +180,8 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             return outside_fences(planned[name].decode("utf-8-sig"))
         return markdown(path)
 
-    strict = strict or any(value is not None for value in
-                           (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
+    strict = strict or reading or any(value is not None for value in
+                                      (expect_phase, expect_version, expect_commit, expect_evidence_sha256))
     issues = []
     documents = {}
     tasks = {}
@@ -188,10 +205,15 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
                 continue
             if not exists(ref):
                 issue("missing_link", path, key)
-            elif (key and ref.suffix.lower() == ".md"
-                  and (ref.is_file() or ref.relative_to(root).as_posix() in planned)
-                  and ref.is_relative_to(root/"docs/tasks")):
-                read_details.setdefault(key, []).append(ref)
+            elif key and ref.suffix.lower() == ".md" and ref.is_relative_to(root/"docs/tasks"):
+                if ref.relative_to(root).as_posix() in planned:
+                    read_details.setdefault(key, []).append(ref)
+                elif not ref.is_file():
+                    issue("missing_link", path, key)
+                elif reading and ref.stat().st_size > 16_777_216:
+                    issue("missing_or_large_file", path, key)
+                else:
+                    read_details.setdefault(key, []).append(ref)
 
     index = root/"TASK_INDEX.md"
     current = root/"TASK_CONTEXT.md"
@@ -208,7 +230,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
         for line in text.splitlines():
             key = None
             if path == index and line.strip().startswith("|"):
-                cells = [x.strip() for x in line.strip().strip("|").split("|")]
+                cells = index_cells(line)
                 match = TASK.search(cells[0])
                 if not match:
                     for col, label in enumerate(cells[1:], start=1):
@@ -227,16 +249,17 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
 
     for key, (state, line) in tasks.items():
         details = {p: document(p) for p in sorted(set(read_details.get(key, [])))}
-        if state in BLOCKED and not re.search(r"(?:解除条件|恢复条件|resume_when)\s*[:：]\s*\S",
+        if state in BLOCKED and not re.search(r"(?:解除条件|恢复条件|(?<!\w)resume_when)[ \t]*[:：][ \t]*[^\s|]",
                                               "\n".join([line, *details.values()]), re.I):
             issue("no_resume", index, key)
         for ref, detail in details.items():
             for item in detail.splitlines():
                 links(ref, item)
-            status = re.search(r"(?mi)^\s*(?:状态|status)\s*[:：]\s*([^\n]+)", detail)
-            if status:
-                actual = status[1].strip().casefold()
-                if (state in CLOSED) != (actual in CLOSED) or (state in BLOCKED) != (actual in BLOCKED):
+            for value in re.findall(r"(?mi)^[ \t]*(?:状态|status)[ \t]*[:：](.*)$", detail):
+                actual = value.strip().casefold()
+                if not actual:
+                    issue("missing_status", ref, key)
+                elif (state in CLOSED) != (actual in CLOSED) or (state in BLOCKED) != (actual in BLOCKED):
                     issue("status_mismatch", ref, key)
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", documents.get(current, ""))
     if len(focus) != 1:
@@ -247,6 +270,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
         done = TASK.match(entry.lstrip("[`* "))
         if done:
             completed.add(done[1])
+    active = None
     for line in focus:
         match = TASK.match(line.lstrip("[`* ")) if strict else TASK.search(line)
         if not match:
@@ -256,6 +280,8 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
             issue("unknown_focus", current, match[1])
         elif tasks[match[1]][0] in CLOSED:
             issue("closed_focus", current, match[1])
+        else:
+            active = match[1]
 
         if match and match[1] in completed:
             issue("completed_focus", current, match[1])
@@ -276,8 +302,14 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
                     issue("invalid_authorization_date", path)
     phase = verify_handoff(root, documents, issue, strict, expect_phase, expect_version,
                             expect_commit, expect_evidence_sha256)
-    return dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus),
-                phase=phase, strict=strict, issues=issues)
+    result = dict(status="FAIL" if issues else "PASS", tasks=len(tasks), focus=len(focus),
+                  phase=phase, strict=strict, issues=issues)
+    if reading:
+        # Only the active index row contributes reading obligations. Do not follow nested links.
+        result["blocked"] = active is not None and tasks[active][0] in BLOCKED
+        result["cards"] = sorted({p.resolve().relative_to(root.resolve()).as_posix()
+                                  for p in read_details.get(active, [])})
+    return result
 
 
 def main():
