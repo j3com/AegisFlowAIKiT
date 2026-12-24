@@ -550,5 +550,29 @@
       "file": "docs/verification/KIT-736-review.md",
       "sha256": "ea03b219033a5ed39e79901e935d539bb583bce614f74558639e4f1815728622"
     }
+  },
+  {
+    "id": "FIX-740-85",
+    "owner": "kit-maintainer",
+    "test": "TEST-85",
+    "symptom": "仅统计配对时会漏掉失败或单侧观测的非法耗时",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-740-before.md",
+      "sha256": "b2cad25129636c359351d3891623cf4d558f121515fb81f7de300e2a7948745a"
+    },
+    "cause": "时间字段只在成功配对中汇总，未覆盖全部已观测点",
+    "prevention": "整批识别毫秒后逐点验证，分别核算 observed 和 paired",
+    "rollback": "保留毫秒记录，在副本恢复旧脚本，只按旧格式统计历史数据",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-740-after.md",
+      "sha256": "ada655bcca42f5ac293208ca9941bccc28616ddbac07df5430f232f2b514aac6"
+    },
+    "reviewer": "review740_spec + review740_standards",
+    "review": {
+      "file": "docs/verification/KIT-740-review.md",
+      "sha256": "b8fd0bcf4d259967c7827a25ac1150a542af5c3cc7ec0fb25690e298af7bbd08"
+    }
   }
 ]

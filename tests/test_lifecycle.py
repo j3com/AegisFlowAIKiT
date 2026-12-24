@@ -1067,6 +1067,147 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "sample_tasks"):
             lc.study(dict(plan, samples=[pair, pair]))
 
+    def timed_pair(self, task="CASE-1", before=1250, after=750):
+        pair = dict(self.metrics_pair(), task=task)
+        for side, ms in (("before", before), ("after", after)):
+            pair[side].update(elapsed_ms=ms, minutes=0, cached_input_tokens=5, rework=0)
+        return pair
+
+    def test_metrics_elapsed(self):
+        pair = self.timed_pair(before=1, after=300)
+        second = self.timed_pair("CASE-2", 99, 0)
+        result = lc.metrics(dict(samples=[pair, second]))
+        for side, ms in (("before", 100), ("after", 300), ("saved", -200)):
+            self.assertEqual(result[side]["elapsed_ms"], ms)
+            self.assertEqual(result[side]["elapsed_seconds"], ms / 1000)
+        self.assertEqual(result["saved"]["minutes"], 0)
+        self.assertEqual(result["saved"]["total_tokens"], 10)
+        for samples in ([self.metrics_pair(), second], [second, self.metrics_pair()]):
+            with self.assertRaisesRegex(ValueError, "counter"):
+                lc.metrics(dict(samples=samples))
+        for value in (True, None, -1, "100", 1.0):
+            with self.assertRaisesRegex(ValueError, "counter"):
+                lc.metrics(dict(samples=[self.timed_pair(after=value)]))
+
+    def test_study_elapsed(self):
+        rows = [self.timed_pair("P1", 1, 300), self.timed_pair("P2", 100, 0),
+                self.timed_pair("F", 240, 560), self.timed_pair("U", 1, 12)]
+        rows[2]["after"]["passed"] = False
+        rows[3]["before"] = None
+        report = lc.study(dict(cohort="project", source="synthetic", samples=rows))
+        self.assertEqual((report["included"], report["excluded"], report["unpaired"]), (2, 2, 1))
+        self.assertEqual(report["failed"], {"before": 0, "after": 1})
+        self.assertEqual(report["observed"]["before"]["elapsed_ms"], 341)
+        self.assertEqual(report["observed"]["after"]["elapsed_seconds"], 0.872)
+        self.assertEqual(report["paired"]["saved"]["elapsed_ms"], -199)
+        self.assertEqual(report["median_saved"]["elapsed_ms"], -99.5)
+        self.assertEqual(report["median_saved"]["elapsed_seconds"], -0.0995)
+        self.assertEqual(report["benefit"], "unknown")
+        only = lc.study(dict(cohort="kit", source="measured", samples=rows[3:]))
+        self.assertIsNone(only["median_saved"])
+        self.assertIsNone(only["paired"]["saved"])
+        self.assertEqual(only["observed"]["before"]["points"], 0)
+        self.assertEqual(only["observed"]["before"]["elapsed_ms"], 0)
+        self.assertEqual(only["observed"]["after"]["elapsed_ms"], 12)
+
+    def test_study_elapsed_invalid(self):
+        for side, other in (("before", "after"), ("after", "before")):
+            for missing_side in (True, False):
+                for invalid in ("absent", None, True, 1.5, -1, "1"):
+                    bad = self.timed_pair("bad")
+                    if missing_side:
+                        bad[other] = None
+                    else:
+                        bad[side]["passed"] = False
+                    if invalid == "absent":
+                        del bad[side]["elapsed_ms"]
+                    else:
+                        bad[side]["elapsed_ms"] = invalid
+                    for rows in ([bad, self.timed_pair()], [self.timed_pair(), bad]):
+                        with self.subTest(side=side, missing=missing_side, invalid=invalid):
+                            with self.assertRaisesRegex(ValueError, "counter"):
+                                lc.study(dict(cohort="kit", source="measured", samples=rows))
+        # Only the unpaired observation declares timing. Earlier rows must still provide it.
+        old = self.timed_pair()
+        for side in ("before", "after"):
+            del old[side]["elapsed_ms"]
+        only = dict(self.timed_pair("last"), before=None)
+        with self.assertRaisesRegex(ValueError, "counter"):
+            lc.study(dict(cohort="kit", source="synthetic", samples=[old, only]))
+        for rows in ([self.timed_pair(before=10**1000)],
+                     [self.timed_pair(before=10**15), self.timed_pair("B", 1, 1)]):
+            for fn in (lc.metrics, lc.study):
+                with self.assertRaisesRegex(ValueError, "elapsed_range"):
+                    fn(dict(cohort="kit", source="synthetic", samples=rows))
+
+    def test_elapsed_cli(self):
+        def run(cmd, data, code=0, strict=True):
+            self.write("input.json", data)
+            args = [sys.executable, "-B", str(KIT/"templates/lifecycle.py"), cmd, "--input", "input.json"]
+            result = subprocess.run(args + (["--require-elapsed-ms"] if strict else []),
+                                    cwd=self.root, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, code, result.stderr)
+            return json.loads(result.stdout)
+        batch = dict(samples=[self.timed_pair()], source="measured", cohort="kit")
+        measured = run("metrics", batch)
+        self.assertEqual(run("study", batch)["paired"], measured)
+        self.assertEqual(measured["saved"]["elapsed_seconds"], 0.5)
+        for side in ("before", "after"):
+            del batch["samples"][0][side]["elapsed_ms"]
+        for cmd in ("metrics", "study"):
+            legacy = run(cmd, batch, strict=False)
+            self.assertNotIn("elapsed_", json.dumps(legacy))
+            self.assertEqual(run(cmd, batch, 1)["reason"], "elapsed_required")
+            self.assertEqual(run(cmd, dict(batch, samples=[]), 1)["reason"], "elapsed_required")
+        self.assertEqual(run("brief", batch, 1)["reason"], "elapsed_option")
+
+    def test_read_plan_counts(self):
+        req = self.reading_request()
+        self.write("history.md", "历史\n")
+        req["optional"] += ["history.md", "main.py", "test.py", "AGENTS.md"]
+        cold = lc.read_plan(self.root, req)
+        self.assertEqual(cold["reason"], "first_read")
+        self.assertEqual((cold["optional_files"], cold["optional_chars"]), (1, 3))
+        self.assertEqual((cold["deferred_files"], cold["deferred_chars"]), (0, 0))
+        warm = dict(req, same_session=True, since=cold["fingerprint"])
+        report = lc.read_plan(self.root, warm)
+        self.assertEqual((report["mode"], report["reason"]), ("targeted", "reused"))
+        self.assertEqual((report["deferred_files"], report["deferred_chars"]), (1, 3))
+        self.assertEqual(report["full_chars"] - report["read_chars"], 3)
+        self.assertTrue({"main.py", "test.py", "AGENTS.md"} <= set(report["read"]))
+        promoted = lc.read_plan(self.root, dict(warm, required=["history.md"]))
+        self.assertEqual((promoted["reason"], promoted["optional_files"]), ("fingerprint_changed", 0))
+        self.assertIn("history.md", promoted["read"])
+        self.assertTrue(promoted["full_gate_required"])
+
+    def test_read_plan_reasons(self):
+        req = self.reading_request()
+        warm = dict(req, same_session=True, since=lc.read_plan(self.root, req)["fingerprint"])
+
+        def full(expected, data, budget=1200):
+            plan = lc.read_plan(self.root, data, budget)
+            self.assertEqual((plan["mode"], plan["reason"]), ("full", expected))
+            self.assertEqual((plan["deferred_files"], plan["deferred_chars"]), (0, 0))
+            self.assertTrue(plan["full_gate_required"])
+            self.assertIn("history.md", plan["read"])
+
+        full("different_session", dict(warm, same_session=False))
+        full("different_session", dict(warm, same_session=1))
+        full("fingerprint_changed", dict(warm, since="old"))
+        full("high_risk", dict(warm, risk="L3"))
+        self.write("other.py", "other")
+        full("unmapped", dict(warm, files=["other.py"]))
+        self.write("test.py", "no marker")
+        full("invalid_route", warm)
+        self.write("test.py", "def test_ok(): pass")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-1 " + "x"*600)
+        full("truncated", warm, 512)
+        self.write("CONTEXT.md", "legacy")
+        full("missing_phase", warm)
+        self.write("CONTEXT.md", "<!-- handoff-phase: source -->")
+        self.write("TASK_INDEX.md", "|TASK-1|resume_when: reviewed|blocked|")
+        full("blocked", warm)
+
     def reading_request(self):
         self.write("AGENTS.md", "rules")
         self.write("CONTEXT.md", "<!-- handoff-phase: source -->\ncontext")

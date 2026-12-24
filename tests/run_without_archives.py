@@ -13,6 +13,12 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_lifecycle.Lifecycle.test_metrics_elapsed",
+    "test_lifecycle.Lifecycle.test_study_elapsed",
+    "test_lifecycle.Lifecycle.test_study_elapsed_invalid",
+    "test_lifecycle.Lifecycle.test_elapsed_cli",
+    "test_lifecycle.Lifecycle.test_read_plan_counts",
+    "test_lifecycle.Lifecycle.test_read_plan_reasons",
     "test_user_docs.UserDocs.test_quick_start",
     "test_user_docs.UserDocs.test_quick_start_locations",
     "test_user_docs.UserDocs.test_quick_start_argument_drift",

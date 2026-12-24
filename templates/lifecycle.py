@@ -373,17 +373,35 @@ def counters(point, keys):
     return counts
 
 
-def metrics(data):
+def timed_batch(samples, required):
+    # Include failed and unpaired observations, even if the first timed point comes last.
+    timed = any("elapsed_ms" in row[side] for row in samples
+                for side in ("before", "after") if row[side] is not None)
+    need(timed or not required, "elapsed_required")
+    return timed
+
+
+def add_seconds(counts):
+    if "elapsed_ms" in counts:
+        # Keep integer totals and half-millisecond medians representable before conversion.
+        need(abs(counts["elapsed_ms"]) <= 10**15, "elapsed_range")
+        counts["elapsed_seconds"] = counts["elapsed_ms"] / 1000
+
+
+def metrics(data, *, require_elapsed=False):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
     source = data.get("source", "unspecified")
     need(source in ("unspecified", "synthetic", "measured"), "sample_source")
     need(isinstance(samples, list), "sample_format")
+    timed = timed_batch(samples, require_elapsed)
     if not samples:
         return dict(samples=0, source="unknown", before=None, after=None, saved=None)
 
     tasks = set()
     keys = ["input_tokens", "output_tokens", "minutes", "reads"]
+    if timed:
+        keys.append("elapsed_ms")
     sides = ("before", "after")
     for optional in ("cached_input_tokens", "rework"):
         if any(optional in s[side] for s in samples for side in sides):
@@ -410,11 +428,13 @@ def metrics(data):
         total["total_tokens"] = total["input_tokens"] + total["output_tokens"]
         if "cached_input_tokens" in total:
             total["uncached_input_tokens"] = total["input_tokens"] - total["cached_input_tokens"]
-    return dict(samples=len(samples), source=source, **totals,
-                saved={k:totals["before"][k]-totals["after"][k] for k in totals["before"]})
+    saved = {k:totals["before"][k]-totals["after"][k] for k in totals["before"]}
+    for counts in (*totals.values(), saved):
+        add_seconds(counts)
+    return dict(samples=len(samples), source=source, **totals, saved=saved)
 
 
-def study(data):
+def study(data, *, require_elapsed=False):
     """Report all observed work separately from comparable successful pairs."""
     from statistics import median
     cohort, source, samples = data["cohort"], data["source"], data["samples"]
@@ -422,6 +442,8 @@ def study(data):
     need(isinstance(samples, list), "sample_format")
     sides = ("before", "after")
     keys = ("input_tokens", "output_tokens", "minutes", "reads", "cached_input_tokens", "rework")
+    if timed_batch(samples, require_elapsed):
+        keys += ("elapsed_ms",)
     failed = dict.fromkeys(sides, 0)
     observed = {side:dict.fromkeys((*keys, "total_tokens", "points"), 0) for side in sides}
     seen, pairs, deltas = set(), [], []
@@ -451,7 +473,12 @@ def study(data):
         elif all(sample[k]["passed"] for k in sides):
             pairs.append(sample)
             deltas.append(metrics(dict(source=source, samples=[sample]))["saved"])
-    middle = {k:median(d[k] for d in deltas) for k in deltas[0]} if deltas else None
+    for counts in observed.values():
+        add_seconds(counts)
+    middle = None
+    if deltas:
+        middle = {k:median(d[k] for d in deltas) for k in deltas[0] if k != "elapsed_seconds"}
+        add_seconds(middle)
     return dict(cohort=cohort, source=source if samples else "unknown", included=len(pairs),
                 excluded=len(samples)-len(pairs), unpaired=unpaired, failed=failed, observed=observed,
                 paired=metrics(dict(source=source, samples=pairs)), median_saved=middle,
@@ -515,11 +542,33 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
         hashes[name] = sha(content)
     fingerprint = sha(json.dumps(["read-v2", summary["fingerprint"], risk, sorted(required),
                                   selected, hashes], sort_keys=True).encode())
-    reuse = (handoff["status"] == "PASS" and not handoff["blocked"]
-             and data.get("same_session") is True and data.get("since") == fingerprint
-             and not summary["truncated"] and selected["local"] == "targeted" and risk in ("L0","L1","L2"))
+    # Select the first blocking condition. Reporting and selection share one decision.
+    if handoff["blocked"]:
+        reason = "blocked"
+    elif handoff["status"] != "PASS":
+        reason = "missing_phase"  # All other handoff issues were rejected above.
+    elif risk not in ("L0", "L1", "L2"):
+        reason = "high_risk"
+    elif summary["truncated"]:
+        reason = "truncated"
+    elif selected["local"] != "targeted":
+        reason = "invalid_route" if selected["invalid"] else "unmapped"
+    elif data.get("since") is None:
+        reason = "first_read"
+    elif data.get("same_session") is not True:
+        reason = "different_session"
+    elif data["since"] != fingerprint:
+        reason = "fingerprint_changed"
+    else:
+        reason = "reused"
+    reuse = reason == "reused"
     chosen = sorted(required) if reuse else all_files
-    return dict(mode="targeted" if reuse else "full", fingerprint=fingerprint,
+    # A required original, test or directory rule cannot count as optional.
+    effective = optional - required
+    optional_chars = sum(sizes[n] for n in effective)
+    return dict(mode="targeted" if reuse else "full", reason=reason, fingerprint=fingerprint,
+                optional_files=len(effective), optional_chars=optional_chars,
+                deferred_files=len(effective) if reuse else 0, deferred_chars=optional_chars if reuse else 0,
                 read=chosen, full_chars=sum(sizes.values()), read_chars=sum(sizes[k] for k in chosen),
                 cases=selected["cases"], full_gate_required=True)
 
@@ -642,6 +691,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
+    parser.add_argument("--require-elapsed-ms", action="store_true",
+                        help="metrics/study: require millisecond timing for all observed points")
     parser.add_argument("--require-contracts", action="store_true",
                         help="require paired lifecycle/portfolio scripts and checked online rollback for system")
     parser.add_argument("--expect-feedback-sha256", metavar="HEX",
@@ -655,6 +706,7 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     cmd = args.command
+    need(not args.require_elapsed_ms or cmd in ("metrics", "study"), "elapsed_option")
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
     need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
@@ -671,12 +723,12 @@ def main():
     if cmd == "exchange":
         return exchange(root, load(root, args.input))
     if cmd == "study":
-        return study(load(root, args.input))
+        return study(load(root, args.input), require_elapsed=args.require_elapsed_ms)
     if cmd == "read-plan":
         budget = READ_PLAN_BUDGET if args.budget is None else args.budget
         return read_plan(root, load(root, args.input), budget)
     if cmd == "metrics":
-        return metrics(load(root, args.input))
+        return metrics(load(root, args.input), require_elapsed=args.require_elapsed_ms)
     if cmd == "brief":
         return brief(root, args.task, 1800 if args.budget is None else args.budget, args.since)
     if cmd != "check" or args.require_contracts:

@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-736E 发布后复核 | 待复核 | [步骤](docs/archive/KIT-736-archive.md) |
+| KIT-740B 候选复核与托管范围 | active | [任务卡](docs/tasks/KIT-740B.md) |
+| KIT-740 精细计量与读取计划 | 已完成 | [任务范围](docs/archive/KIT-740.md) |
+| KIT-736E 发布后复核 | 已完成 | [步骤](docs/archive/KIT-736-archive.md) |
 | KIT-736D 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.6.md) |
 | KIT-736C 托管复核 | 已完成 | [证据](docs/verification/BASELINE-7.3.6.md) |
 | KIT-736B 独立审查 | 已完成 | [审查记录](docs/verification/KIT-736-review.md) |

@@ -154,6 +154,22 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 
 **read-plan** 输入示例为 {"files":["src/api.py"],"required":["docs/spec.md"],"optional":["docs/old-notes.md"],"risk":"L2"}。明确列全变动文件、任务额外必读及可选文本。根规范、上下文、任务索引、交接、路线、适用子目录规则、映射实现和测试始终保留。即使映射失效，也须读取直接匹配行的两端和适用规则。cases 仅列有效用例。缺失、越界、无法按 UTF-8 解码或含 NUL 时返回失败，须先核实材料。首次返回 full。同一会话已读完整资料且仍持有原文时，附 same_session=true 和 since 为上次 fingerprint。规则、内容、关联路线、清单或风险变化，映射失效、摘要截断及 L3/L4 均返回 full。路径无效、文件缺失或非文本时停止复用，人工重新核实完整范围。full 只针对已声明和推导的材料，额外必读文件由维护者补全。--budget 限制内部摘要正文，范围 512 至 12000。read-plan 默认 1200，brief 默认 1800。显式使用相同预算可对齐截断判断，预算变化后重新完整读取。升级后不要沿用旧指纹。read_chars 和 full_chars 仅为字符数。验证、审核和发布门禁不得省略。
 
+### 精细耗时与复读诊断
+
+下例是合成数据。在项目根运行 `python -B scripts/lifecycle.py study --input study.json --require-elapsed-ms`。metrics 只接收双方成功且可比的样本，完整成本使用 study。
+
+```json
+{"cohort":"kit","source":"synthetic","samples":[{"task":"T1",
+"before":{"model":"demo","scope":"v1","acceptance":"test","passed":true,"input_tokens":10,"output_tokens":5,"cached_input_tokens":0,"minutes":0,"reads":2,"rework":0,"elapsed_ms":1250},
+"after":{"model":"demo","scope":"v1","acceptance":"test","passed":true,"input_tokens":8,"output_tokens":5,"cached_input_tokens":0,"minutes":0,"reads":1,"rework":0,"elapsed_ms":750}}]}
+```
+
+- 两个命令默认兼容没有 elapsed_ms 的旧格式。批内任一侧提供毫秒时，所有已观测点都要提供非负整数毫秒，缺失、null、布尔、小数及负值报 counter。整侧未运行用 null。保留必填 minutes，不从它推算毫秒。单侧累计上限为 10¹⁵ 毫秒，超出报 elapsed_range，以保留半毫秒中位数的精度。
+- 毫秒先汇总再换算为数值 elapsed_seconds。示例前减后为 500 毫秒，即 0.5 秒。observed 含失败与单侧记录。看 points 判断是否观测，零点不说明耗时为零。paired 只含双侧均通过的配对，median_saved 按逐对差计算，无有效配对为 null。机器运行时间与人员工时应分批记录。
+- 需要毫秒结果时为 metrics 或 study 指定 --require-elapsed-ms。无毫秒或空批次报 elapsed_required，其他命令报 elapsed_option。旧脚本拒绝未知开关，勿删除开关掩盖版本不一致。
+- read-plan 的 reason 依次取第一个适用项。blocked 表示任务阻塞，missing_phase 表示缺阶段，high_risk 表示 L3/L4，truncated 表示摘要截断，invalid_route 表示映射失效，unmapped 表示未映射，first_read 表示无上轮指纹，different_session 表示未确认同会话，fingerprint_changed 表示指纹已变化。上述情况返回 full。仅 reused 返回 targeted。资料缺失或交接冲突等硬错误仍停止。
+- optional_files、optional_chars 按去重后的实际可选范围统计，已列为必读的文件和规则不计入。deferred_files、deferred_chars 只统计本次推迟的部分。full 时两项均为 0。字符数按解码后的文本统计，不代表模型用量。未保留原文时不要声明同会话复用。
+
 ### 多份审批原件
 
 例中项目的独立清单要求核对变更审批单 `docs/approval.md` 和交付同意书 `review/gate/consent.md`，后者由前者间接引用。先按实际任务、授权与风险替换示例路径和等级。只列获准读取的项目内文件。把下面的 JSON 保存为项目根目录的 `read.json`。

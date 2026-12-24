@@ -88,3 +88,9 @@
 |7.3.5|REQ-80|KIT-735|verified|能力表保留版本目录迁移和追溯说明|版本说明.md|TEST-80|tests/test_user_docs.py#test_distribution_history|
 |7.3.6|REQ-81|KIT-736|verified|三种套件位置的首页命令均预览和登记到独立的用户目录|README.md|TEST-81|tests/test_user_docs.py#test_quick_start_locations|
 |7.3.6|REQ-82|KIT-736|verified|升级时提示找回旧示例并明确备份及恢复办法|README_AI_KIT.md|TEST-82|tests/test_user_docs.py#test_quick_start_migration|
+|7.4.0|REQ-83|KIT-740|verified|计量按整数毫秒汇总并输出秒差|templates/lifecycle.py|TEST-83|tests/test_lifecycle.py#test_metrics_elapsed|
+|7.4.0|REQ-84|KIT-740|verified|分别汇总全部观测、成功配对和差值中位数|templates/lifecycle.py|TEST-84|tests/test_lifecycle.py#test_study_elapsed|
+|7.4.0|REQ-85|KIT-740|verified|失败及缺侧的已观测耗时不得缺失或非法|templates/lifecycle.py|TEST-85|tests/test_lifecycle.py#test_study_elapsed_invalid|
+|7.4.0|REQ-86|KIT-740|verified|精细耗时可显式要求，旧批次默认兼容|templates/lifecycle.py|TEST-86|tests/test_lifecycle.py#test_elapsed_cli|
+|7.4.0|REQ-87|KIT-740|verified|可选材料去重并分别统计推迟读取的文件与字符|templates/lifecycle.py|TEST-87|tests/test_lifecycle.py#test_read_plan_counts|
+|7.4.0|REQ-88|KIT-740|verified|说明复用或完整读取的原因且不放宽门禁|templates/lifecycle.py|TEST-88|tests/test_lifecycle.py#test_read_plan_reasons|
