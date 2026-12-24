@@ -8,7 +8,7 @@ import sys
 import tempfile
 import unittest
 
-from check_candidate import ROOT, check_trace, git, load, verify, verify_publication
+from check_candidate import ROOT, check_trace, git, load, publication_base, verify, verify_publication
 
 
 # Freeze the transition independently of future edits to tools/candidate.json.
@@ -22,6 +22,17 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_project_dist_publication_chain(self):
+        pins = dict(version="7.3.5", release="7a5ed5e233a1541b0c2092afc80a50e413a95896",
+                    maintenance="85346b5a37dc98d0002007ee368baa8406f61470")
+        head = "5e4d16e32dd2b805339ce33612483a8ef2f80575"
+        self.assertEqual(publication_base(ROOT, pins, head), pins["release"])
+        for bad, wrong_head in [(dict(pins, release=pins["maintenance"]), head),
+                                (dict(pins, maintenance=pins["release"]), head),
+                                (pins, pins["maintenance"])]:
+            with self.assertRaisesRegex(ValueError, "publication_chain"):
+                publication_base(ROOT, bad, wrong_head)
+
     def test_project_dist_trace(self):
         check_trace(ROOT, "7.3.5", "85346b5a37dc98d0002007ee368baa8406f61470")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):
