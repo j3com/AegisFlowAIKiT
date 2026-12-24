@@ -556,7 +556,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-85",
     "symptom": "仅统计配对时会漏掉失败或单侧观测的非法耗时",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-740-before.md",
       "sha256": "b2cad25129636c359351d3891623cf4d558f121515fb81f7de300e2a7948745a"
@@ -568,6 +568,11 @@
     "after": {
       "file": "docs/verification/KIT-740-after.md",
       "sha256": "ada655bcca42f5ac293208ca9941bccc28616ddbac07df5430f232f2b514aac6"
+    },
+    "reviewer": "review740_spec + review740_standards",
+    "review": {
+      "file": "docs/verification/KIT-740-review.md",
+      "sha256": "b8fd0bcf4d259967c7827a25ac1150a542af5c3cc7ec0fb25690e298af7bbd08"
     }
   }
 ]
