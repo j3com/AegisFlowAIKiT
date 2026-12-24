@@ -1,0 +1,85 @@
+# 项目登记状态诊断
+
+维护者可以在升级前后分别运行 `--registration`，查看本机清单登记了哪些关键路径，以及文件内容是否与这份套件生成的模板一致。该选项从 v5.3.0 开始提供，v5.2.4 不支持。可用 `python -B manage_ai_kit.py --help` 确认当前目录支持该选项。
+
+从套件根目录运行以下 PowerShell 命令。路径应指向获准检查的本地项目。
+
+```powershell
+$Project = (Resolve-Path -LiteralPath (Read-Host "项目根目录") -ErrorAction Stop).Path
+python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --json
+$LASTEXITCODE
+```
+
+省略 `--json` 可阅读文字结果。命令只检查项目，不运行项目脚本，不备份、修改或接管文件。支持 `--dry-run`，拒绝 `--backup`、`--force` 及全局或双作用域。其他管理操作需单独执行。恢复请完整拼写 `--restore`，旧版可识别的 `--r` 和 `--re` 现在有歧义。
+
+## 先看退出码和状态
+
+|退出码|汇总 status|处理方式|
+|---|---|---|
+|0|PASS|本次登记检查通过。仍需执行项目自己的验证。|
+|0|WARN|核对非关键项差异、本地记录变化或仅组件安装。|
+|1|FAIL|核实登记、文件内容或配置错误，保留原件。|
+|2|无|命令行语法错误或当前工具不支持该开关。查看标准错误，不能假设标准输出有 JSON。|
+
+正常的 JSON 输出是一个 UTF-8 数组。第一个对象是汇总，后续对象仅列出差异。所有对象都有字符串字段 `status` 和 `message`。读取或配置错误可能只有这两个字段。不要用提示文字作程序判断。
+
+|汇总 registration|含义|
+|---|---|
+|absent|缺少本机清单，registered 为 0，不返回 covered 或 required。团队新检出目录常见这种情况。|
+|empty|已有项目配置，登记文件数为零。|
+|partial|登记文件数大于零，关键路径未全部登记。|
+|covered|12 个关键路径均有登记。模板有差异时仍会返回 FAIL。|
+|components_only|仅检查独立组件。components 是组件名数组。完整匹配也只返回 WARN，缺项或模板变化会返回 FAIL。|
+
+`registered` 是整体登记路径数。`covered` 是已登记的关键路径数，`required` 是检查范围内的关键路径总数。三个计数均为整数。完整项目的 12 个关键路径包括以下文件。
+
+- `.githooks/` 下的 commit-msg、pre-commit、check.py
+- `scripts/` 下的 install-git-hooks.py、ci_check.py、verify.py
+- `.github/workflows/ci-quality-gate.yml`
+- `deploy/` 下的 config/governance.json、quality_gate.py、risk.py、test_counts.py、kit_core.py
+
+单独安装 handover 时核对 2 个路径，ui-verify 为 4 个，两者组合为 5 个。只对照对应技能、脚本和 AGENTS.md 中的组件规则块。整份 AGENTS.md 仍与登记摘要比对，用户段落的差异可单独复核。
+
+## 读懂差异
+
+每条差异包含项目相对路径 `path`、登记比对 `record` 和当前模板比对 `template`。两种比对都可能出现 match（一致）、eol（磁盘 CRLF 转 LF 后一致）或 missing（文件缺失）。另外，record 可以是 unregistered（未登记）、changed（文件有变化），template 可以是 unchecked（只比对登记）或 different（当前模板与文件不同）。关键项缺登记、缺文件、模板不同或钩子非 LF 会阻断。普通 CRLF 变化仅提示。非关键项仅检查已登记文件，变化或缺失时告警。
+
+例如，工作流的 record 是 match，template 是 different，表明本机文件仍符合登记，但与当前工具输出不同。先核对项目定制和来源提交，再决定是否升级。不要单凭文件摘要判断修改人或改动原因。
+
+## 自动化读取示例
+
+下方 Python 函数只接受完整项目的明确通过结果，允许附带普通换行提示。输入为进程退出码和 UTF-8 标准输出。示例锁定当前 12 项范围，遇到未知状态、缺字段、其他检查范围或异常输出时返回 False，提示人工核对。可忽略额外字段。仅安装组件的项目按组件需求单独评估。
+
+```python
+import json
+
+def project_registration_ok(exit_code, stdout):
+    if exit_code != 0:
+        return False
+    try:
+        rows = json.loads(stdout)
+    except (ValueError, TypeError):
+        return False
+    if not isinstance(rows, list) or not rows:
+        return False
+    if not all(isinstance(row, dict) and isinstance(row.get("message"), str)
+               for row in rows):
+        return False
+    summary = rows[0]
+    if summary.get("status") != "PASS" or summary.get("registration") != "covered":
+        return False
+    counts = [summary.get(k) for k in ("registered", "covered", "required")]
+    if not all(type(count) is int for count in counts):
+        return False
+    registered, covered, required = counts
+    if not (registered >= covered == required == 12):
+        return False
+    return all(row.get("status") == "INFO" and row.get("record") in ("match", "eol")
+               and row.get("template") in ("match", "eol", "unchecked")
+               and isinstance(row.get("path"), str) and row["path"] != ""
+               for row in rows[1:])
+```
+
+## 升级与回退
+
+团队成员通常通过 Git 接收维护者审阅过的工程文件。请保管好本机的 .ai-kit/，不要上传、导入他人清单或改写摘要。重复初始化可能只登记配置。维护者在保有原清单的工作目录按[使用手册](README_AI_KIT.md)预览，逐项核对 PLAN、WARN 和实际文件差异。诊断不验证清单来源、实际测试或远端 CI，不宜设为所有成员的强制检查。停止调用这个只读入口即可退出诊断。

@@ -82,6 +82,18 @@ class UserDocs(unittest.TestCase):
                 if action == "--upgrade":
                     self.assertIn("--backup", cmd)
 
+    def test_distribution_layout(self):
+        handoff = text("README_AI_KIT.md")
+        self.assertIn("AegisFlowAIKiT/dist/AegisFlowAIKiT-v7.3.5", handoff)
+        self.assertNotIn("从同级 dist", handoff)
+        self.assertIn("tools/check_dist.py", handoff)
+
+    def test_distribution_history(self):
+        notes = text("版本说明.md")
+        self.assertIn("| v7.3.5 |", notes)
+        self.assertIn("dist/", notes)
+        self.assertIn("v7.3.5 版本目录迁移", text("README_AI_KIT.md"))
+
     def test_version_history(self):
         notes = text("版本说明.md")
         table = notes.split("## 版本能力演进\n", 1)[1].split("\n## ", 1)[0]

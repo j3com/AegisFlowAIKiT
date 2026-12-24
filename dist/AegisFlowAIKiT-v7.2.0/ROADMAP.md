@@ -1,0 +1,62 @@
+# AegisFlowAIKiT 路线
+
+旧验收条件前的编号为功能分组，按版本列核对。verified 仅代表本地用例验证，产品发布、服务与客户签收另计。
+
+用 $roadmap 维护。每个验收点一行，状态 planned / active / blocked / verified。空表只允许初始化，发布须有目标版本和可核验的实现、测试。示例见 templates/LIFECYCLE.md。
+
+|版本|需求|任务|状态|验收条件|实现|测试|用例文件#标识|
+|---|---|---|---|---|---|---|---|
+|7.0.0|REQ-1|KIT-700|verified|5.4.2 验收矛盾拒绝|templates/deploy/acceptance.py|TEST-1|tests/test_validation.py#test_conflicting_signoff|
+|7.0.0|REQ-2|KIT-700|verified|5.4.2 统计跳过与执行数|templates/deploy/test_counts.py|TEST-2|tests/test_validation.py#test_junit_skips|
+|7.0.0|REQ-3|KIT-700|verified|5.4.2 CTest多配置选择|templates/verify.py|TEST-3|tests/test_validation.py#test_cmake_config|
+|7.0.0|REQ-4|KIT-700|verified|5.4.2 追溯预检拒绝错版|templates/deploy/quality_gate.py|TEST-4|tests/test_validation.py#test_trace_preflight|
+|7.0.0|REQ-5|KIT-700|verified|5.5.0 风险按路径分级|templates/deploy/risk.py|TEST-5|tests/test_governance_tools.py#test_risk_paths|
+|7.0.0|REQ-6|KIT-700|verified|5.5.0 体检按场景执行|doctor_release.py|TEST-6|tests/test_governance_tools.py#test_doctor_modes|
+|7.0.0|REQ-7|KIT-700|verified|5.5.0 变更影响与风险范围一致|templates/deploy/risk.py|TEST-7|tests/test_governance_tools.py#test_impact|
+|7.0.0|REQ-8|KIT-700|verified|5.5.0 交接发现状态矛盾|templates/context_check.py|TEST-8|tests/test_governance_tools.py#test_context|
+|7.0.0|REQ-9|KIT-700|verified|6.1.0 只读接入对比并保留手改|templates/portfolio.py|TEST-9|tests/test_lifecycle.py#test_adopt|
+|7.0.0|REQ-10|KIT-700|verified|6.1.0 子项目继承下限并隔离范围|templates/portfolio.py|TEST-10|tests/test_lifecycle.py#test_modules|
+|7.0.0|REQ-11|KIT-700|verified|6.2.0 Git与SVN识别修订和改动|templates/portfolio.py|TEST-11|tests/test_lifecycle.py#test_revisions|
+|7.0.0|REQ-12|KIT-700|verified|6.3.0 多仓锁版联合验证和逆序回退|templates/portfolio.py|TEST-12|tests/test_lifecycle.py#test_system|
+|7.0.0|REQ-13|KIT-700|verified|6.4.0 并行任务冲突与交叉评审|templates/portfolio.py|TEST-13|tests/test_lifecycle.py#test_claims|
+|7.0.0|REQ-14|KIT-700|verified|6.5.0 依赖清单及离线漏洞审批|templates/portfolio.py|TEST-14|tests/test_lifecycle.py#test_dependencies|
+|7.0.0|REQ-15|KIT-700|verified|5.4.0 交付证据留存审查|templates/deploy/evidence_review.py|TEST-15|tests/test_assurance.py#test_retention_review|
+|7.0.0|REQ-16|KIT-700|verified|6.6.0 隔离恢复核实数据与时间目标|templates/portfolio.py|TEST-16|tests/test_lifecycle.py#test_recovery|
+|7.0.0|REQ-17|KIT-700|verified|6.7.0 阶段状态汇总及风险阻断|templates/lifecycle.py|TEST-17|tests/test_lifecycle.py#test_state|
+|7.0.0|REQ-18|KIT-700|verified|6.8.0 提交到验收双向追溯|templates/lifecycle.py|TEST-18|tests/test_lifecycle.py#test_trace|
+|7.0.0|REQ-19|KIT-700|verified|7.0.0 运维纠正和退役顺序约束|templates/lifecycle.py|TEST-19|tests/test_lifecycle.py#test_retire|
+|7.0.0|REQ-20|KIT-700|verified|7.0.0 路线随项目接入并阻断遗漏|templates/lifecycle.py|TEST-20|tests/test_lifecycle.py#test_roadmap|
+|7.0.0|REQ-21|KIT-700|verified|7.0.0 复现到纠正及防复发|templates/lifecycle.py|TEST-21|tests/test_lifecycle.py#test_improve|
+|7.0.0|REQ-22|KIT-700|verified|7.0.0 限长续接与未变去重|templates/lifecycle.py|TEST-22|tests/test_lifecycle.py#test_brief|
+|7.0.0|REQ-23|KIT-700C|verified|精简项目规范并保留门禁与技能入口|common/kit.py|TEST-23|tests/test_lifecycle.py#test_efficiency_rules|
+|7.0.0|REQ-24|KIT-700C|verified|架构文档漂移使摘要失效|templates/lifecycle.py|TEST-24|tests/test_lifecycle.py#test_efficiency_fingerprint|
+|7.0.0|REQ-25|KIT-700C|verified|局部用例去重与失效回退|templates/lifecycle.py|TEST-25|tests/test_lifecycle.py#test_efficiency_select|
+|7.0.0|REQ-26|KIT-700C|verified|同口径计量及无样本未知|templates/lifecycle.py|TEST-26|tests/test_lifecycle.py#test_efficiency_metrics|
+|7.0.0|REQ-27|KIT-700E|verified|模块规则指纹绑定路径顺序内容和治理强度|templates/portfolio.py|TEST-27|tests/test_lifecycle.py#test_module_fingerprints|
+|7.0.0|REQ-28|KIT-700E|verified|隔离同名模块并拒绝无效快照|templates/portfolio.py|TEST-28|tests/test_lifecycle.py#test_module_snapshot_boundaries|
+|7.0.0|REQ-29|KIT-700E|verified|兼容旧调用并只读输出模块变化|templates/lifecycle.py|TEST-29|tests/test_lifecycle.py#test_module_snapshot_cli|
+|7.0.0|REQ-30|KIT-700F|verified|按需展开五类同步入口并保留默认输出|templates/sync.py|TEST-30|tests/test_kit.py#test_sync_on_demand|
+|7.0.0|REQ-31|KIT-700F|verified|按目标保存同步选择并支持恢复和清理|common/kit.py|TEST-31|tests/test_kit.py#test_sync_mode_scope|
+|7.0.0|REQ-32|KIT-700F|verified|识别缺失和复用技能并拒绝命名冲突|common/kit.py|TEST-32|tests/test_kit.py#test_sync_skill_sources|
+|7.0.0|REQ-33|KIT-700G|verified|只读核对已提交按需入口和技能内容|sync_ai_rules.py|TEST-33|tests/test_kit.py#test_sync_shared_commit|
+|7.0.0|REQ-34|KIT-700G|verified|按目标识别未入库和手改的技能引用|common/kit.py|TEST-34|tests/test_kit.py#test_sync_shared_ignored|
+|7.0.0|REQ-35|KIT-700I|verified|完整资料逐项缺失及现有共享检查兼容|sync_ai_rules.py|TEST-35|tests/test_kit.py#test_check_project_materials|
+|7.0.0|REQ-36|KIT-700I|verified|无私有登记只读比对本地提交和工作区|common/git_ops.py|TEST-36|tests/test_kit.py#test_check_project_checkout|
+|7.0.0|REQ-37|KIT-700I|verified|拒绝无效文本和冲突选项|sync_ai_rules.py|TEST-37|tests/test_kit.py#test_check_project_boundaries|
+|7.0.0|REQ-38|KIT-700J|verified|按独立摘要阻断漏交及替换的反馈记录|templates/lifecycle.py|TEST-38|tests/test_lifecycle.py#test_feedback_pin|
+|7.0.0|REQ-39|KIT-700J|verified|反馈按原始字节核对并保留重复字段检查|templates/lifecycle.py|TEST-39|tests/test_lifecycle.py#test_feedback_pin_boundaries|
+|7.0.0|REQ-40|KIT-700K|verified|识别仅暂存的资料差异和局部换行改动|common/git_ops.py|TEST-40|tests/test_kit.py#test_check_project_index|
+|7.0.0|REQ-41|KIT-700M|verified|生产审批拒绝缺失的已提交反馈和阶段记录|templates/deploy/quality_gate.py|TEST-41|tests/test_validation.py#test_committed_lifecycle_deletion|
+|7.0.1|REQ-42|KIT-701|verified|拒绝任一计量侧与批次来源冲突|templates/lifecycle.py|TEST-42|tests/test_lifecycle.py#test_metrics_point_source|
+|7.0.1|REQ-43|KIT-701|verified|拒绝任一计量侧与样本任务冲突|templates/lifecycle.py|TEST-43|tests/test_lifecycle.py#test_metrics_point_task|
+|7.0.1|REQ-44|KIT-701B|verified|回执必须明确且一致指向通过的用例|templates/lifecycle.py|TEST-44|tests/test_lifecycle.py#test_evidence_guard_feedback|
+|7.0.1|REQ-45|KIT-701B|verified|阶段清单仅接受不重复的本版测试编号数组|templates/lifecycle.py|TEST-45|tests/test_lifecycle.py#test_evidence_guard_events|
+|7.0.1|REQ-46|KIT-701B|verified|提交按完整点分任务编号追溯|templates/portfolio.py|TEST-46|tests/test_lifecycle.py#test_evidence_guard_trace|
+|7.2.0|REQ-47|KIT-720|verified|Git 严格追溯拒绝未提交的证据|templates/portfolio.py|TEST-47|tests/test_lifecycle.py#test_evolution_trace|
+|7.2.0|REQ-48|KIT-720|verified|npm 安装信息变化须重新审批|templates/portfolio.py|TEST-48|tests/test_lifecycle.py#test_evolution_dependencies|
+|7.2.0|REQ-49|KIT-720|verified|同次去重与新运行复发关联|templates/lifecycle.py|TEST-49|tests/test_lifecycle.py#test_evolution_recurrence|
+|7.2.0|REQ-50|KIT-720|verified|版本依据与成功测试标识一致|tests/run_without_archives.py|TEST-50|tests/test_runner.py#test_evolution_ids|
+|7.2.0|REQ-51|KIT-720|verified|分层配对计量含失败和缺口|templates/lifecycle.py|TEST-51|tests/test_lifecycle.py#test_evolution_study|
+|7.2.0|REQ-52|KIT-720|verified|按需读取遇到失效回退全量|templates/lifecycle.py|TEST-52|tests/test_lifecycle.py#test_evolution_read_plan|
+|7.2.0|REQ-53|KIT-720|verified|两项目离线经验提案及撤回演练|templates/lifecycle.py|TEST-53|tests/test_lifecycle.py#test_evolution_exchange|
+|7.2.0|REQ-54|KIT-720|verified|隔离交付与服务失败恢复演练|tests/test_validation.py|TEST-54|tests/test_validation.py#test_evolution_pilot|

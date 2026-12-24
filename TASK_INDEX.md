@@ -4,9 +4,13 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-734C 托管候选复核 | 待验证 | [验收](docs/archive/KIT-734.md) |
+| KIT-735B 发布核验 | 待验证 | [任务](docs/archive/KIT-735.md) |
+| KIT-735 项目内版本管理 | 候选 | [任务](docs/archive/KIT-735.md) |
+| KIT-734E 发布交接 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.4.md) |
+| KIT-734D 正式晋级 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.4.md) |
+| KIT-734C 托管候选复核 | 已完成 | [验收](docs/archive/KIT-734.md) |
 | KIT-734B 固定候选复核 | 已完成 | [验收](docs/archive/KIT-734.md) |
-| KIT-734 用户文档及接入回归 | 候选 | [验收](docs/archive/KIT-734.md) |
+| KIT-734 用户文档及接入回归 | 已完成 | [验收](docs/archive/KIT-734.md) |
 | KIT-733E 用户文档复核 | 已完成 | [范围](docs/archive/KIT-733D.md) |
 | KIT-733D 共享交接复核 | 已完成 | [维护范围](docs/archive/KIT-733D.md) |
 | KIT-733C 正式发布 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.3.md) |

@@ -1,0 +1,381 @@
+"""Read local metadata and independently exported reports, never run project scripts."""
+import json
+import os
+from pathlib import Path
+import re
+import subprocess
+from xml.etree import ElementTree
+
+if __package__:
+    from .lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
+else:
+    from lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
+
+
+MODES = ("light", "standard", "strict")
+
+
+def adopt(root, data):
+    level = data["mode"]
+    need(level in MODES, "mode")
+    names = ["AGENTS.md", "TASK_INDEX.md", "TASK_CONTEXT.md", "CONTEXT.md", "ROADMAP.md",
+             "scripts/lifecycle.py", "scripts/portfolio.py"]
+    if level != "light":
+        names += ["deploy/config/governance.json", "scripts/verify.py", "scripts/context_check.py"]
+    if level == "strict":
+        names += ["deploy/config/trace.json", "docs/operations/TEMPLATE.md"]
+    manifest = ".ai-kit/manifest.json"
+    files = load(root, manifest)["files"] if path(root, manifest).exists() else {}
+    inventory, conflicts = {}, []
+    for name in sorted(set(names) | set(files)):
+        p = path(root, name)
+        actual = sha(p.read_bytes()) if p.is_file() else None
+        inventory[name] = actual
+        if actual and files.get(name, {}).get("sha") != actual:
+            conflicts.append(name)
+    previous = data.get("before", {})
+    return dict(mode=level, inventory=inventory, preserve=conflicts,
+                missing=[k for k in names if not inventory[k]],
+                changed=sorted(k for k in previous.keys() | inventory.keys()
+                               if previous and previous.get(k) != inventory.get(k)))
+
+
+def scopes(root, paths):
+    result = []
+    for name in paths:
+        p = path(root, name)
+        need(p.relative_to(root).as_posix() == name, "noncanonical_scope")
+        key = name.casefold()+"/"
+        need(not any(key.startswith(x) or x.startswith(key) for x in result), "overlapping_scope")
+        result.append(key)
+    need(result, "empty_scope")
+
+
+MODULE_SCOPE = "module_rules_v1"
+
+
+def module_rule_paths(name):
+    parts = name.split("/")
+    return ["/".join(parts[:i])+"/AGENTS.md" for i in range(1, len(parts)+1)]
+
+
+def module_changes(root, previous, current):
+    """Compare only with a full snapshot. Never treat a delta as a new baseline."""
+    need(isinstance(previous, dict) and previous.get("scope") == MODULE_SCOPE, "module_snapshot")
+    old = previous.get("modules")
+    need(isinstance(old, dict) and old and all(isinstance(n, str) for n in old), "module_snapshot")
+    scopes(root, old)
+    for name, row in old.items():
+        need(isinstance(row, dict) and row.get("mode") in MODES
+             and row.get("verify") == ["--module", name]
+             and isinstance(row.get("rules"), list) and row["rules"]
+             and isinstance(row.get("fingerprint"), str)
+             and re.fullmatch("[0-9a-f]{64}", row["fingerprint"]), "module_snapshot")
+        # Check historical paths lexically. A removed rule need not exist now.
+        rules = row["rules"]
+        candidates = module_rule_paths(name)
+        need(rules == [candidates[-1]] or
+             rules == ["AGENTS.md"]+[n for n in candidates if n in rules], "module_snapshot")
+    changed = sorted(name for name, row in current.items() if old.get(name) != row)
+    reread = list(dict.fromkeys(rule for name in changed for rule in current[name]["rules"]))
+    return dict(scope="module_changes_v1", changed=changed, removed=sorted(old.keys()-current.keys()),
+                reread=reread, full_gate_required=True)
+
+
+def modules(root, data, *, fingerprints=False, previous=None):
+    """Keep the original root/leaf listing unless rule tracking is requested."""
+    need(not (fingerprints and previous is not None), "module_options")
+    tracking = fingerprints or previous is not None
+    children = data["modules"]
+    scopes(root, [c["path"] for c in children])
+    result = {}
+    digests = {}
+
+    def rule_digest(name):
+        # Shared ancestors are read only once per command, never across calls.
+        if name not in digests:
+            content = raw(root, name)
+            need(content.decode("utf-8-sig").strip(), "no_rules")
+            digests[name] = sha(content)
+        return digests[name]
+
+    for c in children:
+        name = c["path"]
+        base = path(root, name)
+        need(base.is_dir(), "module_missing")
+        mode = c.get("mode", data["mode"])
+        need(mode in MODES and data["mode"] in MODES, "mode")
+        need(MODES.index(mode) >= MODES.index(data["mode"]), "module_downgrade")
+        independent = c.get("independent", False)
+        if tracking:
+            need(type(independent) is bool, "independent")
+        rules = [] if independent is True else ["AGENTS.md"]
+        candidates = module_rule_paths(name) if tracking and not independent else [name+"/AGENTS.md"]
+        rules.extend(n for n in candidates if path(root, n).exists())
+        need(rules, "no_rules")
+        entries = [(n, rule_digest(n)) for n in rules]
+        row = dict(mode=mode, rules=rules, verify=["--module", name])
+        if tracking:
+            identity = [MODULE_SCOPE, name, data["mode"], mode, independent, entries]
+            row["fingerprint"] = sha(json.dumps(identity, separators=(",", ":")).encode())
+        result[name] = row
+    if previous is not None:
+        return module_changes(root, previous, result)
+    if fingerprints:
+        return dict(scope=MODULE_SCOPE, modules=result)
+    return dict(modules=result)
+
+
+def order(rows):
+    pending = {r["id"]: set(r["needs"]) for r in rows}
+    need(pending and len(pending) == len(rows) and all(pending), "duplicate_or_empty")
+    done = []
+    while pending:
+        ready = sorted(k for k, deps in pending.items() if deps.issubset(done))
+        need(ready, "cycle_or_missing_dependency")
+        for key in ready:
+            done.append(key)
+            del pending[key]
+    return done
+
+
+def claims(root, data):
+    tasks = data["tasks"]
+    sequence = order(tasks)
+    scopes(root, [p for t in tasks for p in t["paths"]])
+    need(len({t["branch"].casefold() for t in tasks}) == len(tasks), "branch_conflict")
+    merged = {t["id"] for t in tasks if t["state"] == "merged"}
+    ready = []
+    for task in tasks:
+        status = task["state"]
+        need(status in ("claimed", "reviewed", "merged") and task["owner"].strip()
+             and task["paths"] and task["branch"].strip() not in ("", "main"), "claim")
+        if status != "claimed":
+            need(task["reviewer"].strip().casefold() not in ("", task["owner"].strip().casefold()),
+                 "self_review")
+            proof(root, task["review"])
+            if set(task["needs"]) <= merged:
+                if status != "merged":
+                    ready.append(task["id"])
+            else:
+                need(status != "merged", "merge_order")
+    return dict(order=sequence, ready=sorted(ready, key=sequence.index))
+
+
+def call(root, *args):
+    env = {k:v for k,v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_OPTIONAL_LOCKS="0", GIT_ALLOW_PROTOCOL="file", GIT_TERMINAL_PROMPT="0",
+               GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    try:
+        p = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True,
+                           timeout=20, check=True)
+    except subprocess.SubprocessError:
+        raise ValueError("vcs_command_failed") from None
+    return p.stdout.decode("utf8")
+
+
+def xml(data):
+    need("<!" not in data, "xml_declaration")
+    try:
+        return ElementTree.fromstring(data)
+    except ElementTree.ParseError:
+        raise ValueError("xml_error") from None
+
+
+def revisions(root, data):
+    log = []
+    if data["vcs"] == "git":
+        def git(*args):
+            return call(root, "git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull, *args)
+        need(Path(git("rev-parse", "--show-toplevel").strip()).resolve() == root, "git_root")
+        head = git("rev-parse", "HEAD").strip()
+        dirty = git("status", "--porcelain", "--no-renames", "-z")
+        changes = [s[3:] for s in dirty.split("\0") if s]
+        base = data.get("base")
+        if base:
+            need(re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", base), "base")
+            git("merge-base", "--is-ancestor", base, head)
+        ids = git("rev-list", "--max-count=501", base+".."+head if base else "-1", head).split()
+        need(0 < len(ids) <= 500, "empty_or_large_history")
+        for oid in ids:
+            msg = git("show", "-s", "--format=%B", oid)
+            files = git("diff-tree", "--root", "--no-commit-id", "-r", "-m", "--name-only", "-z", oid)
+            log.append((oid, msg, sorted(set(files.split("\0"))-{""})))
+    else:
+        need(data["vcs"] == "svn", "vcs")
+        def svn(*args):
+            return xml(call(root, "svn", "--non-interactive", "--no-auth-cache", *args, "--xml", "."))
+        offline = "info" in data or "status" in data
+        info_xml = xml(text(root, data["info"])) if offline else svn("info", "--depth", "infinity")
+        status_xml = xml(text(root, data["status"])) if offline else svn("status", "--ignore-externals")
+        need(info_xml.tag == "info" and status_xml.tag == "status", "svn_reports")
+        info = info_xml.findall("entry")
+        need(info and len({e.attrib["revision"] for e in info}) == 1, "mixed_revision")
+        head = info[0].attrib["revision"]
+        need(re.fullmatch(r"0|[1-9][0-9]*", head), "svn_revision")
+        changes = [e.attrib["path"] for e in status_xml.iter("entry")]
+        # No network access. The caller exports svn log -v --xml separately.
+        report = xml(text(root, data["log"]))
+        need(report.tag == "log", "svn_log")
+        base = int(data.get("base", int(head)-1))
+        seen = set()
+        for e in report.findall("logentry"):
+            oid = e.attrib["revision"]
+            need(re.fullmatch(r"[1-9][0-9]*", oid) and oid not in seen, "svn_revision")
+            seen.add(oid)
+            need(base < int(oid) <= int(head), "svn_range")
+            files = [p.text for p in e.findall("paths/path")]
+            need(files and all(files), "svn_verbose_log_required")
+            log.append((oid, e.findtext("msg", ""), files))
+        need(log and head in {x[0] for x in log}, "svn_log_incomplete")
+    records = []
+    for oid, msg, files in log:
+        ids = sorted(set(re.findall(r"\b(?:REQ|KIT|TASK|TEST)-[\w-]+", msg)))
+        if data.get("check"):
+            need(re.match(r"[\w-]+(?:\([^)]+\))?!?: \S", msg) and ids, "commit_policy")
+        records.append(dict(revision=oid, ids=ids, files=files))
+    return dict(revision=head, changes=changes, commits=records,
+                source="export" if data["vcs"] == "svn" and offline else "checkout")
+
+
+def system(root, data):
+    repos = data["repos"]
+    sequence = order(repos)
+    scopes(root, [r["path"] for r in repos])
+    versions = {r["id"]: r["version"] for r in repos}
+    pins = {}
+    for r in repos:
+        base = path(root, r["path"])
+        need("info" not in r and "status" not in r, "live_checkout_required")
+        actual = revisions(base, r)
+        need(not actual["changes"] and actual["revision"] == r["pin"]
+             and text(base, "VERSION").strip() == r["version"], "repository_drift")
+        version(r["version"])
+        need(set(r["needs"]) == set(r["accepts"]) and all(
+             versions[k] in r["accepts"][k] and isinstance(r["accepts"][k], list)
+             for k in r["needs"]), "incompatible")
+        rollback = r["rollback"]
+        need(rollback != r["pin"] and re.fullmatch(
+             r"[a-f0-9]{40}|[a-f0-9]{64}" if r["vcs"] == "git" else r"[0-9]+", rollback), "rollback_pin")
+        if r["vcs"] == "git":
+            call(base, "git", "merge-base", "--is-ancestor", rollback, r["pin"])
+        else:
+            need(int(rollback) < int(r["pin"]), "rollback_order")
+        pins[r["id"]] = r["pin"]
+    result = json.loads(proof(root, data["joint"]), object_pairs_hook=unique)
+    need(result == {"pins": pins, "result": "PASS"}, "joint_evidence")
+    return dict(release=sequence, pins=pins,
+                rollback=[(k, next(r["rollback"] for r in repos if r["id"] == k)) for k in reversed(sequence)])
+
+
+def dependencies(root, data):
+    def assets(name):
+        lock = load(root, name)
+        packages = {}
+        for key, entry in lock["packages"].items():
+            if not key:
+                continue
+            name = entry.get("name") or key.split("node_modules/")[-1]
+            need(isinstance(data["licenses"], list) and name and entry["version"]
+                 and entry.get("license") and entry["license"] in data["licenses"], "license_policy")
+            packages[key] = dict(type="library", name=name, version=entry["version"],
+                                 licenses=[{"license": {"name": entry["license"]}}])
+        need(packages, "empty_inventory")
+        return packages
+    digest = sha(raw(root, data["lock"]))
+    current = assets(data["lock"])
+    old = assets(data["previous"]) if data.get("previous") else {}
+    delta = sorted(k for k in current.keys() | old.keys() if current.get(k) != old.get(k))
+    need(digest == sha(raw(root, data["lock"])), "lock_changed")
+    scan = json.loads(proof(root, data["scan"]), object_pairs_hook=unique)
+    need(scan["lock"] == digest and scan["tool"].strip() and scan["result"] == "PASS"
+         and scan["findings"] == [], "scan_failed")
+    if delta:
+        review = json.loads(proof(root, data["approval"]), object_pairs_hook=unique)
+        need(review["lock"] == digest and review["changes"] == delta and review["reviewer"].strip()
+             and review["result"] == "approved", "dependency_review")
+    return dict(changes=delta, sbom=dict(bomFormat="CycloneDX", specVersion="1.5",
+                version=1, components=list(current.values())))
+
+
+def recovery(root, data):
+    from datetime import datetime, timezone
+    need(all(type(data[k]) is int and data[k] >= 0 for k in ("rpo", "rto")), "invalid_target")
+    stamps = [datetime.fromisoformat(data[k]) for k in ("checkpoint", "failure", "restored", "retain_until")]
+    need(all(t.tzinfo for t in stamps) and stamps == sorted(stamps)
+         and stamps[-1] > datetime.now(timezone.utc), "drill_time")
+    rpo, rto = [(y-x).total_seconds() for x, y in zip(stamps, stamps[1:3])]
+    need(rpo <= data["rpo"] and rto <= data["rto"], "recovery_target")
+    need(not path(root, data["backup"]["file"]).samefile(path(root, data["restored_data"]["file"]))
+         and proof(root, data["backup"]) == proof(root, data["restored_data"]), "restore_mismatch")
+    receipt = json.loads(proof(root, data["receipt"]), object_pairs_hook=unique)
+    need(receipt["site"].strip() and receipt["reviewer"].strip() and data["custodian"].strip()
+         and receipt["result"] == "PASS" and receipt["sha256"] == data["backup"]["sha256"]
+         and receipt["restored"] == data["restored"], "site_receipt")
+    return dict(rpo=rpo, rto=rto, checked="records_only")
+
+
+def inherited_change(root, data, head, test, implementation):
+    """Only explicit, unchanged, pre-range Git sources may bridge old commit messages."""
+    source = data["inherited"][test]
+    base = data.get("base")
+    need(data["vcs"] == "git" and base and re.fullmatch(r"[a-f0-9]{40}|[a-f0-9]{64}", source),
+         "inheritance_base")
+
+    def git(*args):
+        return call(root, "git", "--literal-pathspecs", *args).strip()
+
+    origin = git("log", "-1", "--no-merges", "--format=%H", base, "--", implementation)
+    need(origin == source, "inheritance_origin")
+    obj = git("rev-parse", "--verify", source+":"+implementation)
+    need(obj == git("rev-parse", "--verify", base+":"+implementation)
+         == git("rev-parse", "--verify", head+":"+implementation), "inheritance_drift")
+    need(not git("log", "-1", "--format=%H", base+".."+head, "--", implementation),
+         "modified_in_range")
+    return dict(revision=source, ids=[], files=[implementation], inherited=True, blob=obj)
+
+
+def trace(root, data):
+    rev = revisions(root, data)
+    rows = roadmap(root)
+    history = state(root, rows, data) if "events" in data else None
+    if history:
+        need(history["revision"] == rev["revision"], "stale_history")
+    matrix, gaps, reverse = {}, [], {}
+
+    # Unrelated local files need not invalidate an otherwise bound trace.
+    def normalized(name):
+        return os.path.normcase(os.path.normpath(name))
+
+    changed = {normalized(f) for f in rev["changes"]}
+
+    def dirty(name):
+        target = normalized(name)
+        return any(target == c or target.startswith(c + os.sep) for c in changed)
+
+    dirty_inputs = set()
+    inherited = data.get("inherited", {})
+    need(isinstance(inherited, dict) and inherited.keys() <= {
+        k for k, row in rows.items() if row["version"] == data["version"]}, "unknown_inheritance")
+    for k, r in rows.items():
+        if r["version"] != data["version"]:
+            continue
+        hits = [c for c in rev["commits"] if set(c["ids"]) & {r["task"], k, r["requirement"]}
+                and any(f == r["implementation"] or (data["vcs"] == "svn" and f == data["prefix"].rstrip("/")+"/"+r["implementation"]) for f in c["files"])]
+        if k in inherited:
+            need(not hits, "unexpected_inheritance")
+            hits = [inherited_change(root, data, rev["revision"], k, r["implementation"])]
+        events = [e for e, tests in (history or {}).get("events", {}).items() if k in tests]
+        matrix[k] = dict(**r, commits=hits, events=events)
+        for ref in events + [c["revision"] for c in hits]:
+            reverse.setdefault(ref, []).append(k)
+        inputs = ("ROADMAP.md", "VERSION", r["implementation"], r["case"].partition("#")[0])
+        modified = {f for f in inputs if f and dirty(f)}
+        dirty_inputs.update(modified)
+        if modified or not hits or r["status"] != "verified":
+            gaps.append(k)
+    need(matrix, "no_trace")
+    risks = history["risks"] if history else []
+    return dict(matrix=matrix, reverse=reverse, gaps=gaps, risks=risks, changes=rev["changes"],
+                dirty_inputs=sorted(dirty_inputs),
+                status="FAIL" if gaps or risks else "PASS")

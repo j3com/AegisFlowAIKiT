@@ -9,27 +9,16 @@
 │   ├── tests/                套件回归
 │   ├── tools/                套件自身的发布工具与测试
 │   ├── docs/                 维护记录
-│   └── build/                忽略的本地测试输出
-├── dist/                     独立版本目录
-│   ├── AegisFlowAIKiT-v5.3.0/  已归档的历史源码
-│   ├── AegisFlowAIKiT-v5.3.1/  历史版本
-│   ├── AegisFlowAIKiT-v5.4.0/  历史发布目录
-│   ├── AegisFlowAIKiT-v5.4.1/  历史发布目录
-│   ├── AegisFlowAIKiT-v5.5.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v6.0.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v6.0.1/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.0.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.2.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.2.1/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.3.0/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.3.1/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.3.2/  历史核验目录
-│   ├── AegisFlowAIKiT-v7.3.3/  当前正式发布目录
-│   └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
+│   ├── build/                忽略的本地测试输出
+│   └── dist/                 Git 管理的正式版本，按版本号追加
+│       ├── AegisFlowAIKiT-v5.3.0/  历史原件，按源码提交核对
+│       ├── …                 其余已发布版本，各自保留原始清单
+│       ├── AegisFlowAIKiT-v7.3.4/  当前正式发布目录
+│       └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
 
-同级 dist 按需在发布机生成。历史基线见[v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md)。见 [v5.4.0 发布提交与核验方法](docs/verification/BASELINE-5.4.0.md)。文档提交也会改变 HEAD，历史制品保留原始 BASELINE.json。
+项目内 dist 保存已归档的正式版本。历史基线见[v5.5.0 发布记录](docs/verification/BASELINE-5.5.0.md)。见 [v5.4.0 发布提交与核验方法](docs/verification/BASELINE-5.4.0.md)。文档提交也会改变 HEAD，历史制品保留原始 BASELINE.json。
 
 ## 默认入口与稳定版本
 
@@ -64,7 +53,10 @@ python -B -X utf8 tools/publish_dist.py --publish
 python -B -X utf8 tools/publish_dist.py --verify
 ```
 
-发布工具默认仅预览。它从 Git HEAD 读取发布文件，若发布范围有未提交内容则停止。发布时先写入同级 dist 下的临时目录，核对目录、文件集合和 SHA-256 后改名。遇到同名目录停止，保留现有文件。校验以当前 HEAD 为准，复核历史版本时需对应原提交。
+发布工具默认仅预览。它从 Git HEAD 读取发布文件，若发布范围有未提交内容则停止。发布时先写入项目内 dist 下的临时目录，核对目录、文件集合和 SHA-256 后改名。遇到同名目录停止，保留现有文件。同一版本不可重复发布。dist 不在文件白名单中，归档不会嵌套。
+
+4. 另建归档分支，按版本名显式添加刚发布的目录和清单，不要使用 git add -A。将发布提交、双亲、树、清单摘要、发布报告和维护追溯登记到维护资料中。保留源提交不变，使用完整历史核对发布提交和独立归档提交。禁止手工改写 BASELINE.json。发布目录内的原件由 .gitattributes 关闭换行转换，压缩包、本机备份和临时文件不入库。
+5. 提交后运行 `python -B tools/check_dist.py`，对照第一父提交链中各版本第一次引入 VERSION 的提交核对完整历史。CI 对每次推送及 PR 执行同样的检查。v5.3.0 原本没有清单，按源码文件集合和 Git 对象核对。自 v5.3.1 起验证原始清单。正式归档后，`tools/publish_dist.py --verify` 仍按原发布提交核验当版。源码与归档的审核、合并及安装授权分别核实。
 
 套件发布与接入项目的 `doctor_release.py release` 用途不同。此工具不会提交、推送、打标签、安装或切换全局默认目录。
 

@@ -15,6 +15,8 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 CRITICAL = {
     "test_user_docs.UserDocs.test_quick_start",
     "test_user_docs.UserDocs.test_setup_preview",
+    "test_user_docs.UserDocs.test_distribution_layout",
+    "test_user_docs.UserDocs.test_distribution_history",
     "test_user_docs.UserDocs.test_version_history",
     "test_user_docs.UserDocs.test_guide_links",
     "test_lifecycle.Lifecycle.test_read_plan_approval_example",
