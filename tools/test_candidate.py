@@ -22,6 +22,11 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_quick_start_trace(self):
+        check_trace(ROOT, "7.3.6", "ad8c84252828fc80409d64f9f142ad4503ac6aed")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.3.6", "ed14624a26af1ff0a31ef4bd6826e7e4dc9d615d")
+
     def test_project_dist_publication_chain(self):
         pins = dict(version="7.3.5", release="7a5ed5e233a1541b0c2092afc80a50e413a95896",
                     maintenance="85346b5a37dc98d0002007ee368baa8406f61470")

@@ -1,6 +1,7 @@
 """Only disposable test targets can opt into a development checkout."""
 import os
 from pathlib import Path
+import shlex
 import tempfile
 from unittest.mock import patch
 
@@ -17,3 +18,19 @@ def workspace(case):
         os.environ.pop(key, None)
     case.addCleanup(env.stop)
     return root
+
+
+def quick_start_commands(body):
+    """Check every argument before running any example from the README."""
+    prefix = ["python", "-B", "-X", "utf8"]
+    target = ["--project-root", "~/AegisFlow-demo"]
+    expected = [
+        prefix + ["doctor_release.py", "doctor", "--mode", "kit", "--strict"],
+        prefix + ["init_ai_kit.py", *target, "--stack", "general", "--governance", "standard",
+                  "--skill-policy", "local", "--all", "--backup", "--dry-run"],
+        prefix + ["manage_ai_kit.py", "--scope", "project", *target, "--registration"],
+    ]
+    parsed = [shlex.split(line) for line in body.splitlines() if line.startswith("python ")]
+    if parsed != expected:
+        raise ValueError("README quick start arguments changed")
+    return parsed

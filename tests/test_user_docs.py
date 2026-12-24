@@ -1,13 +1,15 @@
 """Check the commands readers copy and the documentation included in a distribution."""
 import json
+import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import unittest
 
-from kit_sandbox import workspace
+from kit_sandbox import quick_start_commands, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -29,19 +31,15 @@ class UserDocs(unittest.TestCase):
         sandbox = workspace(self)
         kit = sandbox / "kit"
         kit.mkdir()
-        target = sandbox / "demo"
+        profile = sandbox / "user with spaces"
+        env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
+        target = profile / "AegisFlow-demo"
         prefix = ["python", "-B", "-X", "utf8"]
-        doctor, preview, registration = commands(text("README.md"))
-        self.assertEqual(doctor, prefix + ["doctor_release.py", "doctor", "--mode", "kit", "--strict"])
-        self.assertEqual(preview, prefix + [
-            "init_ai_kit.py", "--project-root", "../demo", "--stack", "general",
-            "--governance", "standard", "--skill-policy", "local", "--all", "--backup", "--dry-run"])
-        self.assertEqual(registration, prefix + [
-            "manage_ai_kit.py", "--scope", "project", "--project-root", "../demo", "--registration"])
+        _, preview, registration = quick_start_commands(text("README.md"))
 
         def invoke(cmd):
             return json.loads(subprocess.check_output(
-                [sys.executable, *cmd[1:4], ROOT / cmd[4], *cmd[5:], "--json"], cwd=kit, timeout=60))
+                [sys.executable, *cmd[1:4], ROOT / cmd[4], *cmd[5:], "--json"], cwd=kit, env=env, timeout=60))
 
         self.assertTrue(any(r["status"] == "PLAN" for r in invoke(preview)))
         self.assertFalse(target.exists())
@@ -60,6 +58,87 @@ class UserDocs(unittest.TestCase):
         for cmd in steps:
             subprocess.run([sys.executable, *cmd[1:]], cwd=target, check=True,
                            stdout=subprocess.PIPE, timeout=60)
+
+    def test_quick_start_argument_drift(self):
+        body = text("README.md")
+        quick_start_commands(body)
+        for marker, extra in (("--dry-run", "--project-root ./other"),
+                              ("--dry-run", "--project-root=./other"),
+                              ("--dry-run", "--codex-home ./other"),
+                              ("--registration", "--project-root ./other")):
+            with self.subTest(extra=extra, marker=marker):
+                changed = body.replace(marker, extra + " " + marker, 1)
+                with self.assertRaisesRegex(ValueError, "quick start arguments"):
+                    quick_start_commands(changed)
+
+    def test_quick_start_locations(self):
+        sandbox = workspace(self)
+        repo = sandbox / "AegisFlowAIKiT"
+        name = "AegisFlowAIKiT-v" + text("VERSION").strip()
+        _, preview, _ = quick_start_commands(text("README.md"))
+        for entry in (repo, repo / "dist" / name, sandbox / "offline" / name):
+            with self.subTest(entry=entry):
+                entry.mkdir(parents=True)
+                profile = sandbox / "user with spaces"
+                env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
+                target = profile / "AegisFlow-demo"
+                rows = json.loads(subprocess.check_output(
+                    [sys.executable, *preview[1:4], ROOT / "init_ai_kit.py", *preview[5:], "--json"],
+                    cwd=entry, env=env, timeout=60))
+                plans = [r for r in rows if r["status"] == "PLAN"]
+                self.assertTrue(plans)
+                self.assertTrue(all(r["message"].startswith(str(target) + " | ") for r in plans))
+                self.assertFalse(target.exists())
+                self.assertFalse((entry.parent / "demo").exists())
+
+    def test_quick_start_migration(self):
+        guide = text("README_AI_KIT.md").split("## v7.3.6 快速体验目录迁移\n", 1)[-1].split("\n## ", 1)[0]
+        for marker in ("dist/demo", "~/AegisFlow-demo", ".ai-kit", "备份", "--registration", "回退",
+                       "保留原目录名", "deploy/config/", "产品名", "WARN"):
+            self.assertIn(marker, guide)
+        self.assertIn("v736-快速体验目录迁移", text("README.md"))
+
+    def test_relocate_existing_demo(self):
+        sandbox = workspace(self)
+        original = sandbox / "dist" / "demo"
+
+        def run(script, project, *args):
+            return json.loads(subprocess.check_output(
+                [sys.executable, "-B", ROOT / script, "--project-root", project, "--json", *args],
+                cwd=sandbox, timeout=60))
+
+        run("init_ai_kit.py", original, "--stack", "general", "--all", "--skill-policy", "local", "--backup")
+        rules = original / "AGENTS.md"
+        rules.write_bytes(rules.read_bytes() + b"\nLocal note\n")
+        backup = shutil.copytree(original, sandbox / "backup")
+        examples = {"deploy/config/" + label + ".example.json"
+                    for label in ("build", "deploy", "trace", "adapters")}
+
+        def files(folder):
+            return {p.relative_to(folder).as_posix(): p.read_bytes()
+                    for p in folder.rglob("*") if p.is_file()}
+
+        before = files(original)
+        self.assertIn(".ai-kit/manifest.json", before)
+        self.assertTrue(any(n.startswith(".ai-kit/backups/") for n in before))
+        for name in ("demo", "AegisFlow-demo"):
+            with self.subTest(name=name):
+                copy = shutil.copytree(backup, sandbox / "projects" / name)
+                registration = run("manage_ai_kit.py", copy, "--registration")
+                self.assertEqual(registration[0]["status"], "WARN")
+                self.assertEqual((registration[0]["covered"], registration[0]["required"]), (15, 15))
+                self.assertEqual([(r["path"], r["record"]) for r in registration[1:]], [("AGENTS.md", "changed")])
+                rows = run("manage_ai_kit.py", copy, "--upgrade", "--backup", "--dry-run")
+                planned = {r["message"].split(" | ")[-1] for r in rows if r["status"] == "PLAN"}
+                if name == "demo":
+                    self.assertFalse(planned)
+                else:
+                    self.assertEqual({line for line in planned if ".ai-kit/manifest.json" not in line},
+                                     {"更新 " + key for key in examples})
+                    self.assertTrue(any(".ai-kit/manifest.json" in line for line in planned))
+                self.assertEqual(files(copy), before)
+        self.assertEqual(files(backup), before)
+        self.assertEqual(files(original), before)
 
     def test_setup_preview(self):
         guide = text("README_AI_KIT.md")

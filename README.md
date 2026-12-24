@@ -19,20 +19,24 @@ AegisFlowAIKiT 是面向已有代码库的 AI 工程治理套件。它把项目�
 
 准备 Python 3.10+。使用源码时建议 Git 2.30+。核心命令仅依赖 Python 标准库。在可信的已批准 main 检出或完整正式发布目录中运行。使用发布目录时跳过前两行。
 
+以下命令使用当前用户主目录下的 `AegisFlow-demo`，由套件展开 `~`。从源码根目录、仓库内版本目录或独立离线副本运行都指向同一位置。请用空目录，并确认它在套件和归档目录之外。若已有同名目录，两条命令都改用另一个空目录的绝对路径。
+
 ```sh
 git clone https://github.com/j3com/AegisFlowAIKiT.git
 cd AegisFlowAIKiT
 python -B -X utf8 doctor_release.py doctor --mode kit --strict
-python -B -X utf8 init_ai_kit.py --project-root "../demo" --stack general --governance standard --skill-policy local --all --backup --dry-run
+python -B -X utf8 init_ai_kit.py --project-root "~/AegisFlow-demo" --stack general --governance standard --skill-policy local --all --backup --dry-run
 ```
 
-先确认 `../demo` 指向可用的试验目录。预览只列出计划。若体检失败或出现冲突，先看[常见问题](README_AI_KIT.md#常见问题)。确认后仅去掉最后一行的 `--dry-run` 再执行，保存快照号。下面的命令在套件目录检查登记结果。
+核对预览列出的绝对路径，预览不会写入。若体检失败或出现冲突，先看[常见问题](README_AI_KIT.md#常见问题)。确认后仅去掉最后一行的 `--dry-run` 再执行，保存快照号。下面的命令在套件目录检查登记结果。
 
 ```sh
-python -B -X utf8 manage_ai_kit.py --scope project --project-root "../demo" --registration
+python -B -X utf8 manage_ai_kit.py --scope project --project-root "~/AegisFlow-demo" --registration
 ```
 
 全新完整安装应显示 `PASS`。打开目标目录的 `AGENTS.md` 和 `TASK_CONTEXT.md`，用[首个任务示例](README_AI_KIT.md#完成第一个任务)开始。已有登记的项目请走[升级流程](README_AI_KIT.md#六升级恢复和卸载)。项目操作不会切换全局配置。
+
+曾用旧示例的用户请先[找回原项目并备份](README_AI_KIT.md#v736-快速体验目录迁移)。
 
 ## 按需查阅
 
