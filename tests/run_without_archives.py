@@ -16,6 +16,7 @@ CRITICAL = {
     "test_user_docs.UserDocs.test_quick_start",
     "test_user_docs.UserDocs.test_quick_start_locations",
     "test_user_docs.UserDocs.test_quick_start_migration",
+    "test_user_docs.UserDocs.test_relocate_existing_demo",
     "test_user_docs.UserDocs.test_setup_preview",
     "test_user_docs.UserDocs.test_distribution_layout",
     "test_user_docs.UserDocs.test_distribution_history",

@@ -4,6 +4,7 @@ import os
 from pathlib import Path
 import re
 import shlex
+import shutil
 import subprocess
 import sys
 import unittest
@@ -89,9 +90,52 @@ class UserDocs(unittest.TestCase):
 
     def test_quick_start_migration(self):
         guide = text("README_AI_KIT.md").split("## v7.3.6 快速体验目录迁移\n", 1)[-1].split("\n## ", 1)[0]
-        for marker in ("dist/demo", "~/AegisFlow-demo", ".ai-kit", "备份", "--registration", "回退"):
+        for marker in ("dist/demo", "~/AegisFlow-demo", ".ai-kit", "备份", "--registration", "回退",
+                       "保留原目录名", "deploy/config/", "产品名", "WARN"):
             self.assertIn(marker, guide)
         self.assertIn("v736-快速体验目录迁移", text("README.md"))
+
+    def test_relocate_existing_demo(self):
+        sandbox = workspace(self)
+        original = sandbox / "dist" / "demo"
+
+        def run(script, project, *args):
+            return json.loads(subprocess.check_output(
+                [sys.executable, "-B", ROOT / script, "--project-root", project, "--json", *args],
+                cwd=sandbox, timeout=60))
+
+        run("init_ai_kit.py", original, "--stack", "general", "--all", "--skill-policy", "local", "--backup")
+        rules = original / "AGENTS.md"
+        rules.write_bytes(rules.read_bytes() + b"\nLocal note\n")
+        backup = shutil.copytree(original, sandbox / "backup")
+        examples = {"deploy/config/" + label + ".example.json"
+                    for label in ("build", "deploy", "trace", "adapters")}
+
+        def files(folder):
+            return {p.relative_to(folder).as_posix(): p.read_bytes()
+                    for p in folder.rglob("*") if p.is_file()}
+
+        before = files(original)
+        self.assertIn(".ai-kit/manifest.json", before)
+        self.assertTrue(any(n.startswith(".ai-kit/backups/") for n in before))
+        for name in ("demo", "AegisFlow-demo"):
+            with self.subTest(name=name):
+                copy = shutil.copytree(backup, sandbox / "projects" / name)
+                registration = run("manage_ai_kit.py", copy, "--registration")
+                self.assertEqual(registration[0]["status"], "WARN")
+                self.assertEqual((registration[0]["covered"], registration[0]["required"]), (15, 15))
+                self.assertEqual([(r["path"], r["record"]) for r in registration[1:]], [("AGENTS.md", "changed")])
+                rows = run("manage_ai_kit.py", copy, "--upgrade", "--backup", "--dry-run")
+                planned = {r["message"].split(" | ")[-1] for r in rows if r["status"] == "PLAN"}
+                if name == "demo":
+                    self.assertFalse(planned)
+                else:
+                    self.assertEqual({line for line in planned if ".ai-kit/manifest.json" not in line},
+                                     {"更新 " + key for key in examples})
+                    self.assertTrue(any(".ai-kit/manifest.json" in line for line in planned))
+                self.assertEqual(files(copy), before)
+        self.assertEqual(files(backup), before)
+        self.assertEqual(files(original), before)
 
     def test_setup_preview(self):
         guide = text("README_AI_KIT.md")
