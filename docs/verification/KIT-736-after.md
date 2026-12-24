@@ -4,3 +4,14 @@
 
 - test_quick_start_locations PASS
 - test_quick_start_migration PASS
+
+## 后续补测
+
+最初的 8/8 对应 5cf9ace。加入旧目录搬移与改名测试后，b382329 对应的用户文档专项为 9/9。随后核对参数时发现，部分入口只检查第一个目标参数，无法事先发现附加的第二个目录或自定义配置目录。a7313c2 将所有快速体验入口统一到完整命令校验，用户文档专项 10/10。以下四种变形仅在内存验证，均在运行示例前拒绝。
+
+- 预览追加第二个项目路径，分别使用分开的参数和等号形式。
+- 预览追加自定义配置目录。
+- 登记追加第二个项目路径。
+
+- test_relocate_existing_demo PASS
+- test_quick_start_argument_drift PASS

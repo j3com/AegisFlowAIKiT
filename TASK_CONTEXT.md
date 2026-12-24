@@ -134,6 +134,8 @@
 
 - [x] KIT-735D 已复核正式依据及历史归档，另记录[示例路径问题](docs/verification/KIT-736-before.md)。
 
+- [x] KIT-736 修订快速体验目标与[旧项目迁移](README_AI_KIT.md#v736-快速体验目录迁移)。KIT-736B 完成[独立审查](docs/verification/KIT-736-review.md)。本地候选未发布。
+
 ## 唯一下一步
 
-- [ ] KIT-736 按[任务卡](docs/archive/KIT-736.md)核对三种入口、迁移指引和回归。
+- [ ] KIT-736C 先核对[候选范围](docs/archive/KIT-736.md)、完整回归、三种入口与合并预演，再单独确认托管授权。

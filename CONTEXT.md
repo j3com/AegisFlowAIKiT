@@ -9,7 +9,7 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 <!-- handoff-phase: candidate -->
 <!-- project-version: 7.3.6 -->
 
-[快速体验](README.md#快速体验)在源码、仓库内版本和离线副本使用同一用户目录。见[迁移及找回](README_AI_KIT.md#v736-快速体验目录迁移)和[验收范围](docs/archive/KIT-736.md)。正式基线仍为 v7.3.5。没有新增依赖或持久变量。
+[快速体验](README.md#快速体验)在源码、仓库内版本和离线副本使用同一用户目录。见[迁移及找回](README_AI_KIT.md#v736-快速体验目录迁移)和[验收范围](docs/archive/KIT-736.md)。见[独立审查](docs/verification/KIT-736-review.md)。正式基线仍为 v7.3.5。没有新增依赖或持久变量。
 
 ## v7.3.5 维护源码
 

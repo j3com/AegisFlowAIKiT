@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-736 快速体验目录 | 进行中 | [任务](docs/archive/KIT-736.md) |
+| KIT-736C 托管前确认 | 待确认 | [候选范围](docs/archive/KIT-736.md) |
+| KIT-736B 独立审查 | 已完成 | [审查记录](docs/verification/KIT-736-review.md) |
+| KIT-736 快速体验目录 | 已完成 | [任务](docs/archive/KIT-736.md) |
 | KIT-735D 归档复核 | 已完成 | [步骤](docs/archive/KIT-735C.md) |
 | KIT-735C 归档交接 | 已完成 | [记录](docs/archive/KIT-735C.md) |
 | KIT-735B 发布核验 | 已完成 | [正式发布](docs/verification/BASELINE-7.3.5.md) |
