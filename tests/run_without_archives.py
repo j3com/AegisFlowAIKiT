@@ -15,6 +15,7 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 CRITICAL = {
     "test_user_docs.UserDocs.test_quick_start",
     "test_user_docs.UserDocs.test_quick_start_locations",
+    "test_user_docs.UserDocs.test_quick_start_argument_drift",
     "test_user_docs.UserDocs.test_quick_start_migration",
     "test_user_docs.UserDocs.test_relocate_existing_demo",
     "test_user_docs.UserDocs.test_setup_preview",

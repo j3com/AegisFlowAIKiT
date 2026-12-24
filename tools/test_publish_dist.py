@@ -1,7 +1,6 @@
 """Use a disposable local clone under the maintenance workspace for release tests."""
 import json
 import os
-import shlex
 import shutil
 from pathlib import Path
 import subprocess
@@ -11,6 +10,9 @@ import unittest
 from unittest.mock import patch
 
 import publish_dist as pub
+
+sys.path.insert(0, str(pub.ROOT / "tests"))
+from kit_sandbox import quick_start_commands
 
 
 class Distribution(unittest.TestCase):
@@ -285,14 +287,7 @@ class Distribution(unittest.TestCase):
                 home = profile / "codex"
                 env = dict(os.environ, HOME=str(profile), USERPROFILE=str(profile), CODEX_HOME=str(home))
                 env.pop("AI_KIT_TEST_ROOT", None)
-                lines = (kit / "README.md").read_text("utf8").splitlines()
-                preview, register = [shlex.split(line) for line in lines if line.startswith("python ")
-                                     and "--project-root" in line]
-                for command, script in ((preview, "init_ai_kit.py"), (register, "manage_ai_kit.py")):
-                    self.assertEqual(command[:5], ["python", "-B", "-X", "utf8", script])
-                    self.assertEqual(command[command.index("--project-root")+1], "~/AegisFlow-demo")
-                self.assertEqual(preview[-1], "--dry-run")
-                self.assertIn("--registration", register)
+                _, preview, register = quick_start_commands((kit / "README.md").read_text("utf8"))
 
                 def invoke(cmd):
                     return json.loads(subprocess.check_output(

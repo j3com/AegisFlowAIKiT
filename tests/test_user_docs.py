@@ -9,7 +9,7 @@ import subprocess
 import sys
 import unittest
 
-from kit_sandbox import workspace
+from kit_sandbox import quick_start_commands, workspace
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -35,13 +35,7 @@ class UserDocs(unittest.TestCase):
         env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
         target = profile / "AegisFlow-demo"
         prefix = ["python", "-B", "-X", "utf8"]
-        doctor, preview, registration = commands(text("README.md"))
-        self.assertEqual(doctor, prefix + ["doctor_release.py", "doctor", "--mode", "kit", "--strict"])
-        self.assertEqual(preview, prefix + [
-            "init_ai_kit.py", "--project-root", "~/AegisFlow-demo", "--stack", "general",
-            "--governance", "standard", "--skill-policy", "local", "--all", "--backup", "--dry-run"])
-        self.assertEqual(registration, prefix + [
-            "manage_ai_kit.py", "--scope", "project", "--project-root", "~/AegisFlow-demo", "--registration"])
+        _, preview, registration = quick_start_commands(text("README.md"))
 
         def invoke(cmd):
             return json.loads(subprocess.check_output(
@@ -65,20 +59,29 @@ class UserDocs(unittest.TestCase):
             subprocess.run([sys.executable, *cmd[1:]], cwd=target, check=True,
                            stdout=subprocess.PIPE, timeout=60)
 
+    def test_quick_start_argument_drift(self):
+        body = text("README.md")
+        quick_start_commands(body)
+        for marker, extra in (("--dry-run", "--project-root ./other"),
+                              ("--dry-run", "--project-root=./other"),
+                              ("--dry-run", "--codex-home ./other"),
+                              ("--registration", "--project-root ./other")):
+            with self.subTest(extra=extra, marker=marker):
+                changed = body.replace(marker, extra + " " + marker, 1)
+                with self.assertRaisesRegex(ValueError, "quick start arguments"):
+                    quick_start_commands(changed)
+
     def test_quick_start_locations(self):
         sandbox = workspace(self)
         repo = sandbox / "AegisFlowAIKiT"
         name = "AegisFlowAIKiT-v" + text("VERSION").strip()
-        _, preview, registration = commands(text("README.md"))
-        self.assertEqual(preview[-1], "--dry-run")
+        _, preview, _ = quick_start_commands(text("README.md"))
         for entry in (repo, repo / "dist" / name, sandbox / "offline" / name):
             with self.subTest(entry=entry):
                 entry.mkdir(parents=True)
                 profile = sandbox / "user with spaces"
                 env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
                 target = profile / "AegisFlow-demo"
-                for cmd in (preview, registration):
-                    self.assertEqual(cmd[cmd.index("--project-root")+1], "~/AegisFlow-demo")
                 rows = json.loads(subprocess.check_output(
                     [sys.executable, *preview[1:4], ROOT / "init_ai_kit.py", *preview[5:], "--json"],
                     cwd=entry, env=env, timeout=60))
