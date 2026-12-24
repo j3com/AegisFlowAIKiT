@@ -127,6 +127,8 @@
 
 - [x] KIT-734B 已复核原候选及维护范围。维护资料已通过 [PR #26](https://github.com/j3com/AegisFlowAIKiT/pull/26) 合入 main。
 
+- [x] KIT-734C、KIT-734D 完成托管复核及[正式发布](docs/verification/BASELINE-7.3.4.md)。KIT-734E 区分维护与正式提交的核验依据。
+
 ## 唯一下一步
 
-- [ ] KIT-734C 按[验收卡](docs/archive/KIT-734.md)核对维护合并后的候选提交、追溯、升级恢复及分支和 PR 双平台结果。保留 v7.3.3，候选合并、发布和安装另行确认。
+- [ ] KIT-735 核对[项目内版本管理](docs/archive/KIT-735.md)、正式来源与历史保护。
