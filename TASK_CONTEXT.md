@@ -134,8 +134,9 @@
 
 - [x] KIT-735D 已复核正式依据及历史归档，另记录[示例路径问题](docs/verification/KIT-736-before.md)。
 
-- [x] KIT-736 修订快速体验目标与[旧项目迁移](README_AI_KIT.md#v736-快速体验目录迁移)。KIT-736B 完成[独立审查](docs/verification/KIT-736-review.md)。本地候选未发布。
+- [x] KIT-736 修订快速体验目标与[旧项目迁移](README_AI_KIT.md#v736-快速体验目录迁移)。KIT-736B 完成[独立审查](docs/verification/KIT-736-review.md)。
+- [x] KIT-736C 完成双平台托管验证，KIT-736D 完成[源码发布](docs/verification/BASELINE-7.3.6.md)和归档准备。发布依据为 0ba0f0a。无新增依赖或持久变量。
 
 ## 唯一下一步
 
-- [ ] KIT-736C 先核对[候选范围](docs/archive/KIT-736.md)、完整回归、三种入口与合并预演，再单独确认托管授权。
+- [ ] KIT-736E 归档合入后按[步骤](docs/archive/KIT-736-archive.md)复核正式清单、项目内历史和维护追溯。
