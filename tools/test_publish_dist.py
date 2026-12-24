@@ -1,6 +1,8 @@
 """Use a disposable local clone under the maintenance workspace for release tests."""
 import json
 import os
+import shlex
+import shutil
 from pathlib import Path
 import subprocess
 import sys
@@ -269,6 +271,44 @@ class Distribution(unittest.TestCase):
                 pub.run(self.root, "verify")
         with self.assertRaisesRegex(ValueError, "拒绝覆盖"):
             pub.run(self.root, "publish")
+
+    def test_quick_start_routes_required(self):
+        self.check_omissions((81, 82))
+
+    def test_quick_start_real_locations(self):
+        archive = pub.run(self.root, "publish")
+        offline = shutil.copytree(archive, self.root.parent / "offline" / archive.name)
+        for i, kit in enumerate((self.root, archive, offline)):
+            with self.subTest(kit=kit):
+                profile = self.root.parent / f"user profile {i}"
+                target = profile / "AegisFlow-demo"
+                home = profile / "codex"
+                env = dict(os.environ, HOME=str(profile), USERPROFILE=str(profile), CODEX_HOME=str(home))
+                env.pop("AI_KIT_TEST_ROOT", None)
+                lines = (kit / "README.md").read_text("utf8").splitlines()
+                preview, register = [shlex.split(line) for line in lines if line.startswith("python ")
+                                     and "--project-root" in line]
+                for command, script in ((preview, "init_ai_kit.py"), (register, "manage_ai_kit.py")):
+                    self.assertEqual(command[:5], ["python", "-B", "-X", "utf8", script])
+                    self.assertEqual(command[command.index("--project-root")+1], "~/AegisFlow-demo")
+                self.assertEqual(preview[-1], "--dry-run")
+                self.assertIn("--registration", register)
+
+                def invoke(cmd):
+                    return json.loads(subprocess.check_output(
+                        [sys.executable, *cmd[1:], "--json"], cwd=kit, env=env, timeout=60))
+
+                plans = [row for row in invoke(preview) if row["status"] == "PLAN"]
+                self.assertTrue(plans)
+                self.assertTrue(all(row["message"].startswith(str(target) + " | ") for row in plans))
+                self.assertFalse(target.exists())
+                invoke(preview[:-1])
+                self.assertTrue((target / "TASK_CONTEXT.md").is_file())
+                row = invoke(register)[0]
+                self.assertEqual((row["status"], row["covered"], row["required"]), ("PASS", 15, 15))
+                self.assertFalse((kit.parent / "demo").exists())
+                self.assertFalse(home.exists())
+        pub.run(self.root, "verify")
 
     def test_dist_routes_required(self):
         self.check_omissions((79, 80))

@@ -132,6 +132,8 @@
 - [x] KIT-735、KIT-735B 已完成[项目内版本管理](docs/archive/KIT-735.md)、托管复核及[正式发布](docs/verification/BASELINE-7.3.5.md)。
 - [x] KIT-735C 追加正式目录与[维护追溯](docs/archive/KIT-735C.md)。发布依据固定到 ed14624。无新增依赖或持久变量。
 
+- [x] KIT-735D 已复核正式依据及历史归档，另记录[示例路径问题](docs/verification/KIT-736-before.md)。
+
 ## 唯一下一步
 
-- [ ] KIT-735D 按[归档复核步骤](docs/archive/KIT-735C.md)只读核对正式依据、历史原件及目录入口。
+- [ ] KIT-736 按[任务卡](docs/archive/KIT-736.md)核对三种入口、迁移指引和回归。

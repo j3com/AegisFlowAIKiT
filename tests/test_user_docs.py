@@ -1,5 +1,6 @@
 """Check the commands readers copy and the documentation included in a distribution."""
 import json
+import os
 from pathlib import Path
 import re
 import shlex
@@ -29,19 +30,21 @@ class UserDocs(unittest.TestCase):
         sandbox = workspace(self)
         kit = sandbox / "kit"
         kit.mkdir()
-        target = sandbox / "demo"
+        profile = sandbox / "user with spaces"
+        env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
+        target = profile / "AegisFlow-demo"
         prefix = ["python", "-B", "-X", "utf8"]
         doctor, preview, registration = commands(text("README.md"))
         self.assertEqual(doctor, prefix + ["doctor_release.py", "doctor", "--mode", "kit", "--strict"])
         self.assertEqual(preview, prefix + [
-            "init_ai_kit.py", "--project-root", "../demo", "--stack", "general",
+            "init_ai_kit.py", "--project-root", "~/AegisFlow-demo", "--stack", "general",
             "--governance", "standard", "--skill-policy", "local", "--all", "--backup", "--dry-run"])
         self.assertEqual(registration, prefix + [
-            "manage_ai_kit.py", "--scope", "project", "--project-root", "../demo", "--registration"])
+            "manage_ai_kit.py", "--scope", "project", "--project-root", "~/AegisFlow-demo", "--registration"])
 
         def invoke(cmd):
             return json.loads(subprocess.check_output(
-                [sys.executable, *cmd[1:4], ROOT / cmd[4], *cmd[5:], "--json"], cwd=kit, timeout=60))
+                [sys.executable, *cmd[1:4], ROOT / cmd[4], *cmd[5:], "--json"], cwd=kit, env=env, timeout=60))
 
         self.assertTrue(any(r["status"] == "PLAN" for r in invoke(preview)))
         self.assertFalse(target.exists())
@@ -60,6 +63,35 @@ class UserDocs(unittest.TestCase):
         for cmd in steps:
             subprocess.run([sys.executable, *cmd[1:]], cwd=target, check=True,
                            stdout=subprocess.PIPE, timeout=60)
+
+    def test_quick_start_locations(self):
+        sandbox = workspace(self)
+        repo = sandbox / "AegisFlowAIKiT"
+        name = "AegisFlowAIKiT-v" + text("VERSION").strip()
+        _, preview, registration = commands(text("README.md"))
+        self.assertEqual(preview[-1], "--dry-run")
+        for entry in (repo, repo / "dist" / name, sandbox / "offline" / name):
+            with self.subTest(entry=entry):
+                entry.mkdir(parents=True)
+                profile = sandbox / "user with spaces"
+                env = dict(os.environ, USERPROFILE=str(profile), HOME=str(profile))
+                target = profile / "AegisFlow-demo"
+                for cmd in (preview, registration):
+                    self.assertEqual(cmd[cmd.index("--project-root")+1], "~/AegisFlow-demo")
+                rows = json.loads(subprocess.check_output(
+                    [sys.executable, *preview[1:4], ROOT / "init_ai_kit.py", *preview[5:], "--json"],
+                    cwd=entry, env=env, timeout=60))
+                plans = [r for r in rows if r["status"] == "PLAN"]
+                self.assertTrue(plans)
+                self.assertTrue(all(r["message"].startswith(str(target) + " | ") for r in plans))
+                self.assertFalse(target.exists())
+                self.assertFalse((entry.parent / "demo").exists())
+
+    def test_quick_start_migration(self):
+        guide = text("README_AI_KIT.md").split("## v7.3.6 快速体验目录迁移\n", 1)[-1].split("\n## ", 1)[0]
+        for marker in ("dist/demo", "~/AegisFlow-demo", ".ai-kit", "备份", "--registration", "回退"):
+            self.assertIn(marker, guide)
+        self.assertIn("v736-快速体验目录迁移", text("README.md"))
 
     def test_setup_preview(self):
         guide = text("README_AI_KIT.md")

@@ -526,5 +526,24 @@
       "file": "docs/verification/KIT-733-review.md",
       "sha256": "a09c6c29f6b41914ae47ed0a1d57cd67dfa5ab8943d84b455c8abb0f3e029ea9"
     }
+  },
+  {
+    "id": "FIX-736-81",
+    "owner": "kit-maintainer",
+    "test": "TEST-81",
+    "symptom": "仓库内正式版的首页命令把试用项目定位到被忽略的 dist/demo",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-736-before.md",
+      "sha256": "edae8669999b1726f5a451ddb4f7ee11dadaecf6f08b3fc4cfae0e7f90015132"
+    },
+    "cause": "原测试仅模拟并列目录，未检查仓库内归档的上一级目录",
+    "prevention": "从三处解析首页示例，核对独立目标、预览无写入及登记结果",
+    "rollback": "保留旧目录及快照，核实副本后再改用新路径。回退时显式传入原项目绝对路径",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-736-after.md",
+      "sha256": "c1605c82e11463be0fa9bc4ee68607f54e8ae12631878fd17f82fc1cf80131fe"
+    }
   }
 ]

@@ -86,3 +86,5 @@
 |7.3.4|REQ-78|KIT-734|verified|用户文档的交付链接和标题可达|templates/deploy/GOVERNANCE.md|TEST-78|tests/test_user_docs.py#test_guide_links|
 |7.3.5|REQ-79|KIT-735|verified|接入指南给出项目内正式目录和核对命令|README_AI_KIT.md|TEST-79|tests/test_user_docs.py#test_distribution_layout|
 |7.3.5|REQ-80|KIT-735|verified|能力表保留版本目录迁移和追溯说明|版本说明.md|TEST-80|tests/test_user_docs.py#test_distribution_history|
+|7.3.6|REQ-81|KIT-736|verified|三种套件位置的首页命令均预览和登记到独立的用户目录|README.md|TEST-81|tests/test_user_docs.py#test_quick_start_locations|
+|7.3.6|REQ-82|KIT-736|verified|升级时提示找回旧示例并明确备份及恢复办法|README_AI_KIT.md|TEST-82|tests/test_user_docs.py#test_quick_start_migration|
