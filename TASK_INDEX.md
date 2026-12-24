@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-735 项目内版本管理 | 待验证 | [任务](docs/archive/KIT-735.md) |
+| KIT-735B 发布核验 | 待验证 | [任务](docs/archive/KIT-735.md) |
+| KIT-735 项目内版本管理 | 候选 | [任务](docs/archive/KIT-735.md) |
 | KIT-734E 发布交接 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.4.md) |
 | KIT-734D 正式晋级 | 已完成 | [发布事实](docs/verification/BASELINE-7.3.4.md) |
 | KIT-734C 托管候选复核 | 已完成 | [验收](docs/archive/KIT-734.md) |

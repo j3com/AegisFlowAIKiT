@@ -1,4 +1,4 @@
-"""Export a committed AegisFlowAIKiT source tree to a versioned sibling directory."""
+"""Export a committed AegisFlowAIKiT source tree to a versioned directory under the project."""
 import argparse
 import hashlib
 import json
@@ -72,6 +72,8 @@ def snapshot(root):
         required.update({"REQ-73", "REQ-74"})
     if tuple(map(int, version.split("."))) >= (7, 3, 4):
         required.update(f"REQ-{n}" for n in range(75, 79))
+    if tuple(map(int, version.split("."))) >= (7, 3, 5):
+        required.update({"REQ-79", "REQ-80"})
     if not required <= {row["requirement"] for row in route.values()}:
         raise ValueError("缺少已登记的基线路线")
     from templates.lifecycle import lessons
@@ -89,17 +91,32 @@ def verify(folder, files):
 
 def run(root, action):
     commit, version, files = snapshot(root)
-    dist = root.parent / "dist"
+    dist = root / "dist"
     target = dist / f"{NAME}-v{version}"
     check_path(dist)
     check_path(target)
+    # Maintenance commits can archive a release without changing the approved source.
+    pins = json.loads((root / "tools/candidate.json").read_text("utf8"))
+    pinned = pins.get("published") if pins["version"] == version else None
     if action == "verify":
+        if pinned:
+            original = git(root, "log", "-1", "--first-parent", "--format=%H", "--", "VERSION").decode().strip()
+            if original != pinned["commit"] or git(root, "diff", "--name-only", original, commit,
+                                                   "--", *sorted(FILES | FOLDERS)):
+                raise ValueError("发布源与原正式提交不一致")
+            del files[RECORD]
+            manifest = json.dumps(record(original, version, files), sort_keys=True, ensure_ascii=False, indent=2)
+            data = (manifest + "\n").encode()
+            if hashlib.sha256(data).hexdigest() != pinned["manifest"]:
+                raise ValueError("原正式清单摘要不匹配")
+            files[RECORD] = (data, False)
+            commit = original
         verify(target, files)
     elif action == "publish":
         check_checkout(root, version)
         if git(root, "rev-parse", "HEAD").decode().strip() != commit:
             raise ValueError("发布提交发生变化，请重新核对")
-        if os.path.lexists(target):
+        if pinned or os.path.lexists(target):
             raise ValueError(f"已存在，拒绝覆盖 {target}")
         dist.mkdir(exist_ok=True)
         with tempfile.TemporaryDirectory(dir=dist, prefix=".publish-") as tmp:

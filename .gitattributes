@@ -15,3 +15,5 @@
 /docs/verification/KIT-733-*.md text eol=lf
 /docs/verification/BASELINE-7.3.3.md text eol=lf
 /docs/verification/BASELINE-7.3.4.md text eol=lf
+# Preserve release bytes even with core.autocrlf enabled.
+/dist/** -text -filter -ident -working-tree-encoding

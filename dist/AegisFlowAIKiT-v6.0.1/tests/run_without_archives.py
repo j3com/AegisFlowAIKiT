@@ -1,0 +1,105 @@
+"""Run regression tests excluding the three archive scenarios. No downloads."""
+from pathlib import Path
+from collections import Counter
+import os
+import sys
+import tempfile
+import unittest
+
+EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
+            "test_shipping.Shipping.test_delivery_offline",
+            "test_shipping.Shipping.test_reject_renamed_archive"}
+
+
+# One or more critical behaviors per module. Additional cases run without a count ceiling.
+CRITICAL = {
+    "test_kit.KitTest.test_handoff_gate_unregistered",
+    "test_kit.KitTest.test_handoff_gate_drift",
+    "test_kit.KitTest.test_handoff_gate_legacy_eol",
+    "test_kit.KitTest.test_handoff_gate_retained_files",
+    "test_kit.KitTest.test_handoff_gate_planned_docs",
+    "test_handoff.Handoff.test_conflicting_focus",
+    "test_handoff.Handoff.test_strict_and_legacy",
+    "test_handoff.Handoff.test_phase_and_version",
+    "test_handoff.Handoff.test_release_evidence",
+    "test_handoff.Handoff.test_invalid_claims",
+    "test_handoff.Handoff.test_workflow_and_read_only",
+    "test_handoff.Handoff.test_marker_and_focus_boundaries",
+    "test_handoff.Handoff.test_empty_and_fenced_evidence",
+    "test_governance_tools.GovernanceTools.test_risk_paths",
+    "test_governance_tools.GovernanceTools.test_context",
+    "test_governance_tools.GovernanceTools.test_visual_risk_overlap",
+    "test_governance_tools.GovernanceTools.test_release_structure",
+    "test_governance_tools.GovernanceTools.test_maintenance_index",
+    "test_validation.Validation.test_junit_skips",
+    "test_validation.Validation.test_conflicting_signoff",
+    "test_assurance.Assurance.test_unregistered_trace_cannot_finalize",
+    "test_assurance.Assurance.test_signoff_date_and_evidence",
+    "test_assurance.Assurance.test_retention_review",
+    "test_browser.BrowserTest.test_ui",
+    "test_ci_events.CIEvents.test_passing_incremental_push_can_fail_pr_history",
+    "test_discovery.Discovery.test_all_skipped",
+    "test_governance.Governance.test_scope_bound_to_approval",
+    "test_kit.KitTest.test_native",
+    "test_kit.KitTest.test_registration_eol_and_hook",
+    "test_profiles.Profiles.test_budget_gate",
+    "test_python_ci.PythonCI.test_native_must_execute",
+    "test_runner.Runner.test_discovery_contract",
+    "test_shipping.Shipping.test_adapters",
+}
+
+
+class Result(unittest.TextTestResult):
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        self.passed = Counter()
+
+    def addSuccess(self, test):
+        self.passed[test.id()] += 1
+        super().addSuccess(test)
+
+
+def report(discovered, excluded, ran, passed):
+    line = f"discovered={discovered} excluded={excluded} ran={ran} passed={passed}"
+    print(line, flush=True)
+    if os.getenv("GITHUB_STEP_SUMMARY"):
+        with open(os.environ["GITHUB_STEP_SUMMARY"], "a", encoding="utf-8") as output:
+            print("Kit regression: " + line, file=output)
+
+
+def cases(suite):
+    for item in suite:
+        if isinstance(item, unittest.TestSuite):
+            yield from cases(item)
+        else:
+            yield item
+
+
+def main():
+    root = Path(__file__).resolve().parents[1]
+    sys.path.insert(0,str(root))
+    with tempfile.TemporaryDirectory() as home:
+        os.environ.update(CODEX_HOME=home, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                          GIT_CONFIG_COUNT="0", PYTHONDONTWRITEBYTECODE="1")
+        tests = list(cases(unittest.defaultTestLoader.discover(str(root/"tests"))))
+        counts = Counter(case.id() for case in tests)
+        duplicates = sorted(name for name, count in counts.items() if count > 1)
+        missing = sorted((CRITICAL | EXCLUDED) - counts.keys())
+        selected = counts.keys() - EXCLUDED
+        excluded = sum(counts[name] for name in EXCLUDED)
+        if not selected or duplicates or missing or CRITICAL & EXCLUDED:
+            report(len(tests), excluded, 0, 0)
+            print(f"Invalid discovery: selected={len(selected)} missing={missing} duplicates={duplicates}",
+                  file=sys.stderr)
+            return 1
+        suite = unittest.TestSuite(case for case in tests if case.id() in selected)
+        print("Excluded " + ", ".join(sorted(EXCLUDED)), flush=True)
+        result = unittest.TextTestRunner(verbosity=2, resultclass=Result).run(suite)
+        report(len(tests), excluded, result.testsRun, sum(result.passed.values()))
+        return int(not result.wasSuccessful() or bool(result.skipped)
+                   or result.testsRun != len(selected) or result.passed != Counter(selected))
+
+
+
+if __name__ == "__main__":
+    sys.exit(main())

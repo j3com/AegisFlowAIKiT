@@ -22,6 +22,11 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_project_dist_trace(self):
+        check_trace(ROOT, "7.3.5", "85346b5a37dc98d0002007ee368baa8406f61470")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.3.5", "7a5ed5e233a1541b0c2092afc80a50e413a95896")
+
     def test_user_docs_trace(self):
         check_trace(ROOT, "7.3.4", "646063e2b0238f0ebc7f27a6133df0ac9073c486")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):

@@ -1,0 +1,105 @@
+name: CI Quality Gate (__PROFILE__)
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  deleted-ref:
+    if: github.event_name == 'push' && github.event.deleted == true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Record deletion without checking out the default branch
+        shell: python
+        run: |
+          import json, os, re, subprocess
+          with open(os.environ["GITHUB_EVENT_PATH"], encoding="utf-8") as stream:
+              event = json.load(stream)
+          ref = event["ref"]
+          before = event["before"]
+          zero = "0" * len(before)
+          if (event["deleted"] is not True or event["created"] is not False
+                  or not ref.startswith(("refs/heads/", "refs/tags/"))
+                  or not re.fullmatch("[0-9a-fA-F]{40}|[0-9a-fA-F]{64}", before)
+                  or before == zero or event["after"] != zero):
+              raise SystemExit("Invalid deletion event")
+          subprocess.run(["git", "check-ref-format", ref], check=True)
+          print("Deleted ref, no new commit to verify:", ref)
+  verify:
+    if: github.event_name != 'push' || github.event.deleted != true
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version-file: ${{ hashFiles('.python-version') != '' && '.python-version' || '' }}
+          python-version: ${{ hashFiles('.python-version') == '' && '3.11' || '' }}
+      - name: Verify the project handoff
+        run: python -B scripts/context_check.py --strict --json
+      - name: Validate roadmap and feedback
+        run: python -B scripts/lifecycle.py check
+      - name: Governance and event range
+        run: python -B scripts/ci_check.py --github-event --export-risk
+      - uses: actions/setup-node@v4
+        if: hashFiles('**/package.json') != ''
+        with:
+          node-version: '22'
+      - uses: actions/setup-java@v4
+        if: hashFiles('**/gradlew', '**/pom.xml') != ''
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        if: hashFiles('**/gradlew') != ''
+      - uses: actions/setup-go@v5
+        if: hashFiles('**/go.mod') != ''
+        with:
+          go-version: ${{ hashFiles('go.mod') == '' && 'stable' || '' }}
+          go-version-file: ${{ hashFiles('go.mod') != '' && 'go.mod' || '' }}
+          cache: false
+      - run: python -B scripts/ci_check.py --python-plan
+      - if: hashFiles('uv.lock') != ''
+        run: python -m pip install uv==0.9.26
+      - name: Install dependencies and verify package metadata
+        run: python -B scripts/ci_check.py --install
+      - run: python -B scripts/ci_check.py --check-python
+      - name: Record actual tool versions
+        run: |
+          python --version
+          git --version
+          for tool in go node java cargo cmake dotnet; do
+            if command -v "$tool" >/dev/null; then
+              case "$tool" in
+                java) java -version ;;
+                go) go version ;;
+                *) "$tool" --version ;;
+              esac
+            fi
+          done
+      - run: python -B scripts/verify.py --list
+      - run: python -B deploy/quality_gate.py --stage staging --require-event --ready
+      - run: python -B deploy/quality_gate.py --stage staging --require-event --run
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: quality-results
+          # Retain only gate reports. Keep private evidence and logs outside this artifact.
+          path: .ai-output/gates/VERIFY-*.json
+          include-hidden-files: true
+          retention-days: 14
+  pr-required:
+    name: ${{ github.event_name == 'pull_request' && 'ai-kit-pr-verify' || 'ai-kit-non-pr' }}
+    needs: verify
+    if: always() && github.event_name == 'pull_request'
+    runs-on: ubuntu-latest
+    permissions: {}
+    steps:
+      - name: Require successful PR verification
+        shell: python
+        env:
+          VERIFY_RESULT: ${{ needs.verify.result }}
+        run: |
+          import os
+          if os.environ.get("VERIFY_RESULT") != "success":
+              raise SystemExit("PR verification did not succeed")

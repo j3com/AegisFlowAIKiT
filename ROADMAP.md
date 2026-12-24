@@ -84,3 +84,5 @@
 |7.3.4|REQ-76|KIT-734|verified|四组接入与管理示例先预览|README_AI_KIT.md|TEST-76|tests/test_user_docs.py#test_setup_preview|
 |7.3.4|REQ-77|KIT-734|verified|版本能力表与当前版及正式历史一致|版本说明.md|TEST-77|tests/test_user_docs.py#test_version_history|
 |7.3.4|REQ-78|KIT-734|verified|用户文档的交付链接和标题可达|templates/deploy/GOVERNANCE.md|TEST-78|tests/test_user_docs.py#test_guide_links|
+|7.3.5|REQ-79|KIT-735|verified|接入指南给出项目内正式目录和核对命令|README_AI_KIT.md|TEST-79|tests/test_user_docs.py#test_distribution_layout|
+|7.3.5|REQ-80|KIT-735|verified|能力表保留版本目录迁移和追溯说明|版本说明.md|TEST-80|tests/test_user_docs.py#test_distribution_history|

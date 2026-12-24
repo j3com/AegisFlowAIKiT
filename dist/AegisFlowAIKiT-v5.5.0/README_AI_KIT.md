@@ -1,0 +1,321 @@
+# AI Kit 5.5.0 · AI 全生命周期软件工程治理套件
+
+本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
+
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v5.5.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+
+## v5.5.0 接入前必读
+
+v5.5.0 新增可配置风险路径、分场景体检、变更影响分析和上下文检查，包含 v5.4.2 的验证修订。已接入项目须在副本升级后核对生成脚本与治理声明。
+
+从 v5.3.1 升级时，先保留原工具和项目快照，在副本中预览并核对手改。生产审批须提交 deploy/config/trace.json，并按格式 54 重新集成和审批。风险范围、审批格式及升级顺序见[版本说明](版本说明.md)与[治理手册](templates/deploy/GOVERNANCE.md)。
+
+写入类命令及其预览先检查套件来源。Git 检出需要 main、与本地 origin/main 相同的提交，以及干净的发布范围和一致的 VERSION。检查不联网，使用前确认已同步可信远端。发布目录需要完整的 BASELINE.json 与对应文件。不要把缺少 Git 记录的源码副本当作已验证的发布版。
+
+拒绝时请先保留开发中的修改，再从同级 dist 中选用已核验的正式版本，或联系维护者确认 main。不会自动切换分支、覆盖工作区或降级项目。登记诊断、技能列表和 doctor 保持只读可用。
+
+
+从 v5.3.0 起支持维护者可选的[只读登记诊断](REGISTRATION.md)。从套件根目录运行以下命令即可检查已登记项目，无需先安装或升级。仅在获准检查的目录使用。
+
+```powershell
+$Project = (Resolve-Path -LiteralPath (Read-Host "请输入目标项目目录") -ErrorAction Stop).Path
+python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --json
+```
+
+诊断不会修改项目或启用全局基线。团队新检出目录缺少本机清单时，请向维护者核对来源。恢复脚本统一使用完整的 `--restore`。维护已有清单时先核对工具版本。旧工具可能将新版清单改回旧版本，详见[版本保护与回退](版本说明.md)。
+
+从 v5.2 或 v5.3 系列升级，请先核对 [版本说明](版本说明.md)。部署门禁、主验证入口、治理声明、CI 脚本和工作流需配套更新。Python 项目先运行 `python -B scripts/ci_check.py --python-plan`，确认锁文件、依赖组与解释器，再按 [配置示例](专项验证配置.md) 检查缺插件、跳过和必测项。
+
+安装依赖后，CI 用同一环境复核包元数据。按需在 scripts/verification.json 中用 python.native_tests 注册离线动态库、编解码器或模型测试。参阅 [完整示例](templates/deploy/GOVERNANCE.md)。
+
+1. 保留原版与快照。项目治理下限在 deploy/config/governance.json，提交该文件、scripts/verify.py 和 deploy/test_counts.py。治理配置降级或主验证入口不兼容时，先合并冲突。勿用修改摘要的方式消除提示。
+2. 正式测试核对本次实际通过数和必测 ID。多模块项目检查 --list 与 --require-tests。自定义 test 需输出 [约定的统计](专项验证配置.md)，零用例、全跳过和无法判定的统计都会阻断正式流程。
+3. 所有生产构建均绑定同提交的 staging 成功记录与定稿审批摘要。单需求多条件用不同 AC 编号。旧审批、旧正式制品无法直接用于新生产门禁。升级前演练历史恢复，保留原版工具。
+4. 团队或多工具接入考虑 --skill-policy local。仅本机复用的技能不会复制到其他工具，同步预览列出缺项。升级遇到手改区块将保留并提醒人工合并。
+5. 本版套件目录和本机实际启用的全局基线由各自的安装范围决定。生成、升级项目时不会顺带升级用户级配置。
+
+## 专业开发与验证
+
+首次接入请阅读 [版本说明](版本说明.md)，配置多模块、专项工具和预检请看 [专项验证配置](专项验证配置.md)。支持 Web 全栈、Android、Android 机器人、后端和嵌入式组合。项目级规则和严格工程技能使用当前配置生成。自定义文档保留，新增的 docs/engineering/PROFILE.md 和 WORKFLOW.md 可独立使用。
+
+升级已有项目时保留原治理模式。须在当前项目重新确认风险、测试入口和 CI 环境，不能由脚本版本推断质量门禁已通过。默认 standard，机器人、工业控制与正式交付可使用 strict。已有质量配置优先于新示例。
+
+## 全生命周期治理
+
+[工程治理与放行手册](templates/deploy/GOVERNANCE.md) 说明风险分级、阶段、审批、证据格式、交付类型和签收。平台配置请看 [部署实施手册](templates/deploy/README_DEPLOY.md)。
+
+- 默认 standard 治理模式，另有 light 和 strict。文档可按项目复杂度生成，生产放行条件独立于模式。
+- 依据 L0 至 L4 选择检查。构建默认生产阶段，现场安装默认保护，归档旧制品仅限开发。正式交付必须关联同一清单的部署证据。
+- 按 REQ、ADR、TASK、TEST、提交、VERIFY、版本、DEPLOY 和 ACCEPT 查询交付依据。批准和签收需要真实责任人；本地 JSON 记录不能替代企业身份、受保护 CI 或签名系统。
+- 支持识别和复用同名技能。`python manage_ai_kit.py --skills --scope both` 可以列出项目和用户技能。
+
+### 从 v4.2、v4.3、v5.0、v5.1 或 v5.2.x 迁移
+
+先保留原版本目录，完整复制 v5.5.0。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
+
+```powershell
+$Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path
+$Project = (Resolve-Path -LiteralPath (Read-Host "请输入目标项目目录")).Path
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --upgrade --dry-run
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --upgrade
+```
+
+全局配置单独使用 --scope global 执行。没有登记记录时按原配置初始化。若有 WARN，请核对保留的文件，尤其是原项目已有的 deploy/ 和 AGENTS.md。先整合冲突，验证脚本入口后再执行，不要将不兼容的旧脚本直接用于生产。套件本身不会自动安装到现有项目或设备。
+
+## 一、快速接入
+
+在 PowerShell 设置两个变量。$Kit 指向本套件，$Project 指向要接入的项目根目录。把示例项目路径和 Android 包名换成实际值。路径可以包含中文和空格。
+
+```powershell
+$Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path
+$Project = (Resolve-Path -LiteralPath (Read-Host "请输入目标项目目录")).Path
+python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile robot --governance strict --ui-profile robot-remote --package org.example.patrol --theme teal --all --dry-run
+python "$Kit\init_ai_kit.py" --project-root "$Project" --stack android --profile robot --governance strict --ui-profile robot-remote --package org.example.patrol --theme teal --all
+```
+
+`--all` 同时启用交接和 UI 验收。Web 和 Android 项目最多生成 25 个本地技能，其他栈不生成项目级 UI 设计技能。默认 --skill-policy reuse 在需求、评审、测试、运维、影响分析与交接等专项技能中复用用户同名技能。团队仓库如需随项目分发，选择 --skill-policy local 并检查已有同名冲突。缺少技术栈时交互选择，JSON 模式缺省 general。主题默认 zinc，交互模式可按提示选择。已登记项目再次运行沿用配置。`--profile` 可叠加另一种技术栈的规范。切换主栈不会删除旧栈的示例文件。
+
+| 主栈 | 主要规则 |
+|---|---|
+| general | 边界校验、依赖、工具退出码 |
+| web | 请求状态、可访问性、性能与响应式布局 |
+| android | MVVM、生命周期、权限、Gradle 和屏幕适配 |
+| robot | 指令互斥、时序、失联、仿真与现场验收 |
+| backend | 契约、鉴权、幂等、事务和迁移 |
+| embedded | 内存、实时性、中断、看门狗与升级恢复 |
+
+`--ui-profile` 默认为 auto，沿用项目设计系统。可选 admin（后台）、consumer（消费应用）、industrial-control（工业控制）、robot-remote（机器人遥控）、dashboard（监控大屏）和 chat（对话）。该参数影响项目规则与验收重点，主题由 `--theme` 单独选择。
+
+`--governance light` 适合小型工具，standard 为默认模式，strict 增加运维、复盘和性能要求。修改已接入项目的模式时用 `init_ai_kit.py` 指定新参数，核对已有 `deploy/config/quality.json`。如已启用多工具同步，请再次运行 `sync_ai_rules.py` 更新对应目标。
+
+其他入口示例，在不同项目中按需选择。
+
+```powershell
+python "$Kit\init_ai_kit.py" --project-root "$Project" --stack web --theme claude --all
+python "$Kit\init_ai_kit.py" --project-root "$Project" --stack backend
+python "$Kit\init_ai_kit.py" --project-root "$Project" --stack embedded --profile robot
+```
+
+升级后请先核对 deploy/config/quality.example.json，按项目需要另存为 quality.json。v4.3 生成的旧制品缺少门禁记录，不能直接升级为生产制品。需要按 v5 流程重新构建。生产站点请提前规划 v4.3 历史备份的恢复办法。升级不自动改写现场配置、迁移历史部署或补签收。
+
+## 二、全局配置与技能
+
+全局安装可选。默认目录为 CODEX_HOME，未设置时使用 ~/.codex。`--codex-home` 可指定隔离目录。先预览目标和冲突，再按需安装。
+
+```powershell
+python "$Kit\install_global_codex.py" --dry-run
+python "$Kit\install_global_codex.py"
+python "$Kit\install_handover_skill.py" --scope global
+python "$Kit\install_ui_verify_skill.py" --scope global
+```
+
+后两个安装器也支持 `--scope project --project-root "$Project"`。沿用 v4.1 对这两个安装器的默认值 both，同时处理全局和当前项目。全局安装 UI 技能只写操作说明，项目脚本通过项目安装器或 `init_ai_kit.py --all` 生成。
+
+| 技能 | 操作与交付 |
+|---|---|
+| $change-impact | 核对变更路径与需求、测试、人工项和未映射范围 |
+| $context-check | 检查交接焦点、任务状态、阻塞条件和本地链接 |
+| $strict-engineering | 核对边界、增补测试并交付验证结果 |
+| $ui-designer | 使用项目主题、组件和布局约束 |
+| $ui-verify | 执行渲染、交互和视觉检查 |
+| $handover | 维护当前任务、项目决策和下轮提示 |
+| $project-audit | 检查工程完整度与风险 |
+| $contract-check | 验证接口、消息、字段及新旧客户端兼容性 |
+| $hardware-validation | 分层记录仿真、硬件与现场证据 |
+| $media-performance | 验证多媒体延迟、资源回收与长时性能 |
+| $requirements | 澄清边界和验收条件 |
+| $architecture-review | 评审架构、接口兼容和演进成本 |
+| $code-review | 独立检查缺陷和回归 |
+| $security-review | 检查权限、隐私和软件供应链 |
+| $test-plan | 按风险设计测试矩阵 |
+| $performance-check | 核对性能基线与预算 |
+| $incident-review | 梳理根因、复盘和纠正措施 |
+| $operations | 运维目标、备份、恢复和退役 |
+| $task-plan | 将任务编号与范围、依赖、验收命令关联 |
+| $regression-check | 验证改动及受影响功能 |
+| $release-check | 整理发版条件与证据 |
+| $release-build | 正式构建、签名复核和归档 |
+| $deploy | 生成实施配置，按授权安装、升级和恢复 |
+| $deploy-verify | 核对运行状态、文件版本和业务检查 |
+| $delivery | 按白名单组织交付材料和离线 ZIP |
+
+技能是代理读取的工作说明。实际调用和工具授权取决于客户端。项目规范在 AGENTS.md，项目事实在 CONTEXT.md，当前进度在 TASK_CONTEXT.md，任务索引在 TASK_INDEX.md。任务详情、接口、架构决策、验证记录和归档分别写入 docs/tasks、protocols、decisions、verification、archive。交接将测试、构建、安装、真机和性能分开记录。请勿写入密钥和真实凭证。
+
+## 三、门禁、CI 和环境体检
+
+生成的 GitHub 工作流用 scripts/ci_check.py --github-event --export-risk 读取平台事件文件。分支更新检查推送前后文件和新增非合并提交，创建分支检查新树和全部可达非合并标题。旧仓库需要提前核对历史。PR 保留三点差异。标签只核对目标提交并继续常规门禁。删除引用不检出。缺少必要端点、历史不完整或检出不匹配会阻断。普通无参检查不验证提交范围。
+
+使用早期 v5.2.4 模板的项目也须[预览升级](版本说明.md)，配套核对 .github/workflows/ci-quality-gate.yml、scripts/ci_check.py 和 .githooks/check.py。
+
+### GitHub PR 必需检查
+
+- 原有 `verify` 检查 push 和 PR。新作业 `pr-required` 只在 PR 运行，用独立的 `ai-kit-pr-verify` 汇总同一次运行的 verify。只有上游明确成功时汇总步骤才通过。每个 PR 运行多一个短作业，不重复构建或安装依赖。
+- 选必需检查时，核对实际仓库、GitHub Actions 来源和**完整名称** `ai-kit-pr-verify`。push 跳过的作业可能显示名称表达式原文，不能用子串搜索代替精确匹配。不要绑定 `ai-kit-non-pr`。项目升级不会更改仓库规则。
+- 先让目标项目实际产生新检查，再由管理员配置必需项。只要求 PR 检查无法强制 push 通过。需要两项都成功的团队应保留原约束，单独验证 push 要求。当前不支持合并队列事件 `merge_group`。取消、重跑和缺失检查需在目标仓库核实。
+
+在已初始化 Git 的项目根目录执行以下操作。审阅钩子内容后再启用，已有其他挂钩时安装器会保留原设置。
+
+```powershell
+Set-Location -LiteralPath $Project
+python scripts/install-git-hooks.py
+python scripts/verify.py --list
+python deploy/quality_gate.py --stage staging --ready
+python scripts/verify.py
+python "$Kit\doctor_release.py" doctor --strict --json
+```
+
+- 钩子通过 sh 选择可用的 Python 3.10+，读取 Git 暂存区中的完整变更文件。提交标题示例 `feat(ui): add device panel`。Python 使用 AST 和注释标记，其他语言做词法过滤，保留 CLI、测试及诊断路径的合理输出。语言检测存在误判和漏判，按项目规范调整 .githooks/check.py。
+- scripts/verify.py 识别 npm scripts、Gradle Wrapper、Go、Rust、pytest、CMake 和 colcon。没有可执行检查时返回失败。生成的 GitHub Actions 是起点，请根据锁文件、JDK、SDK、测试变体、ROS 或交叉编译环境核对安装步骤。现有工作流受保护。
+- doctor 检查工具、技能、项目文档、实际挂钩文件、依赖目录和 Git 状态。FAIL 返回 1，WARN 默认返回 0，严格模式下 WARN 也返回 1。`--json` 输出 UTF-8 记录数组。体检不替代构建、设备验收或性能测试。
+
+### 选择体检模式
+
+从已核实的套件目录运行 `python -B -X utf8 doctor_release.py doctor --mode kit --strict`。面向已接入项目时增加 `--project-root` 和目标路径。项目与技能的检查均不执行被检查项目中的业务脚本。
+
+| --mode | 核对范围 |
+|---|---|
+| all | 默认综合检查，沿用用户级技能复用及原环境告警 |
+| kit | 当前工具的入口、技能模板、交付范围变更或离线目录清单。候选干净不代表已获准发布 |
+| project | 自包含项目、本地技能、钩子、工具、门禁及已有追溯登记。缺少本地技能时不从用户目录补足 |
+| global | 用户规则、用户技能与 Codex CLI，可配合 --codex-home 核对隔离目录 |
+| ci | 项目文件、Git、工具及集成配置。无需全局技能、本地钩子和 Codex CLI |
+| release | 项目和集成配置，允许复用技能。要求 build.json、非空命令数组、项目内产物模式、已提交的追溯登记与一致版本，并检查 Android 预设包名和证书 SHA-256 格式。仍须独立执行正式构建、签名和审批 |
+
+从已接入且可信的项目根目录执行以下只读检查。详细配置见[治理手册](templates/deploy/GOVERNANCE.md)。
+
+```powershell
+python -B deploy/quality_gate.py --stage staging --impact
+python -B scripts/context_check.py --json
+```
+
+旧项目须核实升级预览中新增的 scripts/context_check.py 与两项技能，按本机登记和原模板逐项合并。用户级和项目级升级相互独立。未升级的门禁不认识新的路径配置，禁止将新策略交给旧工具放行。
+
+## 四、主题和真实界面验收
+
+12 套主题可选 zinc、slate、claude、blue、indigo、violet、teal、emerald、green、amber、orange、rose。普通文本的主色与前景组合按 4.5:1 下限校正，其他颜色组合仍需在目标页面验证。
+
+React Web 示例放在 blocks/，依赖项目提供 React、shadcn/ui、Tailwind CSS、lucide-react 及 @/ 导入别名。按项目约定引入 styles/theme-preset.css。变量为 HSL 通道值，Tailwind 4 在 @theme inline 中用 hsl(var(--primary)) 等映射。Android 要把 theme-preset 和 blocks 中的 Kotlin 文件接入实际源码集，核对 Material 3、Compose 图标、预览及包名。示例按钮和数据需要接入真实业务。
+
+Web 验收需要项目可解析 playwright 和 Chromium。缺依赖时先确认项目允许，再运行 `npm install -D playwright` 和 `npx playwright install chromium`。启动本地服务，按实际地址运行。
+
+```powershell
+node scripts/ui_audit.mjs http://localhost:3000/
+node scripts/ui_audit.mjs http://localhost:3000/ --steps steps.json --out .ui-audit/reference
+node scripts/ui_audit.mjs http://localhost:3000/ --steps steps.json --baseline .ui-audit/reference --out .ui-audit/current
+```
+
+`steps.json` 示例，选择器按实际页面修改。只在受控测试环境触发写操作。
+
+```json
+[
+  {"action":"fill","selector":"#displayName","value":"demo"},
+  {"action":"click","selector":"button[type=submit]"},
+  {"action":"visible","selector":"[role=status]"},
+  {"action":"text","selector":"[role=status]","value":"已保存"}
+]
+```
+
+每次检查 1440×900、768×1024、390×844，分别应用系统配色偏好和根元素 dark 类。报告写入输出目录的 audit-report.json。无步骤时交互标为 not-run。基线逐字节比较 PNG，固定浏览器、字体与数据，动态页面可能误报。通过 --chromium 指定浏览器可执行文件。若应用有独立的主题开关，需确认切换确实生效。请核对六张图及报告，不要将截图、测试数据和日志提交到仓库。
+
+Android 先用 adb devices -l 确认授权设备。默认只拉起已安装的 Activity。仅在获准安装时传 --apk，脚本会执行 adb install -r。
+
+```powershell
+python scripts/android_audit.py --serial SERIAL --activity org.example.patrol/.MainActivity --label landscape-dark
+```
+
+每次在 .ui-audit 下保存独立的拉起记录、截图、AndroidRuntime 日志和报告，不清空设备日志。需要设备支持 logcat -T。请人工切换并恢复深浅色、横竖屏，检查截图是否为目标页面。日志也可能包含同期其他应用的错误。
+
+## 五、多工具同步
+
+```powershell
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets all --dry-run
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --targets all
+python "$Kit\sync_ai_rules.py" --project-root "$Project" --clean --targets cursor --dry-run
+```
+
+默认 Claude Code、Cursor、Trae，all 增加 Windsurf 和 Copilot。Copilot 接收主规则。源文件为 AGENTS.md 和 .agents/skills/*/SKILL.md。技能名请使用 ASCII 字母、数字、短横线或下划线，描述使用单行。清理只处理清单中未手改的目标文件，不递归删除目录。未登记的旧版同步文件默认保留。使用 --force 前务必核对预览。
+
+## 六、升级、恢复和卸载
+
+v5.5.0 提供[项目登记状态诊断](REGISTRATION.md)。维护者可在升级前后核对登记和当前模板。正式 v5.2.4 没有这个选项，请先看管理器 --help。团队新检出目录通常缺少私有清单，不要用该诊断替代项目测试。
+
+- 预览和执行均按最终待写入内容列出 PLAN，每个根目录内同一路径最多一条。没有文件变更时仍需查看 WARN 和 INFO。显式要求备份时，即使没有 PLAN，执行也可以生成快照。
+- 管理器单独执行 `--backup` 按当前登记建立完整快照，保留原清单版本、格式和文件字节。预览中的 INFO 显示快照项数。`--upgrade --backup` 则在升级时扩展快照范围。恢复升级请使用**本次升级输出的快照 ID**，单独备份记录的 after 摘要对应备份时的状态。
+- 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
+- 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
+
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v5.5.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
+- 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
+
+```powershell
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --backup
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --upgrade --dry-run
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --upgrade
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --restore SNAPSHOT_ID --dry-run
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --restore SNAPSHOT_ID
+```
+
+卸载前若启用了本套件门禁，在项目根目录执行 `python scripts/install-git-hooks.py --uninstall`，再运行管理器。已有其他 Git 配置不应移除。
+
+```powershell
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --uninstall --dry-run
+python "$Kit\manage_ai_kit.py" --project-root "$Project" --uninstall
+```
+
+## 七、本地发版
+
+从已有提交的 Git 项目运行。目标版本需高于现有版本，支持 X.Y.Z。日志按上一个已合入的最高版本标签汇总提交。同步 VERSION、CHANGELOG.md 以及已有的 package.json 和 npm 锁文件。Android versionCode、签名、上传和部署由项目发布流程负责。
+
+```powershell
+python "$Kit\doctor_release.py" release --project-root "$Project" --bump patch --tag --dry-run
+python "$Kit\doctor_release.py" release --project-root "$Project" --bump patch --tag
+```
+
+有追溯登记时先核对目标版本。登记与目标版本不同会阻止 --tag 及其预览。可不带 --tag 生成版本变更，人工同步 trace.json，提交后重新集成、审批并依项目流程打标。
+
+指定版本可用 --version 1.2.3 替换 --bump patch。仅 --dry-run 是预览。无 --tag 时直接修改文件，交由你审阅提交。带 --tag 时要求干净工作区，只在本地提交和打标签，不推送。已接入 v5 项目会对更新版本后的提交运行集成门禁，失败时尝试回退。未接入的目录沿用版本记录工具，仅代表本地元数据操作。暂存区有其他变更、版本重复、解析失败或 Git 出错时返回非零。发版中断后先查看 git status、git log -1、git tag --points-at HEAD 和文件差异。不要同时运行其他修改 Git 状态的工具。
+
+## 八、正式构建、实施与交付
+
+先在已初始化且工作区干净的项目根目录执行计划检查。下面演示已配置好测试、构建和审核的 patrol 项目。--prepare 只生成待审表，完成独立审核后再继续。
+
+```powershell
+python deploy/quality_gate.py --stage development
+python deploy/quality_gate.py --stage staging --ready
+python deploy/quality_gate.py --stage staging --version 1.2.3 --run
+python deploy/quality_gate.py --version 1.2.3 --prepare
+# 审核人核对集成报告和原始证据，填写待审表，再输入受控渠道确认的编号与摘要
+$StageId = Read-Host "集成记录 id"
+$StageHash = Read-Host "集成记录 staging_sha256"
+python deploy/quality_gate.py --version 1.2.3 --finalize --staging-id $StageId --staging-sha256 $StageHash
+# 放行方独立核对定稿结果
+$Approval = Read-Host "审批定稿 approval_sha256"
+python deploy/quality_gate.py --version 1.2.3 --run --approval-sha256 $Approval
+python deploy/release_build.py --version 1.2.3 --dry-run
+python deploy/release_build.py --version 1.2.3 --approval-sha256 $Approval
+$Release = '.ai-output/releases/patrol-1.2.3'
+python deploy/deploy.py --env test --release "$Release" --dry-run
+```
+
+上述 test 环境须在 deploy/config/deploy.json 内明确配置 stage 为 staging，事先配置服务健康检查。只有掌握部署授权时才执行以下操作。将报告路径替换为本次成功记录。
+
+```powershell
+python deploy/deploy.py --env test --release "$Release" --apply --confirm test
+python deploy/health_check.py --env test --release "$Release"
+python deploy/delivery.py --type customer --release "$Release" --report .ai-output/reports/实际时间戳.json --dry-run
+```
+
+正式交付需要手册、验收证据和版本记录。离线包还需要依赖和脱敏示例。预览确认后去掉 --dry-run。生产安装需要独立确认的清单摘要；生产验收后可用 acceptance.py 关联客户签收。详见 [放行手册](templates/deploy/GOVERNANCE.md)。
+
+## 九、验证套件自身
+
+需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
+
+在 v5.5.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+
+```powershell
+$env:AI_KIT_HOOK_TEST='1'
+$env:AI_KIT_BROWSER_TEST='1'
+python -B -X utf8 -m unittest discover -s tests -v
+```

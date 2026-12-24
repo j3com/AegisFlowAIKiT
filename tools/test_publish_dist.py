@@ -25,10 +25,18 @@ class Distribution(unittest.TestCase):
         tmp = tempfile.TemporaryDirectory(dir=build)
         self.addCleanup(tmp.cleanup)
         self.root = Path(tmp.name).resolve() / pub.NAME
-        subprocess.run(["git", "-c", "core.hooksPath=NUL", "clone", "--local", "--no-hardlinks",
+        subprocess.run(["git", "-c", "core.hooksPath=NUL", "clone", "--local", "--no-hardlinks", "-n",
                         "--quiet", "-c", "core.autocrlf=false", str(pub.ROOT), str(self.root)], check=True)
-        self.dist = self.root.parent / "dist"
+        # Exercise first publication without checking out historical releases into each fixture.
+        pub.git(self.root, "sparse-checkout", "set", "--no-cone", "/*", "!/dist/")
+        self.dist = self.root / "dist"
         self.approved()
+        # This sparse test repository models the interval before the archive PR.
+        pins = self.root / "tools/candidate.json"
+        data = json.loads(pins.read_text("utf8"))
+        if "published" in data:
+            del data["published"]
+            pins.write_text(json.dumps(data), encoding="utf8")
 
     def invoke(self, script="init_ai_kit", *args, kit=None, blocked=False):
         root = self.root.parent
@@ -206,6 +214,8 @@ class Distribution(unittest.TestCase):
         pub.run(self.root, "verify")
         self.assertFalse((target / ".git").exists())
         self.assertFalse((target / "tools").exists())
+        self.assertFalse((target / "dist").exists())
+        self.assertFalse((self.root.parent / "dist").exists())
         self.assertFalse((target / "TASK_CONTEXT.md").exists())
         for script in ("init_ai_kit.py", "manage_ai_kit.py"):
             subprocess.run([sys.executable, "-B", script, "--help"], cwd=target,
@@ -238,6 +248,30 @@ class Distribution(unittest.TestCase):
             with self.subTest(case=case):
                 self.assertTrue(lc.passed_case(historical, case))
                 self.assertFalse(lc.passed_case(historical+b" ", case))
+
+    def test_archived_source_verification(self):
+        target = pub.run(self.root, "publish")
+        pins = self.root / "tools/candidate.json"
+        data = json.loads(pins.read_text("utf8"))
+        record = target / pub.RECORD
+        data["published"] = {"commit": json.loads(record.read_text("utf8"))["commit"],
+                             "manifest": pub.hashlib.sha256(record.read_bytes()).hexdigest()}
+        pins.write_text(json.dumps(data), encoding="utf8")
+        pub.git(self.root, "commit", "-qm", "test: archive marker", "--", "tools/candidate.json")
+        self.approved()
+        # An archive stored at the current release commit is verifiable after maintenance.
+        # For an existing archive, exercise the real published source in the complete checkout.
+        original = pub.git(self.root, "log", "-1", "--first-parent", "--format=%H", "--", "VERSION").decode().strip()
+        if original == data["published"]["commit"]:
+            pub.run(self.root, "verify")
+        else:
+            with self.assertRaisesRegex(ValueError, "原正式提交"):
+                pub.run(self.root, "verify")
+        with self.assertRaisesRegex(ValueError, "拒绝覆盖"):
+            pub.run(self.root, "publish")
+
+    def test_dist_routes_required(self):
+        self.check_omissions((79, 80))
 
     def test_user_docs_route_omission(self):
         self.check_omissions(range(75, 79))
@@ -303,6 +337,40 @@ class Distribution(unittest.TestCase):
         (target / "VERSION").unlink()
         with self.assertRaisesRegex(ValueError, "缺少"):
             pub.run(self.root, "verify")
+
+
+class ArchiveChecks(unittest.TestCase):
+    def test_history_and_modes(self):
+        import check_dist
+        version = "7.3.4"
+        folder = pub.ROOT / "dist" / (pub.NAME + "-v" + version)
+        original = json.loads((folder / pub.RECORD).read_text("utf8"))["commit"]
+        tracked = check_dist.tree(pub.ROOT, "HEAD", "dist/" + folder.name)
+        entries = {path.split("/", 2)[2]: pair for path, pair in tracked.items()}
+        check_dist.compare(pub.ROOT, folder, version, original, entries)
+        for override in ({"VERSION": ("100755", entries["VERSION"][1])},
+                         {"VERSION": ("100644", "0" * 40)}, {"unexpected": entries["VERSION"]}):
+            with self.subTest(change=override), self.assertRaises(ValueError):
+                check_dist.compare(pub.ROOT, folder, version, original, {**entries, **override})
+
+    def test_manifest_drift(self):
+        import check_dist
+        import shutil
+        version = "7.3.4"
+        folder = pub.ROOT / "dist" / (pub.NAME + "-v" + version)
+        original = json.loads((folder / pub.RECORD).read_text("utf8"))["commit"]
+        tracked = check_dist.tree(pub.ROOT, "HEAD", "dist/" + folder.name)
+        entries = {path.split("/", 2)[2]: pair for path, pair in tracked.items()}
+        with tempfile.TemporaryDirectory() as tmp:
+            copy = Path(tmp) / folder.name
+            shutil.copytree(folder, copy)
+            manifest = copy / pub.RECORD
+            manifest.write_bytes(manifest.read_bytes() + b" ")
+            with self.assertRaisesRegex(ValueError, "检出内容"):
+                check_dist.compare(pub.ROOT, copy, version, original, entries)
+            entries[pub.RECORD] = ("100644", pub.git(pub.ROOT, "hash-object", "--no-filters", str(manifest)).decode().strip())
+            with self.assertRaisesRegex(ValueError, "清单"):
+                check_dist.compare(pub.ROOT, copy, version, original, entries)
 
 
 if __name__ == "__main__":

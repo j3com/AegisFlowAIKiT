@@ -1,0 +1,215 @@
+{
+  "android": {
+    "commands": [
+      [
+        "./gradlew",
+        ":app:assembleRelease",
+        ":app:bundleRelease",
+        "--rerun-tasks"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "app/build/outputs/apk/release/*.apk"
+      },
+      {
+        "pattern": "app/build/outputs/bundle/release/*.aab"
+      }
+    ]
+  },
+  "web": {
+    "commands": [
+      [
+        "npm",
+        "run",
+        "build"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "dist"
+      }
+    ]
+  },
+  "python": {
+    "commands": [
+      [
+        "{python}",
+        "-m",
+        "build",
+        "--wheel"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "dist/*.whl"
+      }
+    ]
+  },
+  "maven": {
+    "commands": [
+      [
+        "mvn",
+        "package"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "target/*.jar"
+      }
+    ]
+  },
+  "gradle": {
+    "commands": [
+      [
+        "./gradlew",
+        "build",
+        "--rerun-tasks"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "build/libs/*.jar"
+      }
+    ]
+  },
+  "dotnet": {
+    "commands": [
+      [
+        "dotnet",
+        "publish",
+        "-c",
+        "Release",
+        "-o",
+        "build/publish"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "build/publish"
+      }
+    ]
+  },
+  "cmake": {
+    "commands": [
+      [
+        "cmake",
+        "-S",
+        ".",
+        "-B",
+        "build",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ],
+      [
+        "cmake",
+        "--build",
+        "build",
+        "--config",
+        "Release"
+      ],
+      [
+        "cmake",
+        "--install",
+        "build",
+        "--config",
+        "Release",
+        "--prefix",
+        "build/install"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "build/install"
+      }
+    ]
+  },
+  "ros2": {
+    "commands": [
+      [
+        "colcon",
+        "build",
+        "--merge-install",
+        "--cmake-args",
+        "-DCMAKE_BUILD_TYPE=Release"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "install"
+      }
+    ]
+  },
+  "embedded": {
+    "commands": [
+      [
+        "cmake",
+        "--build",
+        "build",
+        "--config",
+        "Release"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "build/*.bin"
+      }
+    ]
+  },
+  "docker": {
+    "commands": [
+      [
+        "docker",
+        "build",
+        "-t",
+        "ai-kit-product:release",
+        "."
+      ],
+      [
+        "docker",
+        "save",
+        "-o",
+        "image.tar",
+        "ai-kit-product:release"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "image.tar"
+      }
+    ]
+  },
+  "go": {
+    "commands": [
+      [
+        "go",
+        "build",
+        "-o",
+        "build/app",
+        "."
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "build/app"
+      }
+    ]
+  },
+  "rust": {
+    "commands": [
+      [
+        "cargo",
+        "build",
+        "--release"
+      ]
+    ],
+    "artifacts": [
+      {
+        "pattern": "target/release/app"
+      }
+    ]
+  },
+  "custom": {
+    "commands": [],
+    "artifacts": []
+  }
+}

@@ -69,6 +69,8 @@ jobs:
                                   "chromium", "--only-shell"], check=True)
       - name: Exercise merge verification in local repositories
         run: python -B -X utf8 tools/test_merge_guard.py
+      - name: Check versioned distribution history
+        run: python -B -X utf8 tools/check_dist.py
       - name: Check release file list
         run: python -B -X utf8 tools/publish_dist.py --dry-run
       - name: Verify source guards and distribution

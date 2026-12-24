@@ -1,0 +1,59 @@
+from common.environment import VERSION, options, run
+from common.governance import installed
+from common.kit import component, distribute, project, scoped_plans, warn_global_default, warn_handoff
+from common.git_ops import git
+
+
+def main(args):
+    if args.registration:
+        from common.registration import registration
+        return registration(args)
+    rows = []
+    for scope, plan in scoped_plans(args, writing=args.upgrade or args.uninstall):
+        root = plan.root
+        if args.skills:
+            catalog = installed(root/(".agents/skills" if scope == "project" else "skills"))
+            for name, paths in catalog.items():
+                plan.log("WARN" if len(paths) > 1 else "INFO", name + " " + ", ".join(map(str, paths)))
+            if not catalog:
+                plan.log("INFO", "未发现可识别技能")
+            rows.extend(plan.rows)
+            continue
+        if args.restore:
+            rows.extend(plan.restore(args.restore))
+            continue
+        if not plan.initial:
+            raise ValueError(f"{root} 无登记记录。v4.1 请先按原配置运行 v{VERSION} 安装器")
+        if args.upgrade:
+            if scope == "global":
+                warn_global_default(plan)
+            assets = project(plan, **plan.config["project"]) if "project" in plan.config else None
+            for name in sorted(plan.config.get("components", [])):
+                component(plan, scope, name)
+            if plan.config.get("targets"):
+                distribute(plan, plan.config["targets"])
+            if scope == "project" and assets is not None:
+                warn_handoff(plan, assets)
+        elif args.uninstall:
+            if ".githooks/pre-commit" in plan.files and (root / ".git").exists():
+                result = git(root, "config", "--local", "--get", "core.hooksPath", allowed=(0, 1))
+                if result == ".githooks":
+                    raise ValueError("请先在项目根目录运行 python scripts/install-git-hooks.py --uninstall")
+            plan.remove()
+            plan.config.clear()
+        rows.extend(plan.apply(update_manifest=args.upgrade or args.uninstall))
+    return rows
+
+
+if __name__ == "__main__":
+    parser = options("按清单维护已安装的 AI Kit", "project")
+    group = parser.add_mutually_exclusive_group()
+    group.add_argument("--registration", action="store_true", help="只读核对项目登记与关键门禁模板")
+    group.add_argument("--skills", action="store_true")
+    group.add_argument("--upgrade", action="store_true")
+    group.add_argument("--uninstall", action="store_true")
+    group.add_argument("--restore", metavar="ID")
+    args = parser.parse_args()
+    if not any((args.registration, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
+        parser.error("请选择 --registration、--skills、--backup、--restore ID、--upgrade 或 --uninstall")
+    raise SystemExit(run(parser, main))
