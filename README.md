@@ -40,6 +40,8 @@ python -B -X utf8 manage_ai_kit.py --scope project --project-root "~/AegisFlow-d
 
 ## 按需查阅
 
+[精细计时与读取计划](README_AI_KIT.md#v740-计量和读取计划迁移)说明如何核算失败成本，以及为什么本次需要完整阅读。
+
 - [登记差异与退出码](REGISTRATION.md) · [配置测试和必测项](专项验证配置.md)
 - [路线、交接和效率计量](templates/LIFECYCLE.md) · [多工具同步](README_AI_KIT.md#五多工具同步)
 - [生产放行](templates/deploy/GOVERNANCE.md) · [现场实施与恢复](templates/deploy/README_DEPLOY.md)

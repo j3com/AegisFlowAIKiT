@@ -1,14 +1,7 @@
 {
-  "version": "7.3.6",
-  "baseline": "7.3.5",
-  "release": "ed14624a26af1ff0a31ef4bd6826e7e4dc9d615d",
-  "maintenance": "ad8c84252828fc80409d64f9f142ad4503ac6aed",
-  "feedback": "40938a5444ae3ee431869b673839f0b4ead10ebaf8ed1d3af8ec9c6d9cfea5b4",
-  "published": {
-    "commit": "0ba0f0a46b666e3c7555fc8c630d1b7faa40fda4",
-    "head": "849cac69388086f3e7826a116a8573c84d319bb5",
-    "tree": "c52c2b88180c900660a226cb206f466815fdf7c5",
-    "evidence": "a0ca28715efed4e58f56048449a9b9a4c98c1f98a6e21f89ffcfa3022f512efb",
-    "manifest": "b19f7de2fafbeae06029ab7ca58268a35ea2caa5495d8136ac0e6bb9d8c1ce94"
-  }
+  "version": "7.4.0",
+  "baseline": "7.3.6",
+  "release": "0ba0f0a46b666e3c7555fc8c630d1b7faa40fda4",
+  "maintenance": "d1914dc9f2bd310a5ad65b20954b9f76ff56a55e",
+  "feedback": "d363f4b6f4dd8f1214754177acfdfb8b33d9c61013495506c1858d5c178a8a54"
 }

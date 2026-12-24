@@ -15,3 +15,5 @@ v7.3 起，核对退役、在线回退或 Python 离线清单前先确认脚本�
 v7.3.2 起，先核对严格交接和 status。read-plan 自动保留当前索引行直接链接的 docs/tasks 本地 Markdown 卡和目录规则，额外审批、间接引用及其他必读资料仍列入 required。异常先修复。仅缺阶段声明或阻塞且有恢复条件时只完整读取，不代表获准执行。检查器和计划器成套升级后丢弃旧指纹。
 
 多份审批原件见 LIFECYCLE.md 同名示例。用项目独立清单逐项核对 required 和返回的 read，勿将必读项放入 optional。full 也可能漏掉未声明的原件。缺项先停下补齐并重新全读，逐份核实原件与授权，保留全部门禁。
+
+v7.4 起，短任务在所有已执行点记录 elapsed_ms，保留 minutes，用 study --require-elapsed-ms 核对失败和单侧成本。配对差与全部观测分开。read-plan 看 reason 和 deferred_files、deferred_chars，字符差不作 Token 收益。不得为复用而省略必读、虚报同会话或降低风险。
