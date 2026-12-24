@@ -11,6 +11,22 @@ from templates.lifecycle import gate, load, need, proof, sha, text, version
 from tools.publish_dist import snapshot
 
 
+def publication_base(root, pins, candidate):
+    maintenance = pins["maintenance"]
+    if pins["version"] != "7.3.5":
+        return maintenance
+    # PR #28 carried both the previous release handoff and this candidate.
+    # Require the exact two single-parent steps in addition to the merge parents.
+    base = pins["release"]
+    trace = load(root, "docs/verification/KIT-735-merge-trace.json")
+    need(trace == dict(vcs="git", version="7.3.5", base=base, check=True)
+         and trace["check"] is True
+         and git(root, "show", "-s", "--format=%P", maintenance) == base
+         and git(root, "show", "-s", "--format=%P", candidate) == maintenance,
+         "publication_chain")
+    return base
+
+
 def verify_publication(root, pins, head):
     published = pins["published"]
     need(isinstance(published, dict) and set(published) == {
@@ -19,7 +35,7 @@ def verify_publication(root, pins, head):
     need(all(re.fullmatch(r"[a-f0-9]{40}", oid) for oid in (commit, candidate, tree))
          and all(re.fullmatch(r"[a-f0-9]{64}", published[k]) for k in ("manifest", "evidence")),
          "publication_ids")
-    base = pins["maintenance"]
+    base = publication_base(root, pins, candidate)
     need(git(root, "show", "-s", "--format=%P", commit) == base + " " + candidate,
          "publication_parents")
     git(root, "merge-base", "--is-ancestor", base, candidate)

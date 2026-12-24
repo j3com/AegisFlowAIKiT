@@ -1,0 +1,128 @@
+"""Check the commands readers copy and the documentation included in a distribution."""
+import json
+from pathlib import Path
+import re
+import shlex
+import subprocess
+import sys
+import unittest
+
+from kit_sandbox import workspace
+
+ROOT = Path(__file__).resolve().parents[1]
+
+
+def text(name):
+    return (ROOT / name).read_text(encoding="utf-8")
+
+
+def prose(body):
+    return re.sub(r"(?ms)^```[^\n]*\n.*?^```[ \t]*$", "", body)
+
+
+def commands(body):
+    return [shlex.split(line) for line in body.splitlines() if line.startswith("python ")]
+
+
+class UserDocs(unittest.TestCase):
+    def test_quick_start(self):
+        sandbox = workspace(self)
+        kit = sandbox / "kit"
+        kit.mkdir()
+        target = sandbox / "demo"
+        prefix = ["python", "-B", "-X", "utf8"]
+        doctor, preview, registration = commands(text("README.md"))
+        self.assertEqual(doctor, prefix + ["doctor_release.py", "doctor", "--mode", "kit", "--strict"])
+        self.assertEqual(preview, prefix + [
+            "init_ai_kit.py", "--project-root", "../demo", "--stack", "general",
+            "--governance", "standard", "--skill-policy", "local", "--all", "--backup", "--dry-run"])
+        self.assertEqual(registration, prefix + [
+            "manage_ai_kit.py", "--scope", "project", "--project-root", "../demo", "--registration"])
+
+        def invoke(cmd):
+            return json.loads(subprocess.check_output(
+                [sys.executable, *cmd[1:4], ROOT / cmd[4], *cmd[5:], "--json"], cwd=kit, timeout=60))
+
+        self.assertTrue(any(r["status"] == "PLAN" for r in invoke(preview)))
+        self.assertFalse(target.exists())
+        invoke(preview[:-1])
+        result = invoke(registration)[0]
+        self.assertEqual((result["status"], result["covered"], result["required"]), ("PASS", 15, 15))
+        self.assertTrue((target / "TASK_CONTEXT.md").is_file())
+        self.assertFalse((sandbox / "home").exists())
+
+        section = text("README_AI_KIT.md").split("### 完成第一个任务\n", 1)[1].split("\n### ", 1)[0]
+        expected = ["scripts/context_check.py --strict --json",
+                    "scripts/lifecycle.py brief --budget 1200",
+                    "scripts/lifecycle.py status --require-contracts", "scripts/verify.py --list"]
+        steps = commands(section)
+        self.assertEqual(steps, [prefix + step.split() for step in expected])
+        for cmd in steps:
+            subprocess.run([sys.executable, *cmd[1:]], cwd=target, check=True,
+                           stdout=subprocess.PIPE, timeout=60)
+
+    def test_setup_preview(self):
+        guide = text("README_AI_KIT.md")
+        section = guide.split("## 一、快速接入\n", 1)[1].split("## 二、", 1)[0]
+        examples = [line.split() for line in section.splitlines()
+                    if line.startswith("python ") and "init_ai_kit.py" in line]
+        self.assertCountEqual([cmd[cmd.index("--stack") + 1] for cmd in examples],
+                              ["android", "web", "backend", "embedded"])
+        for cmd in examples:
+            self.assertTrue({"--project-root", "--backup", "--dry-run"} <= set(cmd))
+            self.assertNotIn("--force", cmd)
+        section = guide.split("## 六、升级、恢复和卸载\n", 1)[1].split("## 七、", 1)[0]
+        for action in ("--upgrade", "--restore", "--uninstall"):
+            lines = [line.split() for line in section.splitlines()
+                     if line.startswith("python ") and action in line.split()]
+            self.assertTrue(lines, action)
+            for cmd in lines:
+                self.assertIn("--dry-run", cmd)
+                self.assertNotIn("--force", cmd)
+                if action == "--upgrade":
+                    self.assertIn("--backup", cmd)
+
+    def test_distribution_layout(self):
+        handoff = text("README_AI_KIT.md")
+        self.assertIn("AegisFlowAIKiT/dist/AegisFlowAIKiT-v7.3.5", handoff)
+        self.assertNotIn("从同级 dist", handoff)
+        self.assertIn("tools/check_dist.py", handoff)
+
+    def test_distribution_history(self):
+        notes = text("版本说明.md")
+        self.assertIn("| v7.3.5 |", notes)
+        self.assertIn("dist/", notes)
+        self.assertIn("v7.3.5 版本目录迁移", text("README_AI_KIT.md"))
+
+    def test_version_history(self):
+        notes = text("版本说明.md")
+        table = notes.split("## 版本能力演进\n", 1)[1].split("\n## ", 1)[0]
+        versions = re.findall(r"^\| v(\d+\.\d+\.\d+) \| [^|\n]*\S \|$", table, re.M)
+        self.assertEqual(versions[0], text("VERSION").strip())
+        self.assertEqual(versions, sorted(set(versions), key=lambda v: tuple(map(int, v.split("."))),
+                                          reverse=True))
+        self.assertEqual(versions[versions.index("7.3.3"):],
+                         "7.3.3 7.3.2 7.3.1 7.3.0 7.2.1 7.2.0 7.0.0 6.0.1 6.0.0 "
+                         "5.5.0 5.4.1 5.4.0 5.3.1 5.3.0 5.2.4".split())
+        self.assertIn("版本说明.md#版本能力演进", text("README.md"))
+
+    def test_guide_links(self):
+        docs = {"README.md", "README_AI_KIT.md", "REGISTRATION.md", "专项验证配置.md",
+                "版本说明.md", "templates/LIFECYCLE.md", "templates/deploy/GOVERNANCE.md",
+                "templates/deploy/README_DEPLOY.md"}
+        for name in sorted(docs):
+            body = text(name)
+            self.assertEqual(body.count("```") % 2, 0, name)
+            for ref in re.findall(r"\]\(([^)]+)\)", prose(body)):
+                if ref.startswith(("https://", "mailto:")):
+                    continue
+                with self.subTest(page=name, link=ref):
+                    filename, _, anchor = ref.partition("#")
+                    page = ROOT / name
+                    dest = (page.parent / filename).resolve() if filename else page
+                    self.assertIn(dest.relative_to(ROOT).as_posix(), docs | {"LICENSE", "ROADMAP.md"})
+                    self.assertTrue(dest.is_file())
+                    if anchor:
+                        headings = re.findall(r"^#+ (.*)$", prose(dest.read_text(encoding="utf-8")), re.M)
+                        self.assertIn(anchor, [re.sub(r"[^\w -]", "", h.strip().lower()).replace(" ", "-")
+                                               for h in headings])
