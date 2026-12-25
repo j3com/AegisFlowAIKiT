@@ -16,7 +16,8 @@
 │       ├── AegisFlowAIKiT-v7.3.4/  历史发布目录
 │       ├── AegisFlowAIKiT-v7.3.5/  历史发布目录
 │       ├── AegisFlowAIKiT-v7.3.6/  历史发布目录
-│       ├── AegisFlowAIKiT-v7.4.0/  当前正式发布目录
+│       ├── AegisFlowAIKiT-v7.4.0/  历史发布目录
+│       ├── AegisFlowAIKiT-v7.4.1/  当前正式发布目录
 │       └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```

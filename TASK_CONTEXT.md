@@ -146,6 +146,8 @@
 
 - [x] KIT-741 [候选实施](docs/archive/KIT-741.md)和[新增专项](docs/verification/KIT-741-after.md)完成，[独立审查](docs/verification/KIT-741-review.md)通过。未新增依赖或持久变量。
 
+- [x] KIT-741B 完成双平台托管验证，KIT-741C 完成[源码发布](docs/verification/BASELINE-7.4.1.md)及归档准备。正式提交为 563970b。
+
 ## 唯一下一步
 
-- [ ] KIT-741B 按[任务卡](docs/tasks/KIT-741B.md)核对独立审查、本地验证及托管范围。
+- [ ] KIT-741D 归档合入后按[步骤](docs/archive/KIT-741-archive.md)复核正式清单、项目内历史和维护追溯。

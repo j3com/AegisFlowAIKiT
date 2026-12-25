@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-741B 候选复核与托管范围 | 待复核 | [任务卡](docs/tasks/KIT-741B.md) |
+| KIT-741D 发布后复核 | 待复核 | [步骤](docs/archive/KIT-741-archive.md) |
+| KIT-741C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.4.1.md) |
+| KIT-741B 托管复核 | 已完成 | [证据](docs/verification/BASELINE-7.4.1.md) |
 | KIT-741 计时口径 | 已完成 | [任务范围](docs/archive/KIT-741.md) |
 | KIT-740D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-740-archive.md) |
 | KIT-740C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.4.0.md) |
