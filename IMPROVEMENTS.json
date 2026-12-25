@@ -580,7 +580,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-89",
     "symptom": "不同任务中明确标注的机器时间和人员工时仍会合计",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-741-before.md",
       "sha256": "30e7a63cd741cccd105b20df309eb0c76d671ae5db2fa7b45d7f3c84566976a6"
@@ -592,6 +592,11 @@
     "after": {
       "file": "docs/verification/KIT-741-after.md",
       "sha256": "f2a4a2327e3f59e753fde7cdf173ffe1131cb9f70beac3174b13c201b8948d36"
+    },
+    "reviewer": "review741_spec + review741_standards",
+    "review": {
+      "file": "docs/verification/KIT-741-review.md",
+      "sha256": "1b416b1f68dbfbcc64a85d800ecdd2b86832260dbd2bfd2448b0e78af4aa2d8a"
     }
   }
 ]

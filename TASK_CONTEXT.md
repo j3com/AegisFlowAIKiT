@@ -144,7 +144,7 @@
 
 - [x] KIT-740D 已按[步骤](docs/archive/KIT-740-archive.md)复核归档 f36581b。
 
-- [x] KIT-741 [候选实施](docs/archive/KIT-741.md)和[新增专项](docs/verification/KIT-741-after.md)完成，反馈待独立复审。未新增依赖或持久变量。
+- [x] KIT-741 [候选实施](docs/archive/KIT-741.md)和[新增专项](docs/verification/KIT-741-after.md)完成，[独立审查](docs/verification/KIT-741-review.md)通过。未新增依赖或持久变量。
 
 ## 唯一下一步
 
