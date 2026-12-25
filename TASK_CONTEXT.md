@@ -142,6 +142,10 @@
 - [x] KIT-740 [候选实施](docs/archive/KIT-740.md)及[独立审查](docs/verification/KIT-740-review.md)完成。
 - [x] KIT-740B 完成双平台托管验证，KIT-740C 完成[源码发布](docs/verification/BASELINE-7.4.0.md)和归档准备。发布依据为 6788aff。未新增依赖或持久变量。
 
+- [x] KIT-740D 已按[步骤](docs/archive/KIT-740-archive.md)复核归档 f36581b。
+
+- [x] KIT-741 [候选实施](docs/archive/KIT-741.md)和[新增专项](docs/verification/KIT-741-after.md)完成，[独立审查](docs/verification/KIT-741-review.md)通过。未新增依赖或持久变量。
+
 ## 唯一下一步
 
-- [ ] KIT-740D 归档合入后按[步骤](docs/archive/KIT-740-archive.md)复核正式清单、项目内历史和维护追溯。
+- [ ] KIT-741B 按[任务卡](docs/tasks/KIT-741B.md)核对独立审查、本地验证及托管范围。

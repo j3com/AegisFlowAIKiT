@@ -373,6 +373,19 @@ def counters(point, keys):
     return counts
 
 
+def time_basis(data, required):
+    """Use one declared basis for every observation, including excluded work."""
+    declared = "time_basis" in data
+    need(declared or not required, "time_basis_required")
+    basis = data.get("time_basis")
+    need(not declared or basis in ("machine", "human"), "time_basis")
+    for row in data["samples"]:
+        for item in (row, row["before"], row["after"]):
+            if item is not None and "time_basis" in item:
+                need(declared and item["time_basis"] == basis, "time_basis")
+    return {"time_basis": basis} if declared else {}
+
+
 def timed_batch(samples, required):
     # Include failed and unpaired observations, even if the first timed point comes last.
     timed = any("elapsed_ms" in row[side] for row in samples
@@ -388,15 +401,16 @@ def add_seconds(counts):
         counts["elapsed_seconds"] = counts["elapsed_ms"] / 1000
 
 
-def metrics(data, *, require_elapsed=False):
+def metrics(data, *, require_elapsed=False, require_time_basis=False):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
     source = data.get("source", "unspecified")
     need(source in ("unspecified", "synthetic", "measured"), "sample_source")
     need(isinstance(samples, list), "sample_format")
+    basis = time_basis(data, require_time_basis)
     timed = timed_batch(samples, require_elapsed)
     if not samples:
-        return dict(samples=0, source="unknown", before=None, after=None, saved=None)
+        return dict(samples=0, source="unknown", before=None, after=None, saved=None, **basis)
 
     tasks = set()
     keys = ["input_tokens", "output_tokens", "minutes", "reads"]
@@ -431,15 +445,16 @@ def metrics(data, *, require_elapsed=False):
     saved = {k:totals["before"][k]-totals["after"][k] for k in totals["before"]}
     for counts in (*totals.values(), saved):
         add_seconds(counts)
-    return dict(samples=len(samples), source=source, **totals, saved=saved)
+    return dict(samples=len(samples), source=source, **totals, saved=saved, **basis)
 
 
-def study(data, *, require_elapsed=False):
+def study(data, *, require_elapsed=False, require_time_basis=False):
     """Report all observed work separately from comparable successful pairs."""
     from statistics import median
     cohort, source, samples = data["cohort"], data["source"], data["samples"]
     need(cohort in ("kit", "project") and source in ("measured", "synthetic"), "study_scope")
     need(isinstance(samples, list), "sample_format")
+    basis = time_basis(data, require_time_basis)
     sides = ("before", "after")
     keys = ("input_tokens", "output_tokens", "minutes", "reads", "cached_input_tokens", "rework")
     if timed_batch(samples, require_elapsed):
@@ -472,7 +487,7 @@ def study(data, *, require_elapsed=False):
             unpaired += 1
         elif all(sample[k]["passed"] for k in sides):
             pairs.append(sample)
-            deltas.append(metrics(dict(source=source, samples=[sample]))["saved"])
+            deltas.append(metrics(dict(source=source, samples=[sample], **basis))["saved"])
     for counts in observed.values():
         add_seconds(counts)
     middle = None
@@ -481,7 +496,7 @@ def study(data, *, require_elapsed=False):
         add_seconds(middle)
     return dict(cohort=cohort, source=source if samples else "unknown", included=len(pairs),
                 excluded=len(samples)-len(pairs), unpaired=unpaired, failed=failed, observed=observed,
-                paired=metrics(dict(source=source, samples=pairs)), median_saved=middle,
+                paired=metrics(dict(source=source, samples=pairs, **basis)), median_saved=middle, **basis,
                 benefit="unknown" if source != "measured" or not pairs or len(pairs) != len(samples)
                 else "review_required")
 
@@ -691,6 +706,8 @@ def main():
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input", default="LIFECYCLE.json")
     parser.add_argument("--release")
+    parser.add_argument("--require-time-basis", action="store_true",
+                        help="metrics/study: require time_basis (machine or human) on the batch")
     parser.add_argument("--require-elapsed-ms", action="store_true",
                         help="metrics/study: require millisecond timing for all observed points")
     parser.add_argument("--require-contracts", action="store_true",
@@ -706,6 +723,7 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     cmd = args.command
+    need(not args.require_time_basis or cmd in ("metrics", "study"), "time_basis_option")
     need(not args.require_elapsed_ms or cmd in ("metrics", "study"), "elapsed_option")
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
@@ -722,13 +740,13 @@ def main():
         return propose(root, load(root, args.input))
     if cmd == "exchange":
         return exchange(root, load(root, args.input))
-    if cmd == "study":
-        return study(load(root, args.input), require_elapsed=args.require_elapsed_ms)
+    if cmd in ("metrics", "study"):
+        measure = metrics if cmd == "metrics" else study
+        return measure(load(root, args.input), require_elapsed=args.require_elapsed_ms,
+                       require_time_basis=args.require_time_basis)
     if cmd == "read-plan":
         budget = READ_PLAN_BUDGET if args.budget is None else args.budget
         return read_plan(root, load(root, args.input), budget)
-    if cmd == "metrics":
-        return metrics(load(root, args.input), require_elapsed=args.require_elapsed_ms)
     if cmd == "brief":
         return brief(root, args.task, 1800 if args.budget is None else args.budget, args.since)
     if cmd != "check" or args.require_contracts:

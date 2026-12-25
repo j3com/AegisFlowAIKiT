@@ -1161,6 +1161,90 @@ class Lifecycle(unittest.TestCase):
             self.assertEqual(run(cmd, dict(batch, samples=[]), 1)["reason"], "elapsed_required")
         self.assertEqual(run("brief", batch, 1)["reason"], "elapsed_option")
 
+    def test_time_basis_metrics(self):
+        rows = [self.timed_pair(), self.timed_pair("B")]
+        for side in ("before", "after"):
+            rows[1][side]["scope"] = "other-task"
+        batch = dict(samples=rows, source="synthetic", cohort="kit")
+        old = lc.metrics(batch)
+        self.assertNotIn("time_basis", old)
+        for basis in ("machine", "human"):
+            rows[0]["before"]["time_basis"] = rows[1]["time_basis"] = basis
+            data = dict(batch, time_basis=basis)
+            self.assertEqual(lc.metrics(data), dict(old, time_basis=basis))
+            report = lc.study(data, require_time_basis=True)
+            self.assertEqual(report["time_basis"], basis)
+            self.assertEqual(report["paired"], lc.metrics(data))
+            self.assertEqual(report["median_saved"]["elapsed_ms"], 500)
+        rows[1]["time_basis"] = "machine"
+        for command in (lc.metrics, lc.study):
+            with self.assertRaisesRegex(ValueError, "time_basis"):
+                command(data)
+
+    def test_time_basis_study(self):
+        for side, other in (("after", "before"), ("before", "after")):
+            for single in (True, False):
+                row = self.timed_pair("B")
+                if single:
+                    row[other] = None
+                else:
+                    row[side]["passed"] = False
+                row[side]["time_basis"] = "human"
+                data = dict(cohort="project", source="synthetic", time_basis="human", samples=[row])
+                report = lc.study(data)
+                self.assertEqual(report["paired"]["time_basis"], "human")
+                self.assertEqual(report["observed"][side]["elapsed_ms"], row[side]["elapsed_ms"])
+                self.assertIsNone(report["paired"]["saved"])
+                self.assertEqual(report["benefit"], "unknown")
+                data["samples"].insert(0, self.timed_pair())
+                row[side]["time_basis"] = "machine"
+                with self.assertRaisesRegex(ValueError, "time_basis"):
+                    lc.study(data)
+
+    def test_time_basis_invalid(self):
+        for cmd in (lc.metrics, lc.study):
+            for value in (None, True, 0, [], {}, "", " human", "MACHINE", "other", "machine"):
+                for level in ("batch", "task", "before", "after"):
+                    row = self.timed_pair()
+                    for side in ("before", "after"):
+                        del row[side]["elapsed_ms"]
+                    batch = dict(source="synthetic", cohort="kit", samples=[row])
+                    node = {"batch": batch, "task": row, "before": row["before"], "after": row["after"]}[level]
+                    node["time_basis"] = value
+                    if level != "batch":
+                        with self.assertRaisesRegex(ValueError, "time_basis"):
+                            cmd(batch)
+                        batch["time_basis"] = "human"
+                    elif value == "machine":
+                        self.assertEqual(cmd(batch)["time_basis"], value)
+                        continue
+                    with self.assertRaisesRegex(ValueError, "time_basis"):
+                        cmd(batch)
+
+    def test_time_basis_cli(self):
+        def run(cmd, data, *flags, code=0):
+            self.write("input.json", data)
+            args = [sys.executable, "-B", str(KIT/"templates/lifecycle.py"), cmd,
+                    "--input", "input.json", *flags]
+            result = subprocess.run(args, cwd=self.root, capture_output=True, timeout=20)
+            self.assertEqual(result.returncode, code, result.stderr)
+            return json.loads(result.stdout)
+        strict = "--require-time-basis"
+        ms = "--require-elapsed-ms"
+        legacy = dict(source="synthetic", cohort="kit", samples=[self.timed_pair()])
+        for cmd in ("study", "metrics"):
+            self.assertNotIn("time_basis", json.dumps(run(cmd, legacy)))
+            self.assertEqual(run(cmd, legacy, strict, code=1)["reason"], "time_basis_required")
+            data = dict(legacy, time_basis="human")
+            self.assertEqual(run(cmd, data, strict, ms)["time_basis"], "human")
+            empty = dict(data, samples=[])
+            self.assertEqual(run(cmd, empty, strict)["source"], "unknown")
+            self.assertEqual(run(cmd, empty, strict, ms, code=1)["reason"], "elapsed_required")
+            row = self.timed_pair()
+            row["after"]["time_basis"] = "machine"
+            self.assertEqual(run(cmd, dict(data, samples=[row]), code=1)["reason"], "time_basis")
+        self.assertEqual(run("brief", legacy, strict, code=1)["reason"], "time_basis_option")
+
     def test_read_plan_counts(self):
         req = self.reading_request()
         self.write("history.md", "历史\n")
