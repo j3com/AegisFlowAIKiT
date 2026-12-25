@@ -40,6 +40,8 @@ python -B -X utf8 manage_ai_kit.py --scope project --project-root "~/AegisFlow-d
 
 ## 按需查阅
 
+[计时口径](README_AI_KIT.md#v741-计时口径迁移)说明如何分开核算机器耗时和人员工时，避免合计时混用两类记录。
+
 [精细计时与读取计划](README_AI_KIT.md#v740-计量和读取计划迁移)说明如何核算失败成本，以及为什么本次需要完整阅读。
 
 - [登记差异与退出码](REGISTRATION.md) · [配置测试和必测项](专项验证配置.md)

@@ -94,3 +94,7 @@
 |7.4.0|REQ-86|KIT-740|verified|精细耗时可显式要求，旧批次默认兼容|templates/lifecycle.py|TEST-86|tests/test_lifecycle.py#test_elapsed_cli|
 |7.4.0|REQ-87|KIT-740|verified|可选材料去重并分别统计推迟读取的文件与字符|templates/lifecycle.py|TEST-87|tests/test_lifecycle.py#test_read_plan_counts|
 |7.4.0|REQ-88|KIT-740|verified|说明复用或完整读取的原因且不放宽门禁|templates/lifecycle.py|TEST-88|tests/test_lifecycle.py#test_read_plan_reasons|
+|7.4.1|REQ-89|KIT-741|verified|批次计时口径继承并拒绝显式冲突|templates/lifecycle.py|TEST-89|tests/test_lifecycle.py#test_time_basis_metrics|
+|7.4.1|REQ-90|KIT-741|verified|校验失败及缺侧观测并保留配对口径|templates/lifecycle.py|TEST-90|tests/test_lifecycle.py#test_time_basis_study|
+|7.4.1|REQ-91|KIT-741|verified|拒绝非法或仅嵌套声明并兼容旧输入|templates/lifecycle.py|TEST-91|tests/test_lifecycle.py#test_time_basis_invalid|
+|7.4.1|REQ-92|KIT-741|verified|显式要求时间口径且与毫秒开关独立|templates/lifecycle.py|TEST-92|tests/test_lifecycle.py#test_time_basis_cli|

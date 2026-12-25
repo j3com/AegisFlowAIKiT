@@ -154,6 +154,21 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 
 **read-plan** 输入示例为 {"files":["src/api.py"],"required":["docs/spec.md"],"optional":["docs/old-notes.md"],"risk":"L2"}。明确列全变动文件、任务额外必读及可选文本。根规范、上下文、任务索引、交接、路线、适用子目录规则、映射实现和测试始终保留。即使映射失效，也须读取直接匹配行的两端和适用规则。cases 仅列有效用例。缺失、越界、无法按 UTF-8 解码或含 NUL 时返回失败，须先核实材料。首次返回 full。同一会话已读完整资料且仍持有原文时，附 same_session=true 和 since 为上次 fingerprint。规则、内容、关联路线、清单或风险变化，映射失效、摘要截断及 L3/L4 均返回 full。路径无效、文件缺失或非文本时停止复用，人工重新核实完整范围。full 只针对已声明和推导的材料，额外必读文件由维护者补全。--budget 限制内部摘要正文，范围 512 至 12000。read-plan 默认 1200，brief 默认 1800。显式使用相同预算可对齐截断判断，预算变化后重新完整读取。升级后不要沿用旧指纹。read_chars 和 full_chars 仅为字符数。验证、审核和发布门禁不得省略。
 
+### 计时口径
+
+在批次顶层用 time_basis 指定 machine（机器运行时间）或 human（人员累计有效投入）。下例保存为 study.json，用 `python -B scripts/lifecycle.py study --input study.json --require-time-basis --require-elapsed-ms` 核对。成功配对可用 metrics 复算。示例是合成记录。
+
+```json
+{"time_basis":"machine","cohort":"kit","source":"synthetic","samples":[{"task":"T1",
+"before":{"model":"demo","scope":"build","acceptance":"test","passed":true,"input_tokens":10,"output_tokens":5,"cached_input_tokens":0,"minutes":0,"reads":2,"rework":0,"elapsed_ms":1250},
+"after":{"model":"demo","scope":"build","acceptance":"test","passed":true,"input_tokens":8,"output_tokens":5,"cached_input_tokens":0,"minutes":0,"reads":1,"rework":0,"elapsed_ms":750}}]}
+```
+
+- 两个命令顶层和 study.paired 返回 machine，成功配对减少 500 毫秒。换成人员工时应另取人工记录单独建批。两批共用用量凭证时只统计一次 Token。时间窗口和暂停规则也须一致。
+- 任务和任一已观测侧默认继承批次声明。只在下层声明、值为 null、非法或显式冲突均报 time_basis。失败与缺侧的已有观测也检查。未执行的一整侧仍用 null。
+- 无声明的旧批次默认保持原输出。--require-time-basis 缺批次声明报 time_basis_required，用于其他命令报 time_basis_option。此开关不要求毫秒或非空数据，已声明的空批仍未知。另加 --require-elapsed-ms 才要求观测及精细耗时。
+- 只校验声明一致性，不能识别错标或在未标注的明细中推断计时方式。逐条核对实际回执，合并前保留各来源标注。同一任务两侧 scope 必须一致，跨任务允许不同，工具不会从该文本猜测口径。
+
 ### 精细耗时与复读诊断
 
 下例是合成数据。在项目根运行 `python -B scripts/lifecycle.py study --input study.json --require-elapsed-ms`。metrics 只接收双方成功且可比的样本，完整成本使用 study。

@@ -574,5 +574,24 @@
       "file": "docs/verification/KIT-740-review.md",
       "sha256": "b8fd0bcf4d259967c7827a25ac1150a542af5c3cc7ec0fb25690e298af7bbd08"
     }
+  },
+  {
+    "id": "FIX-741-89",
+    "owner": "kit-maintainer",
+    "test": "TEST-89",
+    "symptom": "不同任务中明确标注的机器时间和人员工时仍会合计",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-741-before.md",
+      "sha256": "30e7a63cd741cccd105b20df309eb0c76d671ae5db2fa7b45d7f3c84566976a6"
+    },
+    "cause": "任务内的范围比较无法校验批次计时口径",
+    "prevention": "统计前逐项检查批次和全部观测的声明，保留严格开关和配对口径",
+    "rollback": "保留新旧数据，在副本恢复原快照，旧脚本仅处理兼容旧输入",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-741-after.md",
+      "sha256": "f2a4a2327e3f59e753fde7cdf173ffe1131cb9f70beac3174b13c201b8948d36"
+    }
   }
 ]
