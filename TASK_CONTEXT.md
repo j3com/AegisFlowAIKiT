@@ -148,6 +148,9 @@
 
 - [x] KIT-741B 完成双平台托管验证，KIT-741C 完成[源码发布](docs/verification/BASELINE-7.4.1.md)及归档准备。正式提交为 563970b。
 
+- [x] KIT-741D 已核对正式归档 971682b。KIT-741E 已确认本地修订范围。
+- [x] KIT-742 [新增专项](docs/verification/KIT-742-after.md)覆盖阶段、签收、测试统计及 npm 历史文件。[独立复核](docs/verification/KIT-742-review.md)与临时迁移恢复通过，未新增依赖或持久变量。
+
 ## 唯一下一步
 
-- [ ] KIT-741D 归档合入后按[步骤](docs/archive/KIT-741-archive.md)复核正式清单、项目内历史和维护追溯。
+- [ ] KIT-742B 按[任务卡](docs/tasks/KIT-742B.md)复核候选证据并单独确认托管范围。未授权推送、发布或切换全局。

@@ -310,6 +310,9 @@ def state(root, rows, data, *, expect_feedback_sha256=None):
         else:
             need(not open_risks and kind == PHASES[len(phases)], "phase_order_or_risk")
             need(set(tests) == {k for k,r in rows.items() if r["version"] == v}, "partial_stage")
+            if kind != "retire":
+                need(e.get("purpose", "completed") == "completed" and e.get("result", "PASS") == "PASS",
+                     "stage_receipt")
             if kind != "build":
                 lessons(root, roadmap(root, v), v, expect_feedback_sha256=expect_feedback_sha256)
             if kind == "retire":

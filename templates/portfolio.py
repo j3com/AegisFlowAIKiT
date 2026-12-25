@@ -386,8 +386,7 @@ def dependencies(root, data):
     current, entries, metadata, digest = assets(data["lock"])
     old, previous = {}, metadata
     if data.get("previous"):
-        if kind == "python":
-            need(not path(root, data["lock"]).samefile(path(root, data["previous"])), "dependency_baseline")
+        need(not path(root, data["lock"]).samefile(path(root, data["previous"])), "dependency_baseline")
         _, old, previous, _ = assets(data["previous"])
     delta = sorted(k for k in entries.keys() | old.keys() if entries.get(k) != old.get(k))
     if metadata != previous:

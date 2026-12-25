@@ -98,3 +98,10 @@
 |7.4.1|REQ-90|KIT-741|verified|校验失败及缺侧观测并保留配对口径|templates/lifecycle.py|TEST-90|tests/test_lifecycle.py#test_time_basis_study|
 |7.4.1|REQ-91|KIT-741|verified|拒绝非法或仅嵌套声明并兼容旧输入|templates/lifecycle.py|TEST-91|tests/test_lifecycle.py#test_time_basis_invalid|
 |7.4.1|REQ-92|KIT-741|verified|显式要求时间口径且与毫秒开关独立|templates/lifecycle.py|TEST-92|tests/test_lifecycle.py#test_time_basis_cli|
+|7.4.2|REQ-93|KIT-742|verified|普通阶段拒绝显式计划或失败并兼容缺省字段|templates/lifecycle.py|TEST-93|tests/test_lifecycle.py#test_stage_receipts|
+|7.4.2|REQ-94|KIT-742|verified|状态、事件追溯与发布复核一致拦截非法阶段|templates/lifecycle.py|TEST-94|tests/test_lifecycle.py#test_stage_receipt_commands|
+|7.4.2|REQ-95|KIT-742|verified|npm 新旧清单不得指向同一文件或硬链接|templates/portfolio.py|TEST-95|tests/test_lifecycle.py#test_npm_previous_identity|
+|7.4.2|REQ-96|KIT-742|verified|拦截非法阶段且不生成生产审批草稿|templates/lifecycle.py|TEST-96|tests/test_validation.py#test_stage_receipt_drafts|
+|7.4.2|REQ-97|KIT-742|verified|多条件签收拒绝明确否定与零通过证据|templates/deploy/acceptance.py|TEST-97|tests/test_validation.py#test_signoff_negations|
+|7.4.2|REQ-98|KIT-742|verified|测试统计逐层拒绝重复键且与顺序无关|templates/deploy/test_counts.py|TEST-98|tests/test_validation.py#test_test_result_duplicate_keys|
+|7.4.2|REQ-99|KIT-742|verified|签收原件拒绝重复键和矛盾证据并保留正常路径|templates/deploy/kit_core.py|TEST-99|tests/test_assurance.py#test_signoff_raw_records|

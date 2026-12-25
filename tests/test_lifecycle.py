@@ -594,6 +594,52 @@ class Lifecycle(unittest.TestCase):
         self.data["events"].append(dict(id=kind, kind=kind, version="1.0.0", owner="ops",
                                         revision=self.data["revision"], tests=["TEST-1"], proof=self.record, **kw))
 
+    def test_stage_receipts(self):
+        for kind in ("build", "release", "deploy", "accept", "operate"):
+            self.event(kind)
+            event = self.data["events"][-1]
+            for fields in ({}, {"purpose": "completed"}, {"result": "PASS"},
+                           {"purpose": "completed", "result": "PASS"}):
+                event.update(fields)
+                self.assertEqual(lc.state(self.root, self.rows, self.data)["phase"], kind)
+                for key in fields:
+                    del event[key]
+            for key, bad in (("purpose", "planned"), ("result", "FAIL"), ("result", "NOT_RUN"),
+                             ("purpose", None), ("result", False), ("result", None), ("purpose", 1)):
+                with self.subTest(kind=kind, key=key, bad=bad):
+                    event[key] = bad
+                    with self.assertRaisesRegex(ValueError, "stage_receipt"):
+                        lc.state(self.root, self.rows, self.data)
+                del event[key]
+        self.event("incident", result="FAIL")
+        self.assertEqual(lc.state(self.root, self.rows, self.data)["risks"], ["incident"])
+
+    def test_stage_receipt_commands(self):
+        self.data.update(vcs="git", revision=self.git(self.root), check=True)
+        self.event("build")
+        for fields in ({"purpose": "planned"}, {"result": "FAIL"}):
+            self.write("LIFECYCLE.json", dict(self.data, events=[dict(self.data["events"][0], **fields)]))
+            for args in [("status",), ("trace",), ("check", "--release", "current")]:
+                with self.subTest(args=args, fields=fields):
+                    self.contract_command(*args, error="stage_receipt")
+
+    def test_npm_previous_identity(self):
+        entry = dict(version="1", license="MIT", resolved="https://example.invalid/new")
+        lock = self.write("lock.json", dict(packages={"node_modules/a": entry}))
+        scan = dict(lock=lock["sha256"], tool="offline", result="PASS", findings=[])
+        data = dict(licenses=["MIT"], lock=lock["file"], scan=self.write("scan.json", scan))
+        os.link(self.root/"lock.json", self.root/"alias.json")
+        for previous in ("lock.json", "alias.json"):
+            with self.subTest(previous=previous), self.assertRaisesRegex(ValueError, "dependency_baseline"):
+                p.dependencies(self.root, dict(data, previous=previous))
+        data["previous"] = "previous.json"
+        self.write("previous.json", dict(packages={"node_modules/a": entry}))
+        self.assertEqual(p.dependencies(self.root, data)["changes"], [])
+        entry["resolved"] = "https://example.invalid/old"
+        self.write("previous.json", dict(packages={"node_modules/a": entry}))
+        with self.assertRaisesRegex(ValueError, "dependency_review"):
+            p.dependencies(self.root, data)
+
     def test_state(self):
         self.event("build")
         self.event("risk")

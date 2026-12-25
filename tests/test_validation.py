@@ -129,6 +129,62 @@ class Validation(unittest.TestCase):
                 server.shutdown()
                 thread.join()
 
+    def test_stage_receipt_drafts(self):
+        g = self.g
+        g.file("build.txt", "fixture")
+        proof = dict(file="build.txt", sha256=hashlib.sha256((g.root/"build.txt").read_bytes()).hexdigest())
+        for fields in (dict(result="FAIL"), dict(purpose="planned"), dict(purpose="completed", result="PASS")):
+            with self.subTest(fields=fields):
+                event = dict(id="B", kind="build", tests=["TEST-4"], owner="qa", revision="fixture",
+                             version="1.0.0", proof=proof, **fields)
+                fixtures.save(g.root/"LIFECYCLE.json", dict(version="1.0.0", revision="fixture", events=[event]))
+                g.commit()
+                head = g.exec("git", "rev-parse", "HEAD").strip()
+                ok = fields.get("result") == "PASS"
+                result = g.tool("quality_gate", "--stage", "production", "--prepare", ok=ok)
+                self.assertEqual((g.out/"approvals"/(head+".json")).exists(), ok)
+                if not ok:
+                    self.assertIn("stage_receipt", result["reason"])
+
+    def test_signoff_negations(self):
+        self.probe("""
+from acceptance import validate_results
+def check(text):
+    return validate_results(dict(accepted_by="lab", date="2026-12-18",
+        results={"A":dict(status="PASS", evidence="LAB-1"), "B":dict(status="PASS", evidence=text)}), {"A","B"})
+for word in ("NOT PASS", "not  OK", "Not_pass", "NOT-PASSED", "PASS=0", "pass: 00", "验收不通过",
+             "0 passed", "0 tests passed", "通过 0 项", "通过0次", "0 项通过", "0 passed, 1 failed",
+             "PASS 0", "passed 0/10", "PASS 0/10", "通过项数为零", "0/10 已通过", "FAIL-ERROR-42",
+             "LAB-0 FAIL", "LAB-0 FAILED", "LAB-0 ERROR", "LAB-0 ERROR: 1", "QA-00 ERROR",
+             "0/10 passed", "0/1 通过", "通过率为0%", "没有通过", "验收未能通过", "0 passed 0 failed",
+             "PASS=0 failures", "10 errors", "ERROR=0.5", "ERROR", "错误", "通过数为零", "0 次通过", "无阻塞，ERROR", "通过=0，失败=0"):
+    try:
+        check(word)
+    except ValueError:
+        continue
+    raise AssertionError(word)
+for proof in ("LAB-1 0 次失败", "LAB-2 无阻塞", "PASS=10", "PASS=01", "10 次通过", "LAB-ERROR42", "PASSAGE-0",
+              "10 passed 0 failures", "PASS 10/10", "10/10 已通过", "10 次通过 0 次失败", "10 项通过 0 项失败", "全部通过 0 次失败", "失败 0 通过 10",
+              "FAILED=0 PASS=10", "ERROR=0 PASS=10", "失败=0 通过=10", "LAB-0 PASS", "LAB-0 通过",
+              "LAB-ERROR-42", "FAILED=0", "0 failed", "ERROR=0", "0 errors", "10 tests passed, 0 failures"):
+    assert check(proof)
+""")
+
+    def test_test_result_duplicate_keys(self):
+        self.probe(r"""
+from test_counts import PREFIX, summary
+for row in ('"failed":1,"failed":0', '"failed":0,"failed":1', '"failed":0,"failed":0',
+            '"failed":1,"fail\u0065d":0', '"failed":0,"ids":[],"ids":["A"]',
+            '"failed":0,"extra":[{"a":1,"a":1}]'):
+    try:
+        summary(PREFIX+'{"passed":1,'+row+'}')
+    except ValueError as exc:
+        assert "重复字段" in str(exc), exc
+        continue
+    raise AssertionError(row)
+assert summary(PREFIX+'{"passed":1,"failed":0,"ids":["A"]}')["ids"] == ["A"]
+""")
+
     def test_conflicting_signoff(self):
         self.probe("""
 from acceptance import validate_results

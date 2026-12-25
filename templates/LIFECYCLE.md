@@ -238,3 +238,9 @@ python -B scripts/lifecycle.py dependencies --input deps.json --require-contract
 ```
 
 字段须齐全，拒绝多余字段。名称按小写并将连续的点、下划线和短横线合为一个短横线，规范名唯一。版本仅接受数字点分段及可选 a、b、rc、.post、.dev 数字后缀，不支持范围、epoch 或本地后缀。source 是项目独立维护的来源标识，1 至 128 位 ASCII 字母、数字、点、下划线或短横线，首位字母或数字。来源地址变化须同步更换标识。sha256 为 64 位小写十六进制，许可须在白名单内。changes 为排序后的规范名，首次全量审批，增删和任意条目变化均须审批。扫描回执始终绑定当前原件摘要。SBOM 包含摘要，省略来源。工具不下载依赖，不验证实体制品或扫描器的真实性。原 npm 输入默认保留。
+
+## 阶段回执和历史清单
+
+build、release、deploy、accept、operate 的事件可以省略 purpose 和 result。显式值必须分别是 completed、PASS，空值无效。stage_receipt 会阻断状态、带事件的追溯、发布检查和审批草稿。请将计划与失败证据留档，勿改写原件。风险、事故、纠正、退役仍按各自规则处理。
+
+npm 与 Python 的 previous 必须来自独立可信历史文件，不能与 lock 指向同一文件或硬链接。相同内容的独立文件允许比较，工具无法证明其历史来源。

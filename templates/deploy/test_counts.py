@@ -55,7 +55,8 @@ def summary(text):
     lines = [line[len(PREFIX):] for line in text.splitlines() if line.startswith(PREFIX)]
     if len(lines) != 1:
         raise ValueError("测试命令必须输出唯一的 AI_KIT_TEST_RESULT 统计")
-    return validate(json.loads(lines[0]))
+    from kit_core import unique_fields
+    return validate(json.loads(lines[0], object_pairs_hook=unique_fields))
 
 
 def junit(paths):
