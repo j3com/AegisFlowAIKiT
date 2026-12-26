@@ -79,6 +79,23 @@ class TraceTests(unittest.TestCase):
                 trial.observe(Path(home)/"bypass",
                               lambda r, data: dict(advice(r, data), full_gate_required=False), HEADER)
 
+    def test_policy_directory_guard(self):
+        from unittest.mock import patch
+        import replay_policy as trial
+        from templates.lifecycle import HEADER
+
+        def remove_input(root, data):
+            path = root/"deploy/config/quality.json"
+            self.assertTrue(path.is_dir())
+            path.rmdir()
+            return dict(status="ADVISORY", full_gate_required=True, next_step="verify_full",
+                        local="full", task="TASK-1")
+
+        directory, = (case for case in trial.CASES if case[0] == "directory")
+        with tempfile.TemporaryDirectory() as home, patch.object(trial, "CASES", (directory,)):
+            with self.assertRaisesRegex(ValueError, "fixture_changed"):
+                trial.observe(Path(home)/"projects", remove_input, HEADER)
+
     def test_evolution_trace(self):
         check_trace(ROOT, "7.5.0", "971682b4a78fda95a7efbebf140bbdfbbac8229f")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):

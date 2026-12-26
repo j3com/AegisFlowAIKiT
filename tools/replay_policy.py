@@ -3,6 +3,7 @@ from hashlib import sha256
 import json
 import os
 from pathlib import Path
+import stat
 import subprocess
 import sys
 import tempfile
@@ -72,15 +73,32 @@ def fixture(root, header, example, override):
     put("deploy/config/quality.json", override)
 
 
-def observe(folder, evolve, header):
-    def files(case):
-        return {p.relative_to(case): p.read_bytes() for p in case.rglob("*") if p.is_file()}
+def snapshot(root):
+    """Include the empty override directory. Reject links before taking any child path."""
+    pending = [root]
+    entries = {}
+    while pending:
+        path = pending.pop()
+        info = path.lstat()
+        if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+            raise ValueError("fixture_changed")
+        name = path.relative_to(root).as_posix()
+        if stat.S_ISDIR(info.st_mode):
+            entries[name] = (info.st_mode, None)
+            pending.extend(path.iterdir())
+        elif stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size <= 16_384:
+            entries[name] = (info.st_mode, path.read_bytes())
+        else:
+            raise ValueError("fixture_changed")
+    return entries
 
+
+def observe(folder, evolve, header):
     answers = {}
     for key, example, override, expected in CASES:
         case = folder / key
         fixture(case, header, example, override)
-        before = files(case)
+        before = snapshot(case)
         try:
             result = evolve(case, {"files": ["src/view.css"]})
         except ValueError as exc:
@@ -97,7 +115,7 @@ def observe(folder, evolve, header):
                     or step not in ("test_first", "verify_full", "review_policy")):
                 raise ValueError("unexpected_advice")
             answers[key] = step
-        if files(case) != before:
+        if snapshot(case) != before:
             raise ValueError("fixture_changed")
     return answers
 
