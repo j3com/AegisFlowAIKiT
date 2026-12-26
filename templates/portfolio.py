@@ -15,7 +15,7 @@ else:
     from lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 
 
-REVIEW_PROTOCOL = 1
+REVIEW_PROTOCOL = 2
 ROUTE_ID = getattr(lifecycle, "ROUTE_ID", None)
 MODES = ("light", "standard", "strict")
 

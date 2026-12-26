@@ -294,7 +294,7 @@ PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
 
 
 CONTRACT_VERSION = 1
-REVIEW_PROTOCOL = 1
+REVIEW_PROTOCOL = 2
 RETIREMENT_ACTIONS = ("migration", "revocation", "archive", "notification")
 
 

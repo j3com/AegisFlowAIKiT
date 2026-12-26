@@ -15,7 +15,7 @@ else:
     import lifecycle as lc
     import frontier
 
-REVIEW_PROTOCOL = 1
+REVIEW_PROTOCOL = 2
 SOURCES = frontier.SOURCES
 
 need = lc.need

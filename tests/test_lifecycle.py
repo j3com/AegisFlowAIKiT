@@ -464,16 +464,17 @@ class Lifecycle(unittest.TestCase):
             with patch.object(sys, "argv", ["lifecycle.py", name, "--root", str(self.root), "--input", file]):
                 return lc.main()
 
-        for helper, name, file in ((p, "claims", "request.json"), (ev, "evolve", "scope.json")):
-            with patch.object(helper, "REVIEW_PROTOCOL", None, create=True):
+        for old in (None, 1):
+            for helper, name, file in ((p, "claims", "request.json"), (ev, "evolve", "scope.json")):
+                with patch.object(helper, "REVIEW_PROTOCOL", old, create=True):
+                    with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
+                        command(name, file)
+                    self.assertEqual(lc.gate(self.root)["items"], 1)
+            with patch.object(lc, "REVIEW_PROTOCOL", old, create=True):
                 with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
-                    command(name, file)
-                self.assertEqual(lc.gate(self.root)["items"], 1)
-        with patch.object(lc, "REVIEW_PROTOCOL", None, create=True):
-            with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
-                p.claims(self.root, {"tasks":[task]})
-            with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
-                ev.evolve(self.root, {})
+                    p.claims(self.root, {"tasks":[task]})
+                with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
+                    ev.evolve(self.root, {})
         self.assertEqual(command("claims", "request.json")["ready"], ["a"])
         self.assertEqual(command("evolve", "scope.json")["signals"][0]["input_count"], 0)
 
