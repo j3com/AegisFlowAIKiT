@@ -940,7 +940,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-122",
     "symptom": "不可见和等价标识可被当成独立技术审查",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-inputs-before.md",
       "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
@@ -952,6 +952,11 @@
     "after": {
       "file": "docs/verification/KIT-750-inputs-after.md",
       "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
     }
   },
   {
@@ -959,7 +964,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-123",
     "symptom": "实践没有绑定影响业务结果的辅助实现",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-inputs-before.md",
       "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
@@ -971,6 +976,11 @@
     "after": {
       "file": "docs/verification/KIT-750-inputs-after.md",
       "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
     }
   },
   {
@@ -978,7 +988,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-126",
     "symptom": "未登记的同目录实现变化仍显示旧实践可参考",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-inputs-before.md",
       "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
@@ -990,6 +1000,11 @@
     "after": {
       "file": "docs/verification/KIT-750-inputs-after.md",
       "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
     }
   },
   {
@@ -997,7 +1012,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-127",
     "symptom": "混用旧助手仍能放行同名审核或忽略实践输入",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-pairing-before.md",
       "sha256": "34885bd580cefafde97970bc40a01be8c2b50347cb897123902a72c3710966f3"
@@ -1009,6 +1024,11 @@
     "after": {
       "file": "docs/verification/KIT-750-inputs-after.md",
       "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
     }
   }
 ]
