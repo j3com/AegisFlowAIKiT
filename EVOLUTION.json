@@ -6,5 +6,9 @@
   {
     "file": "docs/verification/KIT-750-policy-decision.json",
     "sha256": "fe5aa3b5c4f6ce3b780f6442e45d849011f7a71d90e6e753aed766afd8b56877"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy2-decision.json",
+    "sha256": "59f4d2e04854c90f177dede2a8ce96ab16d9308f5a49e07ed0fbbd7b3059f50a"
   }
 ]
