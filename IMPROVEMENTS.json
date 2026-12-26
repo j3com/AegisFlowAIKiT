@@ -1108,7 +1108,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-132",
     "symptom": "实践将自身决定账本当作依据，采纳后立即失效",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-ledger-before.md",
       "sha256": "1f7f0c8e273ba0eb5b9602acee97b09f624f65a19477acd3c40f244976ea9e5c"
@@ -1120,6 +1120,11 @@
     "after": {
       "file": "docs/verification/KIT-750-ledger-after.md",
       "sha256": "997458285bad29461e534c5908b92dcc5b5f98487b41392dc304a3cbc3055841"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
     }
   },
   {
@@ -1127,7 +1132,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-135",
     "symptom": "项目档案、反馈或提案原件与账本同一文件",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-ledger-revision.md",
       "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
@@ -1139,6 +1144,11 @@
     "after": {
       "file": "docs/verification/KIT-750-ledger-retest.md",
       "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
     }
   },
   {
@@ -1146,7 +1156,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-136",
     "symptom": "其他路线的共享输入缺失时，无法核对正确的撤回请求",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-ledger-revision.md",
       "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
@@ -1158,6 +1168,11 @@
     "after": {
       "file": "docs/verification/KIT-750-ledger-retest.md",
       "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
     }
   }
 ]
