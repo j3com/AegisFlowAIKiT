@@ -1030,5 +1030,62 @@
       "file": "docs/verification/KIT-750-inputs-review.md",
       "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
     }
+  },
+  {
+    "id": "FIX-750-128",
+    "owner": "kit-maintainer",
+    "test": "TEST-128",
+    "symptom": "手工观测不符和登记失效在其他任务漏提醒",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "只允许异常回执越过任务范围，忽略手工观察和登记异常",
+    "prevention": "比较登记、观察和回执，异常来源统一提示相关任务。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    }
+  },
+  {
+    "id": "FIX-750-129",
+    "owner": "kit-maintainer",
+    "test": "TEST-129",
+    "symptom": "实践超过九十天时在其他任务漏提醒",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "选定任务后才核对实践的有效天数",
+    "prevention": "先核对最后决定的 UTC 日期，再按任务筛选，覆盖边界和撤回。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    }
+  },
+  {
+    "id": "FIX-750-130",
+    "owner": "kit-maintainer",
+    "test": "TEST-130",
+    "symptom": "跨任务来源提醒读取其他任务的旧实现与辅助输入",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "项目级提醒与当前任务共用依据重算",
+    "prevention": "先按项目提示来源和原任务，相关任务再展开实现和用例。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    }
   }
 ]

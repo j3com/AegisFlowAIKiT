@@ -317,10 +317,39 @@ def source_issues(source, tracking, observations, reports):
     return []
 
 
+def source_alerts(ledger, tracking, observations, reports):
+    """Check the latest adoption for every test before filtering by task."""
+    alerts = {}
+    for test, entry in ledger.items():
+        if entry["action"] != "adopt":
+            continue
+        issues = source_issues(entry["source"], tracking, observations, reports)
+        if entry["age_days"] > TTL:
+            issues.append("practice_expired")
+        if issues:
+            alerts[test] = issues
+    return alerts
+
+
+def source_summary(ledger, alerts, today):
+    """Count each active test once, independently of signal pagination."""
+    summary = {}
+    for test, entry in ledger.items():
+        if entry["action"] != "adopt":
+            continue
+        key = entry["source"]["id"]
+        expiry = (today + dt.timedelta(days=TTL + 1 - entry["age_days"])).isoformat()
+        group = summary.setdefault(key, dict(active=0, due=0, first_expiry=expiry))
+        group["active"] += 1
+        group["due"] += int(test in alerts)
+        group["first_expiry"] = min(group["first_expiry"], expiry)
+    return summary
+
+
 def evolve(root, data):
     need(getattr(lc, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
-    fields = {"task", "files", "risk", "limit", "offset", "proposal", "observations", "source_reports"}
-    need(isinstance(data, dict) and set(data) <= fields,
+    fields = {"task", "files", "risk", "limit", "offset", "proposal", "observations", "source_reports", "source_review"}
+    need(isinstance(data, dict) and set(data) <= fields and isinstance(data.get("source_review", False), bool),
          "evolution_request")
     task, files, risk = data.get("task"), data.get("files", []), data.get("risk", "L0")
     limit, observations = data.get("limit", 5), data.get("observations", {})
@@ -379,13 +408,11 @@ def evolve(root, data):
     # floor, but never expands the paths eligible for local-only test selection.
     proposal = data.get("proposal")
     scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
+    alerts = source_alerts(ledger, tracking, observations, reports)
     matches, risk_paths = {}, paths.copy()
     for test, row in rows.items():
         keys = by_test.get(test, [])
         prior = ledger.get(test)
-        warnings = []
-        if prior and prior["action"] == "adopt":
-            warnings = source_issues(prior["source"], tracking, observations, reports)
         impl = row["implementation"]
         if changed & primary_files(row):
             match = "file"
@@ -397,12 +424,12 @@ def evolve(root, data):
             match = "shared"
         elif PurePosixPath(impl).parent in scopes or (prior and adjacent(test)):
             match = "directory"
-        elif not scoped or unresolved(test) or (warnings and prior["source"]["id"] in reports):
+        elif not scoped or unresolved(test) or test in alerts:
             match = "project"
         else:
             continue
         if keys or prior or match in ("file", "input", "task"):
-            matches[test] = (match, warnings)
+            matches[test] = match
         if impl in paths or test in matches:
             risk_paths.update(inputs.get(test, ()))
     if isinstance(proposal, dict):
@@ -471,15 +498,21 @@ def evolve(root, data):
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
 
     signals = []
-    for test, (match, warnings) in matches.items():
+    for test, match in matches.items():
         row, keys, prior = rows[test], by_test.get(test, []), ledger.get(test)
         pending = unresolved(test)
         item = dict(test=test, match=match, occurrences=len(keys), previous=prior["hash"] if prior else None,
                     input_count=len(inputs.get(test, ())))
         if keys:
             item["fix"] = (pending or keys)[-1]
+        if test in alerts:
+            item.update(review_task=row["task"], source=prior["source"]["id"], reasons=alerts[test].copy())
         if pending or row["status"] != "verified":
             item["action"] = "resolve"
+        elif match == "project" and test in alerts:
+            # An alert is not permission to reuse a practice. Only a related
+            # scope needs the implementation, tests, rules and declared inputs.
+            item["action"] = "recheck"
         else:
             item["basis"] = basis(test)
             if not prior:
@@ -487,15 +520,13 @@ def evolve(root, data):
             elif prior["action"] == "withdraw":
                 item["action"] = "withdrawn"
             else:
-                reasons = warnings
+                reasons = item.get("reasons", [])
                 if adjacent(test):
                     reasons.append("unmapped_neighbor")
                 if conflict:
                     reasons.append("policy_conflict")
                 if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
                     reasons.append("basis_changed")
-                if prior["age_days"] > TTL:
-                    reasons.append("practice_expired")
                 if reasons:
                     item.update(action="recheck", reasons=reasons)
                 else:
@@ -511,12 +542,15 @@ def evolve(root, data):
     full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
             or blocked or conflict or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)
-    return dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
-                policy_source=policy_source, source_checks={key: r["status"] for key, r in reports.items()},
-                next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
-                           "review_policy" if conflict else "review_alerts" if blocked else
-                           "map_tests" if not rows or unmapped else
-                           "scope_changes" if not files else "verify_full" if full else "test_first"),
-                local="full" if full else "targeted", full_gate_required=True, proposal=assessment,
-                signals=signals[offset:stop], deferred=max(0, len(signals)-stop), attention=blocked,
-                next_offset=stop if stop < len(signals) else None, unmapped=unmapped)
+    report = dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
+                  policy_source=policy_source, source_checks={key: r["status"] for key, r in reports.items()},
+                  next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
+                             "review_policy" if conflict else "review_alerts" if blocked else
+                             "map_tests" if not rows or unmapped else
+                             "scope_changes" if not files else "verify_full" if full else "test_first"),
+                  local="full" if full else "targeted", full_gate_required=True, proposal=assessment,
+                  signals=signals[offset:stop], deferred=max(0, len(signals)-stop), attention=blocked,
+                  next_offset=stop if stop < len(signals) else None, unmapped=unmapped)
+    if data.get("source_review"):
+        report["source_review"] = source_summary(ledger, alerts, today)
+    return report

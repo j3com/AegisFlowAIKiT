@@ -545,6 +545,153 @@ class Evolution(unittest.TestCase):
             trial["evaluation"] = self.write("eval.json", dict(self.evaluation, verdict=verdict))
             self.assertEqual(self.plan(proposal=trial)["proposal"]["state"], "needs_review")
 
+    def source_fixture(self):
+        """One reviewed API rule, with an unrelated task active."""
+        self.handoff()
+        self.style = "web/style.css"
+        self.helper = "limits/bounds.py"
+        self.write(self.style, "body{}")
+        self.write("web/check.py", "def test_web(): pass")
+        self.write(self.helper, "LIMIT=4")
+        self.write("limits/AGENTS.md", "check bounds")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[self.helper]})
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+self.row+
+                   "|1.0.0|REQ-2|TASK-2|verified|style|web/style.css|TEST-2|web/check.py#test_web|\n")
+        self.example()
+        self.args = {"files":[self.style]}
+
+    def adoption(self, age=0, *, local=False, previous=None, name="first"):
+        source = dict(self.source, checked=(self.today-dt.timedelta(days=age)).isoformat())
+        if local:
+            source.update(id="project", sha256=self.trial["basis"])
+        evaluation = self.write(name+"-eval.json", dict(self.evaluation, source=source, previous=previous))
+        decision = dict(self.trial, source=source, previous=previous, evaluation=evaluation,
+                        owner="dev", reviewer="qa")
+        return self.write(name+".json", decision)
+
+    def test_source_scope(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        self.write("EVOLUTION.json", [self.adoption()])
+        key = self.source["id"]
+        self.write("offline.json", dict(id=key, url=ev.SOURCES[key], status="offline"))
+        for observations in ({}, {key:"a"*64}, {"ssdf":"b"*64}):
+            result = ev.evolve(self.root, dict(self.args, observations=observations))
+            self.assertEqual((result["attention"], result["local"]), (0, "targeted"))
+            self.assertEqual([s["test"] for s in result["signals"]], ["TEST-2"])
+        for registered, request, reason in [
+            ({key:"a"*64}, dict(observations={key:"b"*64}), "source_changed"),
+            ({key:"c"*64}, dict(observations={key:"a"*64}), "source_changed"),
+            ({key:"c"*64}, dict(files=[self.style, "FRONTIER.json"]), "source_changed"),
+            ({}, {}, "source_missing"),
+            (None, {}, "source_missing"),
+            ({key:"a"*64}, dict(source_reports=["offline.json"]), "source_unconfirmed"),
+        ]:
+            with self.subTest(registered=registered, reason=reason):
+                if registered is None:
+                    (self.root/"FRONTIER.json").unlink()
+                else:
+                    self.write("FRONTIER.json", registered)
+                result = ev.evolve(self.root, dict(self.args, **request))
+                self.assertEqual((result["attention"], result["local"], result["next_step"]),
+                                 (1, "full", "review_alerts"))
+                item = result["signals"][0]
+                self.assertEqual((item["test"], item["action"], item["reasons"]), ("TEST-1", "recheck", [reason]))
+                self.assertEqual((item["review_task"], item["source"]), ("TASK-1", key))
+                self.assertNotIn("practice", item)
+                self.assertNotIn("basis", item)
+        self.handoff("blocked")
+        self.assertEqual(self.plan(observations={key:"b"*64})["next_step"], "wait_for_resume")
+
+    def test_source_expiry(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        for local in (False, True):
+            with self.subTest(local=local):
+                self.write("EVOLUTION.json", [self.adoption(90, local=local)])
+                self.assertEqual(ev.evolve(self.root, self.args)["attention"], 0)
+                first = self.adoption(91, local=local)
+                self.write("EVOLUTION.json", [first])
+                response = ev.evolve(self.root, dict(self.args, limit=1))
+                self.assertEqual((response["attention"], response["local"], response["next_offset"]), (1, "full", 1))
+                item = response["signals"][0]
+                self.assertEqual((item["action"], item["reasons"]), ("recheck", ["practice_expired"]))
+                self.assertEqual(item["source"], "project" if local else "agent-evals")
+                tail = ev.evolve(self.root, dict(self.args, limit=1, offset=1))
+                self.assertEqual((tail["attention"], tail["signals"][0]["test"]), (1, "TEST-2"))
+                self.write("IMPROVEMENTS.json", [dict(self.note, state="open")])
+                self.assertEqual(ev.evolve(self.root, self.args)["signals"][0]["action"], "resolve")
+                self.write("IMPROVEMENTS.json", [self.note])
+                withdrawal = dict(owner="dev", reviewer="qa", action="withdraw", test="TEST-1", previous=first["sha256"])
+                self.write("EVOLUTION.json", [first, self.write("withdraw.json", withdrawal)])
+                self.assertEqual(ev.evolve(self.root, self.args)["attention"], 0)
+
+    def test_source_reading(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.source_fixture()
+        self.write("EVOLUTION.json", [self.adoption()])
+        key = self.source["id"]
+        self.write("offline.json", dict(id=key, url=ev.SOURCES[key], status="offline"))
+        request = dict(self.args, source_reports=["offline.json"])
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            result = ev.evolve(self.root, request)
+            names = {call.args[1] for call in reads.call_args_list}
+        self.assertEqual(names & {"src/api/a.py", "tests/t.py", self.helper, "limits/AGENTS.md"}, set())
+        self.assertTrue({"first.json", "first-eval.json", "practice.md"} <= names)
+        self.assertEqual((result["task"], result["signals"][0]["review_task"]), ("TASK-2", "TASK-1"))
+        self.write(self.helper, "LIMIT=5")
+        past = self.plan(task="TASK-1", source_reports=["offline.json"])
+        self.assertEqual((past["active_task"], past["next_step"]), ("TASK-2", "confirm_task"))
+        self.assertIn("basis_changed", past["signals"][0]["reasons"])
+        self.assertIn("source_unconfirmed", past["signals"][0]["reasons"])
+        (self.root/self.helper).unlink()
+        self.assertEqual(ev.evolve(self.root, request)["attention"], 1)
+        self.plan(task="TASK-1", error="evolution_inputs")
+        self.write("practice.md", "altered")
+        self.plan(source_reports=["offline.json"], error="evidence_drift")
+
+    def test_source_review(self):
+        self.source_fixture()
+        key = self.source["id"]
+        first = self.adoption(150)
+        latest = self.adoption(90, previous=first["sha256"], name="renewed")
+        self.write("EVOLUTION.json", [first, latest])
+        plain = self.plan()
+        self.assertNotIn("source_review", plain)
+        self.assertEqual(self.plan(source_review=False), plain)
+        for value in (1, "true", None, []):
+            self.plan(source_review=value, error="evolution_request")
+        tomorrow = (self.today+dt.timedelta(days=1)).isoformat()
+        result = self.plan(source_review=True)
+        self.assertEqual(result.pop("source_review"), {key:dict(active=1, due=0, first_expiry=tomorrow)})
+        self.assertEqual(result, plain)
+        page = dict(source_review=True, observations={key:"b"*64}, limit=1)
+        due = self.plan(**page)
+        self.assertEqual(due["source_review"], {key:dict(active=1, due=1, first_expiry=tomorrow)})
+        self.assertEqual(due["source_review"], self.plan(**page, offset=1)["source_review"])
+        withdrawal = dict(owner="dev", reviewer="qa", action="withdraw", test="TEST-1", previous=latest["sha256"])
+        self.write("EVOLUTION.json", [first, latest, self.write("withdraw.json", withdrawal)])
+        self.assertEqual(self.plan(source_review=True)["source_review"], {})
+        self.write("EVOLUTION.json", [self.adoption(91, local=True, name="local")])
+        self.assertEqual(self.plan(source_review=True)["source_review"],
+                         {"project":dict(active=1, due=1, first_expiry=self.today.isoformat())})
+
+        # A second test sharing the same source must be counted once, even
+        # when both its digest and its age require a review.
+        second = self.row.replace("TEST-1", "TEST-3").replace("REQ-1", "REQ-3")
+        self.write("ROADMAP.md", (self.root/"ROADMAP.md").read_text("utf8")+second)
+        self.write("EVOLUTION.json", [first, latest])
+        scope = self.plan(task="TASK-1", files=["src/api/a.py"])
+        new_basis = next(s["basis"] for s in scope["signals"] if s["test"] == "TEST-3")
+        self.evaluation.update(test="TEST-3", basis=new_basis)
+        self.trial.update(test="TEST-3", basis=new_basis)
+        self.write("EVOLUTION.json", [first, latest, self.adoption(91, name="second")])
+        combined = self.plan(**page)
+        self.assertEqual(combined["source_review"], {key:dict(active=2, due=2, first_expiry=self.today.isoformat())})
+        self.assertEqual(combined["attention"], 2)
+        self.assertEqual(self.plan(source_review=True)["source_review"][key]["due"], 1)
+
     def test_source_reports(self):
         from templates import frontier
 

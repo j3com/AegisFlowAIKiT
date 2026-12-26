@@ -133,3 +133,7 @@
 |7.5.0|REQ-125|KIT-750F|verified|拒绝越界、重复、过多、失效及不可读的实践输入|templates/evolution.py|TEST-125|tests/test_evolution.py#test_dependency_boundaries|
 |7.5.0|REQ-126|KIT-750F|verified|未登记的相邻变更要求重评，旧建议不能覆盖当前风险|templates/evolution.py|TEST-126|tests/test_evolution.py#test_unmapped_neighbor|
 |7.5.0|REQ-127|KIT-750F|verified|新旧脚本混用时停止协作审核与实践建议，保留无关命令|templates/lifecycle.py|TEST-127|tests/test_lifecycle.py#test_review_pairing|
+|7.5.0|REQ-128|KIT-750G|verified|来源登记和手工观察与离线回执一致提示其他任务|templates/evolution.py|TEST-128|tests/test_evolution.py#test_source_scope|
+|7.5.0|REQ-129|KIT-750G|verified|跨任务核对到期边界、反馈优先级及撤回|templates/evolution.py|TEST-129|tests/test_evolution.py#test_source_expiry|
+|7.5.0|REQ-130|KIT-750G|verified|来源提醒仅核验记录，按原任务再查实现与辅助输入|templates/evolution.py|TEST-130|tests/test_evolution.py#test_source_reading|
+|7.5.0|REQ-131|KIT-750G|verified|按需汇总最新采纳的来源、重评数和最早到期日|templates/evolution.py|TEST-131|tests/test_evolution.py#test_source_review|

@@ -402,7 +402,9 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 已有 v7.5.0 早期候选也要预览同版本升级。核对 deploy/config/governance.json 中的主栈、可选 profile 与 roles。早期声明无法还原全部叠加栈，先向维护者确认配置，团队只共享已审核的声明，保留各自的本机登记。手改文件须单独比对并按项目流程合并。缺少原始依据时停止复用。
 
-对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。
+对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。手工观察和登记异常同样会提示其他任务。按需用 [source_review](templates/LIFECYCLE.md#按项目安排来源复核) 核对到期日和受影响数量。按 review_task 切换核对范围，保留本次全部变化和观测，缺少 basis 时不要生成采纳草稿。
+
+旧候选不识别 source_review 时可能返回 evolution_request，默认用法也可能漏报其他任务。核对增强登记 17/17、实际脚本和来源提交，不可只看版本号。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。保留完整决定链，手工逐项核实来源和时效。
 
 ## v7.4.2 回执校验迁移
 

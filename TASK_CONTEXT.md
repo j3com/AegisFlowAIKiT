@@ -164,6 +164,8 @@
 
 - [x] KIT-750E [本地策略实践](docs/verification/KIT-750-policy-review.md)首次采纳。非归档 349 项、工具 81 项，18 份副本恢复，18 组建议复算通过。
 
+- [x] KIT-750F 审核标识及辅助输入已核对。356 项非归档、81 项工具、25 份恢复通过。[后继决定](docs/verification/KIT-750-policy2-review.md)已追加。无新增依赖或持久变量。
+
 ## 唯一下一步
 
-- [ ] KIT-750F 按[任务卡](docs/tasks/KIT-750F.md)验证审核标识和实践依赖。仅限本地。
+- [ ] KIT-750G 按[任务卡](docs/tasks/KIT-750G.md)核对来源、到期、按需读取和复用。仅限本地。
