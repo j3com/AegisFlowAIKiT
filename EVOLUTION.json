@@ -10,5 +10,9 @@
   {
     "file": "docs/verification/KIT-750-policy2-decision.json",
     "sha256": "59f4d2e04854c90f177dede2a8ce96ab16d9308f5a49e07ed0fbbd7b3059f50a"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy3-decision.json",
+    "sha256": "7e2a19c98db2bf14ff7f395da330e2d9ad09e565e79a7407494784a75e3e6d58"
   }
 ]
