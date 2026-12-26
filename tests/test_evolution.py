@@ -55,7 +55,7 @@ class Evolution(unittest.TestCase):
     def test_practice_reviewers(self):
         from templates import evolution as ev
         trial = self.example()
-        for reviewer in (*INVISIBLE, "Ｄｅｖ", "d\u200bev", "dev\ufe0f", "d\u034fev", "dev\u180b", "dev\U000e0100",
+        for reviewer in (*INVISIBLE, "\u0345", "dev +qa", "qa+ dev", "Ｄｅｖ", "d\u200bev", "dev\ufe0f", "d\u034fev", "dev\u180b", "dev\U000e0100",
                          "dev\u3164", "qa + dev", "\u0301", "", None, 1):
             self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer=reviewer))])
             with self.assertRaisesRegex(ValueError, "self_review"):
@@ -100,6 +100,9 @@ class Evolution(unittest.TestCase):
         check("recheck")
         (self.root/file).unlink()
         check("recheck")
+        # No main implementation path was named. A deleted declaration must still be noticed.
+        removed = self.plan(files=[file])["signals"][0]
+        self.assertEqual((removed["action"], removed["input_count"]), ("recheck", 0))
         self.assertEqual(plain, self.plan()["signals"][0]["basis"])
 
     def test_dependency_scope(self):
@@ -139,6 +142,8 @@ class Evolution(unittest.TestCase):
         self.write("EVOLUTION_INPUTS.json", {"TEST-3":[ignored]})
         self.write(ignored, "unrelated" + chr(0))
         self.assertEqual(self.plan(files=["layout/style.css"])["local"], "targeted")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-2":["actuators/motorcontrol.py"]})
+        self.plan(files=["layout/style.css"], error="evolution_inputs")
 
     def test_dependency_boundaries(self):
         from templates import evolution as ev
@@ -154,6 +159,9 @@ class Evolution(unittest.TestCase):
             self.write(file, obj)
             with self.assertRaises(ValueError):
                 ev.evolve(self.root, self.args)
+        self.write(file, {"TEST-1":["lib/motorcontrol.py"]})
+        self.write("lib/MotorControl.py", "sample")
+        self.plan(error="evolution_inputs")
         self.write(file, {"TEST-1":[helper]})
         for raw in (b"MAX = 8\x00", b"\xff", b"", "\u2800".encode()):
             (self.root/helper).write_bytes(raw)
@@ -181,6 +189,25 @@ class Evolution(unittest.TestCase):
             self.assertNotIn("practice", item)
         self.assertEqual(self.plan(files=["other/unused.py", "src/api/a.py"])["signals"][0]["action"], "consult")
         self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+
+        self.write("EVOLUTION.json", [])
+        helper = "lib/deep/helper.py"
+        self.write(helper, "MAX = 8")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[helper]})
+        trial = self.example()
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        for path in (helper.upper(), "LIB/deep/helper.py"):
+            item = self.plan(files=[path])["signals"][0]
+            expected = "consult" if (self.root/path).exists() else "recheck"
+            self.assertEqual((item["match"], item["action"]), ("input", expected))
+        for path in ("lib/AGENTS.md", "lib/deep/AGENTS.md", "tests/AGENTS.md", "src/AGENTS.md", "AGENTS.md"):
+            self.write(path, "updated guidance")
+            item = self.plan(files=[path])["signals"][0]
+            self.assertEqual(item["action"], "recheck")
+            self.assertIn("basis_changed", item["reasons"])
+        self.write("EVOLUTION_INPUTS.json", {})
+        result = self.plan(files=["EVOLUTION_INPUTS.json"])
+        self.assertEqual(result["signals"][0]["action"], "recheck")
 
     def test_project_profile(self):
         self.assertEqual(self.plan()["profile"]["stack"], "unknown")

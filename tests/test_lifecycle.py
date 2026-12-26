@@ -492,6 +492,8 @@ class Lifecycle(unittest.TestCase):
                                 ("Café", "CAFE\u0301"), ("qa one", " QA\u3000 One  "),
                                 ("dev", "qa + Dev"), ("dev", "qa + QA"), ("dev", "\u034f"),
                                 ("dev", "dev + "), ("dev", " + dev"), ("dev", "qa + + dev"),
+                                ("dev", "dev +qa"), ("dev", "qa+ dev"), ("dev", "qa +qa"),
+                                ("dev", "\u0345"), ("dev", "qa + \u0345"),
                                 ("\u2800", "qa"), ("dev", "\uffa0"), ("dev", "qa\nlead")):
             pair = dict(owner=owner, reviewer=reviewer)
             self.write("IMPROVEMENTS.json", [dict(item, **pair)])

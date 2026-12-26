@@ -14,13 +14,17 @@ def need(ok, reason):
         raise ValueError(reason)
 
 
-def path(root, name):
+def path_parts(name):
     parts = name.split("/")
     need(not any(x.casefold() in ("", ".", "..", ".git", ".svn") or x.endswith((" ", "."))
                  or not x.isprintable() or "\\" in x or ":" in x or x.lower().endswith(".zip")
                  for x in parts), "unsafe_path")
+    return parts
+
+
+def path(root, name):
     p = root
-    for part in parts:
+    for part in path_parts(name):
         p = p / part
         need(not p.is_symlink() and not (p.exists() and
              getattr(p.lstat(), "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT), "link")
@@ -158,12 +162,13 @@ def actor_keys(value):
                                               unicodedata.category(c) in ("Zl", "Zp") for c in normalized):
         return set()
     # Existing joint reviews use a spaced '+'. Keep mail aliases such as qa+lab intact.
-    label = " ".join(unicodedata.normalize("NFC", normalized.casefold()).split())
+    label = " ".join(normalized.split())
     parts = [part.strip() for part in re.split(r"(?<!\S)\+(?!\S)", label)]
-    keys = set(parts)
-    if len(keys) != len(parts) or any(not any(c.isalnum() for c in part) for part in keys):
+    # A mark such as U+0345 can turn into a letter during case folding.
+    if any(not any(c.isalnum() for c in part) or re.search(r"(?<!\S)\+|\+(?!\S)", part) for part in parts):
         return set()
-    return keys
+    keys = {unicodedata.normalize("NFC", part.casefold()) for part in parts}
+    return keys if len(keys) == len(parts) else set()
 
 
 def independent_review(owner, reviewer):

@@ -212,7 +212,7 @@ def practice_inputs(root, rows):
             need(isinstance(name, str) and name.casefold() not in reserved
                  and not any(ch in name for ch in "*?[]")
                  and PurePosixPath(name).name.casefold() != "agents.md", "evolution_inputs")
-            lc.path(root, name)
+            lc.path_parts(name)
             reserved.add(name.casefold())
         result[test] = frozenset(names)
     return result
@@ -220,6 +220,47 @@ def practice_inputs(root, rows):
 
 def primary_files(row):
     return {row["implementation"], row["case"].partition("#")[0]}
+
+
+def rules_for(names):
+    return {str(p/"AGENTS.md") for name in names for p in PurePosixPath(name).parents}
+
+
+def dependency_hits(rows, inputs, files, ledger):
+    """Match reported changes, including deletion of a previous declaration."""
+    folded = {name.casefold() for name in files}
+    hits = {test for test, names in inputs.items() if any(n.casefold() in folded for n in names)}
+    if "evolution_inputs.json" in folded:
+        # The old list may be gone. Recompute known practices from the ledger.
+        hits.update(inputs.keys() | ledger.keys())
+    guides = {n for n in folded if PurePosixPath(n).name == "agents.md"}
+    if guides:
+        for test in ledger.keys() | inputs.keys():
+            related = primary_files(rows[test]).union(inputs.get(test, ()))
+            if any(rule.casefold() in guides for rule in rules_for(related)):
+                hits.add(test)
+    return hits
+
+
+def changed_neighbors(root, gaps):
+    """Match folders conservatively. Never conflate two distinct existing files."""
+    names = set()
+    for name in gaps:
+        if name.casefold() == "evolution_inputs.json" or PurePosixPath(name).name.casefold() == "agents.md":
+            continue
+        path = lc.path(root, name)
+        # Resolve the reported spelling on case-insensitive checkouts. Missing
+        # files may be deletions, so retain their spelling when comparing.
+        names.add(path.resolve().relative_to(root).as_posix() if path.exists() else name)
+    return names
+
+
+def neighbor(row, extra, gaps):
+    if not gaps:
+        return False
+    related = primary_files(row).union(extra)
+    folders = {PurePosixPath(n.casefold()).parent for n in related}
+    return any(PurePosixPath(n.casefold()).parent in folders for n in gaps - related)
 
 
 def scope(root, requested, files, rows, hits):
@@ -304,21 +345,6 @@ def evolve(root, data):
     rows = lc.roadmap(root, verify=False)
     inputs = practice_inputs(root, rows)
     changed = set(files)
-    # Match conservatively across checkout conventions, but read only the
-    # declared spelling. The formal test selector still requires an exact hit.
-    folded = {name.casefold() for name in changed}
-    hits = {test for test, names in inputs.items() if any(n.casefold() in folded for n in names)}
-    task, active, paused, legacy, paths = scope(root, task, files, rows, hits)
-    other_task = active is not None and task != active
-    scoped = bool(paths or any(row["task"] == task for row in rows.values()))
-    selected = lc.select_tests(root, data) if files else None
-    gaps = set(selected["unmapped"]) if selected else set()
-
-    def neighbor(test):
-        related = primary_files(rows[test]).union(inputs.get(test, ()))
-        folders = {PurePosixPath(n.casefold()).parent for n in related}
-        return any(PurePosixPath(n.casefold()).parent in folders for n in gaps - related)
-
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
     need(records == optional(root, "IMPROVEMENTS.json", []), "feedback_drift")
@@ -337,6 +363,17 @@ def evolve(root, data):
 
     def unresolved(test):
         return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
+
+    hits = dependency_hits(rows, inputs, files, ledger)
+    task, active, paused, legacy, paths = scope(root, task, files, rows, hits)
+    other_task = active is not None and task != active
+    scoped = bool(paths or any(row["task"] == task for row in rows.values()))
+    selected = lc.select_tests(root, data) if files else None
+    gaps = set(selected["unmapped"]) if selected else set()
+    neighbors = changed_neighbors(root, gaps)
+
+    def adjacent(test):
+        return neighbor(rows[test], inputs.get(test, ()), neighbors)
 
     # Select signals before computing risk. An auxiliary input can raise the
     # floor, but never expands the paths eligible for local-only test selection.
@@ -358,7 +395,7 @@ def evolve(root, data):
             match = "task"
         elif impl in paths:
             match = "shared"
-        elif PurePosixPath(impl).parent in scopes or (prior and neighbor(test)):
+        elif PurePosixPath(impl).parent in scopes or (prior and adjacent(test)):
             match = "directory"
         elif not scoped or unresolved(test) or (warnings and prior["source"]["id"] in reports):
             match = "project"
@@ -396,14 +433,23 @@ def evolve(root, data):
                 checksums[name] = None
         return checksums[name]
 
+    @lru_cache(maxsize=None)
+    def require_input(name):
+        path = lc.path(root, name)
+        # Windows can open a differently cased alias (or a short filename).
+        # Classifying that spelling instead of MotorControl.py can lower risk.
+        need(path.is_file() and path.resolve().relative_to(root).as_posix() == name
+             and path.stat().st_nlink == 1, "evolution_inputs")
+
     def basis(test):
         row = rows[test]
         need(lc.has_case(read_case, row["implementation"], row["case"]),
              "missing_case_"+test)
         extra = inputs.get(test, ())
+        for name in extra:
+            require_input(name)
         names = primary_files(row).union(extra)
-        for name in list(names):
-            names.update(str(p/"AGENTS.md") for p in PurePosixPath(name).parents)
+        names.update(rules_for(names))
         evidence_files = {n:file_digest(n) for n in names}
         need(all(evidence_files[n] for n in extra), "evolution_inputs")
         material = ["evolve-v1", project, declaration, test, row, evidence_files,
@@ -419,7 +465,7 @@ def evolve(root, data):
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
-            need(not conflict and not neighbor(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
+            need(not conflict and not adjacent(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
@@ -442,7 +488,7 @@ def evolve(root, data):
                 item["action"] = "withdrawn"
             else:
                 reasons = warnings
-                if neighbor(test):
+                if adjacent(test):
                     reasons.append("unmapped_neighbor")
                 if conflict:
                     reasons.append("policy_conflict")
