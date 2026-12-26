@@ -844,7 +844,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-115",
     "symptom": "生效示例提高风险后仍给局部建议",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-effective-before.md",
       "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
@@ -856,6 +856,11 @@
     "after": {
       "file": "docs/verification/KIT-750-effective-after.md",
       "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
     }
   },
   {
@@ -863,7 +868,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-116",
     "symptom": "叠加栈技术入口缺失",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-effective-before.md",
       "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
@@ -875,6 +880,11 @@
     "after": {
       "file": "docs/verification/KIT-750-effective-after.md",
       "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
     }
   },
   {
@@ -882,7 +892,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-117",
     "symptom": "无效规则和映射材料仍可作为依据",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-effective-before.md",
       "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
@@ -894,6 +904,11 @@
     "after": {
       "file": "docs/verification/KIT-750-effective-after.md",
       "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
     }
   },
   {
@@ -901,7 +916,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-118",
     "symptom": "空实践或矛盾回执可进入复用",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-effective-before.md",
       "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
@@ -913,6 +928,11 @@
     "after": {
       "file": "docs/verification/KIT-750-effective-after.md",
       "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
     }
   }
 ]
