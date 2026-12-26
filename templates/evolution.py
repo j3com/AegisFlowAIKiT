@@ -25,6 +25,7 @@ STACKS = {"general", "web", "android", "robot", "backend", "embedded"}
 ROLES = {"android-robot", "android-remote", "robot-edge", "robot-platform", "robot-simulation"}
 HEX = re.compile("[0-9a-f]{64}")
 TTL = 90
+LEDGER = "EVOLUTION.json"
 # Unicode letters or symbols which explicitly represent a filler or a blank.
 BLANK_GLYPHS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 
@@ -383,7 +384,7 @@ def evolve(root, data):
         by_test.setdefault(item["test"], []).append(key)
     today = now.date()
     ledger = {}
-    history = optional(root, "EVOLUTION.json", [])
+    history = optional(root, LEDGER, [])
     need(isinstance(history, list), "evolution_ledger")
     for ref in history:
         entry = parse(evidence(root, ref))
@@ -468,15 +469,32 @@ def evolve(root, data):
         need(path.is_file() and path.resolve().relative_to(root).as_posix() == name
              and path.stat().st_nlink == 1, "evolution_inputs")
 
+    # Check identity before reading any basis material. A ledger can be absent
+    # until the first decision, or have a second name on the same filesystem.
+    ledger_file = lc.path(root, LEDGER)
+    has_ledger = ledger_file.is_file()
+
+    @lru_cache(maxsize=None)
+    def is_ledger(name):
+        if name.casefold() == LEDGER.casefold():
+            return True
+        if not has_ledger:
+            return False
+        path = lc.path(root, name)
+        return path.is_file() and path.samefile(ledger_file)
+
+    def dependencies(test):
+        names = primary_files(rows[test]).union(inputs.get(test, ()))
+        return names | rules_for(names)
+
     def basis(test):
+        names = dependencies(test)
         row = rows[test]
         need(lc.has_case(read_case, row["implementation"], row["case"]),
              "missing_case_"+test)
         extra = inputs.get(test, ())
         for name in extra:
             require_input(name)
-        names = primary_files(row).union(extra)
-        names.update(rules_for(names))
         evidence_files = {n:file_digest(n) for n in names}
         need(all(evidence_files[n] for n in extra), "evolution_inputs")
         material = ["evolve-v1", project, declaration, test, row, evidence_files,
@@ -492,6 +510,7 @@ def evolve(root, data):
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
+            need(not any(map(is_ledger, dependencies(test))), "evolution_ledger_dependency")
             need(not conflict and not adjacent(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
@@ -513,6 +532,13 @@ def evolve(root, data):
             # An alert is not permission to reuse a practice. Only a related
             # scope needs the implementation, tests, rules and declared inputs.
             item["action"] = "recheck"
+        elif any(map(is_ledger, dependencies(test))):
+            item["action"] = "resolve"
+            item.setdefault("reasons", []).append("ledger_dependency")
+        elif assessment and assessment["test"] == test and assessment["action"] == "withdraw":
+            # A withdrawal needs the verified decision chain, not a new experiment.
+            item["action"] = "resolve"
+            item.setdefault("reasons", []).append("withdrawal_pending")
         else:
             item["basis"] = basis(test)
             if not prior:

@@ -400,6 +400,8 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 项目可自管根目录 EVOLUTION_INPUTS.json，详见[辅助文件](templates/LIFECYCLE.md#绑定影响实践的辅助文件)。先将关键辅助实现、规则及试验资料纳入项目自己的备份，再按 TEST 逐项核对 input_count 和 basis。未启用时无须建空文件。升级或回退不自动接管该清单。依据变化后重新对照并取得独立复核，保留原有决定。
 
+先[区分决定和依据](templates/LIFECYCLE.md#把决定和实践依据分开)。根目录 EVOLUTION.json 及同一文件的别名不能作为实践输入。旧候选可能接受这样的草稿，追加决定后却立即失效。遇到 ledger_dependency 应保留历史，纠正映射或按原前驱独立复核撤回。回退时还原配套工具与项目自管资料，人工排查同类循环。根目录未映射的邻项仍需完整核对。
+
 已有 v7.5.0 早期候选也要预览同版本升级。核对 deploy/config/governance.json 中的主栈、可选 profile 与 roles。早期声明无法还原全部叠加栈，先向维护者确认配置，团队只共享已审核的声明，保留各自的本机登记。手改文件须单独比对并按项目流程合并。缺少原始依据时停止复用。
 
 对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。手工观察和登记异常同样会提示其他任务。按需用 [source_review](templates/LIFECYCLE.md#按项目安排来源复核) 核对到期日和受影响数量。按 review_task 切换核对范围，保留本次全部变化和观测，缺少 basis 时不要生成采纳草稿。

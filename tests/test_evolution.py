@@ -209,6 +209,162 @@ class Evolution(unittest.TestCase):
         result = self.plan(files=["EVOLUTION_INPUTS.json"])
         self.assertEqual(result["signals"][0]["action"], "recheck")
 
+    def test_ledger_dependency(self):
+        from templates import evolution as ev
+        trial = self.example()
+        header = (KIT/"templates/roadmap.md").read_text("utf8")
+        ledger = "EVOLUTION.json"
+
+        def check(name, role):
+            row = self.row
+            if role == "implementation":
+                row = row.replace("src/api/a.py", name)
+            if role == "case":
+                row = row.replace("tests/t.py", name)
+            self.write("ROADMAP.md", header+row)
+            self.write("EVOLUTION_INPUTS.json", {"TEST-1":[name]} if role == "input" else {})
+            args = dict(task="TASK-1", files=[name])
+            result = ev.evolve(self.root, args)
+            self.assertEqual((result["local"], result["attention"]), ("full", 1))
+            signal, = result["signals"]
+            self.assertEqual((signal["action"], signal["reasons"]), ("resolve", ["ledger_dependency"]))
+            self.assertNotIn("basis", signal)
+            self.assertNotIn("practice", signal)
+            with self.assertRaisesRegex(ValueError, "^evolution_ledger_dependency$"):
+                ev.evolve(self.root, dict(args, proposal=trial))
+
+        for role in ("input", "implementation", "case"):
+            with self.subTest(role=role, state="before first decision"):
+                check(ledger, role)
+        self.write(ledger, [])
+        alias = "data/decisions.json"
+        (self.root/"data").mkdir()
+        (self.root/alias).hardlink_to(self.root/ledger)
+        for role in ("input", "implementation", "case"):
+            for name in (ledger, ledger.lower(), alias):
+                with self.subTest(role=role, name=name):
+                    check(name, role)
+        self.write("ROADMAP.md", header+self.row)
+        self.write("EVOLUTION_INPUTS.json", {})
+        # Ancestor instructions are implicit inputs to the same basis.
+        guide = self.root/"src/AGENTS.md"
+        guide.hardlink_to(self.root/ledger)
+        self.assertEqual(self.plan()["signals"][0]["reasons"], ["ledger_dependency"])
+        self.plan(proposal=trial, error="evolution_ledger_dependency")
+        guide.unlink()
+        # Spelling alone in a subdirectory does not identify the real ledger.
+        other = "data/EVOLUTION.json"
+        self.write(other, [])
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[other]})
+        valid = self.example()
+        self.assertEqual(self.plan(proposal=valid)["proposal"]["state"], "needs_review")
+        self.write(other, ["changed"])
+        self.plan(proposal=valid, error="evolution_stale")
+
+    def test_ledger_withdrawal(self):
+        from unittest.mock import patch
+        from templates import evolution as ev
+        self.source_fixture()
+        first = self.adoption()
+        self.write("EVOLUTION.json", [first])
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":["EVOLUTION.json"]})
+        # The unselected project still verifies its evidence, not its implementation.
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            result = ev.evolve(self.root, self.args)
+            names = [c.args[1] for c in reads.call_args_list]
+            self.assertIn(first["file"], names)
+            self.assertFalse({"src/api/a.py", "tests/t.py", self.helper} & set(names))
+            self.assertEqual([s["test"] for s in result["signals"]], ["TEST-2"])
+        self.args = dict(task="TASK-1", files=["EVOLUTION_INPUTS.json"])
+        withdraw = dict(action="withdraw", test="TEST-1", previous=first["sha256"])
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[self.helper]})
+        self.write(self.helper, "broken"+chr(0))
+        self.plan(error="non_text")
+        review = self.plan(proposal=withdraw)
+        self.assertEqual(review["proposal"]["state"], "needs_review")
+        self.assertEqual(review["signals"][0]["reasons"], ["withdrawal_pending"])
+        self.assertNotIn("basis", review["signals"][0])
+        self.assertNotIn("practice", review["signals"][0])
+        self.write(self.helper, "LIMIT=4")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":["EVOLUTION.json"]})
+        report = self.plan(proposal=withdraw, observations={"agent-evals":"b"*64})
+        self.assertEqual(report["proposal"]["state"], "needs_review")
+        signal = report["signals"][0]
+        self.assertEqual((signal["action"], signal["previous"]), ("resolve", first["sha256"]))
+        self.assertEqual(set(signal["reasons"]), {"source_changed", "ledger_dependency"})
+        self.assertFalse({"basis", "practice"} & signal.keys())
+        self.plan(proposal=dict(withdraw, previous=None), error="evolution_chain")
+        self.write("EVOLUTION.json", [first, self.write("bad.json", dict(withdraw, owner="dev", reviewer="DEV"))])
+        self.plan(error="self_review")
+        second = self.write("withdraw.json", dict(withdraw, owner="dev", reviewer="qa"))
+        self.write("EVOLUTION.json", [first, second])
+        self.plan(proposal=withdraw, error="evolution_chain")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[self.helper]})
+        item = self.plan()["signals"][0]
+        self.assertEqual((item["action"], item["previous"]), ("withdrawn", second["sha256"]))
+        third = self.adoption(previous=second["sha256"], name="new")
+        proposal = json.loads((self.root/third["file"]).read_bytes())
+        del proposal["owner"], proposal["reviewer"]
+        self.assertEqual(self.plan(proposal=proposal)["proposal"]["state"], "needs_review")
+        self.write("EVOLUTION.json", [first, second, third])
+        self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+        self.plan(proposal=proposal, error="evolution_chain")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":["EVOLUTION.json"]})
+        self.write("first-eval.json", "changed")
+        self.plan(proposal=dict(withdraw, previous=third["sha256"]), error="evidence_drift")
+
+    def test_root_neighbors(self):
+        from templates import evolution as ev
+        header = (KIT/"templates/roadmap.md").read_text("utf8")
+        self.write("FRONTIER.json", {"agent-evals":"a"*64})
+        self.write("a.py", "sample")
+        self.write("t.py", "def test_ok(): pass")
+
+        def git(*args):
+            return subprocess.check_output(["git", "-c", "core.autocrlf=false", *args],
+                                           cwd=self.root, timeout=30).decode().splitlines()
+
+        git("init", "-q")
+        for layout in ("nested", "root", "case"):
+            row = self.row
+            if layout == "root":
+                row = row.replace("src/api/a.py", "a.py")
+            if layout == "case":
+                row = row.replace("tests/t.py", "t.py")
+            self.args = dict(task="TASK-1", files=[row.split("|")[6]])
+            self.write("ROADMAP.md", header+row)
+            for bound in (False, True):
+                with self.subTest(layout=layout, bound=bound):
+                    self.write("EVOLUTION.json", [])
+                    self.write("EVOLUTION_INPUTS.json", {"TEST-1":["FRONTIER.json"]} if bound else {})
+                    self.example()
+                    self.write("EVOLUTION.json", [self.adoption()])
+                    git("add", ".")
+                    self.write("FRONTIER.json", {"agent-evals":"b"*64})
+                    changes = git("diff", "--name-only")
+                    self.assertEqual(changes, ["FRONTIER.json"])
+                    item = ev.evolve(self.root, dict(task="TASK-1", files=changes))["signals"][0]
+                    self.assertEqual(item["action"], "recheck")
+                    expected = {"source_changed"}
+                    if bound:
+                        expected.add("basis_changed")
+                    elif layout != "nested":
+                        expected.add("unmapped_neighbor")
+                    self.assertEqual(set(item["reasons"]), expected)
+                    self.write("FRONTIER.json", {"agent-evals":"a"*64})
+                    self.write("threshold.py", "LIMIT=4")
+                    changes = git("ls-files", "--others", "--exclude-standard")
+                    self.assertEqual(changes, ["threshold.py"])
+                    result = ev.evolve(self.root, dict(task="TASK-1", files=changes))
+                    self.assertEqual(result["local"], "full")
+                    signal = result["signals"][0]
+                    if bound or layout != "nested":
+                        self.assertEqual(signal["reasons"], ["unmapped_neighbor"])
+                        self.assertNotIn("practice", signal)
+                    else:
+                        self.assertEqual(signal["action"], "consult")
+                    (self.root/"threshold.py").unlink()
+
     def test_project_profile(self):
         self.assertEqual(self.plan()["profile"]["stack"], "unknown")
         self.write("deploy/config/governance.json", dict(format=52, stack="general", mode="standard", minimum_risk="L0"))

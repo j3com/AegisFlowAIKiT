@@ -137,3 +137,6 @@
 |7.5.0|REQ-129|KIT-750G|verified|跨任务核对到期边界、反馈优先级及撤回|templates/evolution.py|TEST-129|tests/test_evolution.py#test_source_expiry|
 |7.5.0|REQ-130|KIT-750G|verified|来源提醒仅核验记录，按原任务再查实现与辅助输入|templates/evolution.py|TEST-130|tests/test_evolution.py#test_source_reading|
 |7.5.0|REQ-131|KIT-750G|verified|按需汇总最新采纳的来源、重评数和最早到期日|templates/evolution.py|TEST-131|tests/test_evolution.py#test_source_review|
+|7.5.0|REQ-132|KIT-750H|verified|识别根决定账本及其别名，阻止实践自引用|templates/evolution.py|TEST-132|tests/test_evolution.py#test_ledger_dependency|
+|7.5.0|REQ-133|KIT-750H|verified|保留旧决定的核对与撤回，修正依据后允许后继|templates/evolution.py|TEST-133|tests/test_evolution.py#test_ledger_withdrawal|
+|7.5.0|REQ-134|KIT-750H|verified|按实际 Git 变化核对根目录、来源输入与相邻文件|templates/evolution.py|TEST-134|tests/test_evolution.py#test_root_neighbors|

@@ -110,4 +110,4 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 
 ## 项目自适应与技术评估
 
-lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。共享治理声明格式 52 增加可选 profile、roles。evolve 依据实际选中的质量配置和治理下限计算建议，按项目保留审查链。对最新有效决定逐条核对离线回执、观察、登记与期限，再按任务选取建议。仅由跨任务提醒命中的记录不展开实现，按需按来源汇总，正式检查仍独立运行。项目自管的 EVOLUTION_INPUTS.json 只按测试补充本地实践依据，未覆盖的改动仍须完整核验。lifecycle、portfolio 和 evolution 在对应命令核对审核协议，不自动推断人员身份。evolve 不触发网络或执行输入。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。
+lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。共享治理声明格式 52 增加可选 profile、roles。evolve 依据实际选中的质量配置和治理下限计算建议，按项目保留审查链。对最新有效决定逐条核对离线回执、观察、登记与期限，再按任务选取建议。仅由跨任务提醒命中的记录不展开实现，按需按来源汇总，正式检查仍独立运行。项目自管的 EVOLUTION_INPUTS.json 只按测试补充本地实践依据，未覆盖的改动仍须完整核验。根 EVOLUTION.json 只保存决定引用。实践输入按文件身份排除该账本。撤回依赖已核对的决定链，不用失效的当前材料生成新依据。lifecycle、portfolio 和 evolution 在对应命令核对审核协议，不自动推断人员身份。evolve 不触发网络或执行输入。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。

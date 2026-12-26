@@ -1102,5 +1102,24 @@
       "file": "docs/verification/KIT-750-sources-review.md",
       "sha256": "a744bbf2128e905173767eb9589ddcfe02428bd9dd257316c22813b4afd4b51b"
     }
+  },
+  {
+    "id": "FIX-750-132",
+    "owner": "kit-maintainer",
+    "test": "TEST-132",
+    "symptom": "实践将自身决定账本当作依据，采纳后立即失效",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-before.md",
+      "sha256": "1f7f0c8e273ba0eb5b9602acee97b09f624f65a19477acd3c40f244976ea9e5c"
+    },
+    "cause": "把可追加的决定索引列为决定自身的稳定输入，撤回又重算当前实践依据",
+    "prevention": "排除根账本及其别名，保留历史核对，撤回不依赖新的实践依据。",
+    "rollback": "恢复同批可信工具和自管原件，保留决定链，手工排查循环，暂停旧实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-after.md",
+      "sha256": "997458285bad29461e534c5908b92dcc5b5f98487b41392dc304a3cbc3055841"
+    }
   }
 ]
