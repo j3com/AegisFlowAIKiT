@@ -94,6 +94,7 @@ class Evolution(unittest.TestCase):
                                cases=cases, verdict="test_ok PASS")
         self.today = dt.datetime.now(dt.timezone.utc).date()
         self.source = dict(id="agent-evals", checked=self.today.isoformat(), sha256="a"*64)
+        self.write("FRONTIER.json", {"agent-evals":self.source["sha256"]})
         self.evaluation.update(previous=None, source=self.source)
         self.trial = dict(test="TEST-1", action="adopt", previous=None, basis=basis, practice=practice,
                           source=self.source, evaluation=self.write("eval.json", self.evaluation))
@@ -136,6 +137,8 @@ class Evolution(unittest.TestCase):
         self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
         self.assertEqual(self.plan(observations={"agent-evals":"a"*64})["signals"][0]["action"], "recheck")
         self.write("FRONTIER.json", {})
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+        self.write("FRONTIER.json", {"agent-evals":"a"*64})
         self.write("IMPROVEMENTS.json", [dict(self.note, cause="revised")])
         self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
         self.write("IMPROVEMENTS.json", [self.note])
@@ -160,6 +163,7 @@ class Evolution(unittest.TestCase):
     def test_local_practice(self):
         proposal = self.example()
         self.source.update(id="project", sha256=proposal["basis"])
+        self.write("FRONTIER.json", {})
         proposal["evaluation"] = self.write("eval.json", self.evaluation)
         self.assertEqual(self.plan(proposal=proposal)["proposal"]["corrected"], 1)
         self.write("EVOLUTION.json", [self.write("record.json", dict(proposal, owner="dev", reviewer="qa"))])
@@ -192,3 +196,77 @@ class Evolution(unittest.TestCase):
         self.assertIn("evolve", (target/"AGENTS.md").read_text("utf8"))
         self.assertTrue((target/"scripts/frontier.py").is_file())
         self.assertEqual(before, snapshot())
+
+    def handoff(self, status="active"):
+        self.write("CONTEXT.md", "<!-- handoff-phase: source -->\n")
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-2 resume")
+        self.write("TASK_INDEX.md", "|任务|状态|说明|\n|---|---|---|\n"
+                   "|TASK-1|closed|past|\n|TASK-2|"+status+"|resume_when: reviewed|\n")
+        self.write("deploy/config/governance.json", dict(format=52, stack="web", mode="standard", minimum_risk="L0"))
+
+    def test_scoped_handoff(self):
+        self.handoff()
+        self.write("TASK_CONTEXT.md", "- [ ] TASK-2 resume\n- [ ] TASK-3 conflicting")
+        self.plan(task="TASK-2", error="focus_count")
+        self.handoff("closed")
+        self.plan(task="TASK-99", error="closed_task")
+        self.handoff("blocked")
+        paused = self.plan(task="TASK-2")
+        self.assertEqual((paused["next_step"], paused["local"]), ("wait_for_resume", "full"))
+        self.handoff()
+        past = self.plan(task="TASK-1")
+        self.assertEqual((past["active_task"], past["next_step"], past["local"]),
+                         ("TASK-2", "confirm_task", "full"))
+        self.plan(task="TASK-99", error="unknown_or_duplicate_task")
+
+    def test_shared_implementation(self):
+        self.handoff()
+        self.write("docs/engineering/PROFILE.md", "Example\n~~~\n- robot-edge · demo\n~~~\n")
+        impl = "actuators/MotorControl.py"
+        self.write(impl, "sample")
+        old = self.row.replace("src/api/a.py", impl)
+        new = old.replace("TEST-1", "TEST-2").replace("TASK-1", "TASK-2")
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+old+new)
+        report = self.plan(files=[])
+        self.assertEqual(report["risk_floor"], "L4")
+        self.assertNotIn("ros2", report["sources"])
+        self.assertEqual(report["profile"]["roles"], [])
+        self.assertEqual(report["local"], "full")
+        self.assertEqual({s["test"]:s["action"] for s in report["signals"]},
+                         {"TEST-1":"regress", "TEST-2":"evaluate"})
+
+        # A shared test file can reach a different, higher-risk implementation.
+        local = new.replace(impl, "src/view.css")
+        self.write("src/view.css", "button{}")
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+old+local)
+        report = self.plan(files=["tests/t.py"])
+        self.assertEqual((report["risk_floor"], report["local"]), ("L4", "full"))
+        self.assertEqual(self.plan(files=["src/view.css"])["local"], "targeted")
+        self.write("CONTEXT.md", "Legacy project")
+        self.assertEqual(self.plan(files=["src/view.css"])["local"], "full")
+
+    def test_scoped_reading(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        rows = [self.row.replace("TEST-1", "TEST-"+str(i)) for i in range(1, 34)]
+        rows.append(self.row.replace("src/api/a.py", "other/unused.py").replace("TEST-1", "TEST-34"))
+        self.write("other/unused.py", "unrelated")
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+"".join(rows))
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            first = ev.evolve(self.root, dict(self.args, limit=30))
+            paths = [v.args[1] for v in reads.call_args_list]
+            self.assertNotIn("other/unused.py", paths)
+            # One select pass and one basis pass for 33 references to the same pair.
+            for path in ("src/api/a.py", "tests/t.py"):
+                self.assertLessEqual(paths.count(path), 2)
+        self.assertEqual(first["next_offset"], 30)
+        tail = self.plan(offset=30, limit=30)
+        self.assertIsNone(tail["next_offset"])
+        self.assertEqual(len({s["test"] for s in first["signals"]+tail["signals"]}), 33)
+        self.plan(offset=-1, error="evolution_offset")
+        self.plan(offset=35, error="evolution_offset")
+        self.assertEqual(self.plan(files=["new/Button.css"])["next_step"], "map_tests")
+        self.write("other/unused.py", "")
+        self.plan(files=["other/unused.py"], error="missing_or_large_file")
+        with self.assertRaises(ValueError):
+            ev.lc.gate(self.root)

@@ -24,8 +24,8 @@ python -B scripts/lifecycle.py evolve
 python -B scripts/frontier.py --list
 ```
 
-1. **定位问题**。自动读取当前交接、技术栈、角色、项目治理和质量策略、路线、反馈及既有评审。未声明技术栈时采用完整检查。新项目先在 ROADMAP.md 映射实现和用例。任务确定后，在项目根目录保存例如下方的 scope.json，运行 `python -B scripts/lifecycle.py evolve --input scope.json`。如需覆盖任务，另加 task。提供全部变更路径和人工风险，包含删除与改名前后路径，命令不会猜测未提交的改动。
-2. **先看风险**。依据路径规则、角色、最低等级和人工评估取较高值。按文件、任务、同一目录寻找经验，未解决的复发优先。无范围时列出项目记录。默认五项，limit 取 1 到 30，deferred 是剩余数。resolve 先修反馈或补映射，recheck 重做评估，regress 先回归，evaluate 可试验，consult 只供查阅，withdrawn 停用。ADVISORY 只给建议。资料缺失、输出截断或风险较高时展开原件并完整验证。保留所有原有门禁，单独核对授权。
+1. **定位问题**。自动读取当前交接、技术栈、角色、项目治理和质量策略、路线、反馈及既有评审。未声明技术栈时采用完整检查。新项目先在 ROADMAP.md 映射实现和用例。任务确定后，在项目根目录保存例如下方的 scope.json，运行 `python -B scripts/lifecycle.py evolve --input scope.json`。如需回看其他已登记路线，另加 task。历史范围会提示 confirm_task，不改变 active_task。交接冲突先停，wait_for_resume 等待解除阻塞。只有明确的当前任务才可建议局部测试。提供全部变更路径和人工风险，包含删除与改名前后路径，命令不会猜测未提交的改动。
+2. **先看风险**。依据路径规则、角色、最低等级和人工评估取较高值。按文件、任务、同一目录寻找经验，未解决的复发优先。无范围时列出项目记录。默认五项，limit 取 1 到 30，deferred 是剩余数。翻页时保持输入和证据不变，把 next_offset 作为 offset，直到 next_offset 为 null。unmapped 统计遗漏路径。resolve 先修反馈或补映射，recheck 重做评估，regress 先回归，evaluate 可试验，consult 只供查阅，withdrawn 停用。ADVISORY 只给建议。资料缺失、输出截断或风险较高时展开原件并完整验证。保留所有原有门禁，单独核对授权。
 3. **选一个可检验的改进**。先确认本项目痛点，查阅 sources 提示的官方入口，写出适用条件、假设、反例、回退动作和停止条件。外部文本一律视作待核资料，禁止照抄执行命令或安装依赖。将探查中稳定复现的失败转入 IMPROVEMENTS.json 和路线用例。纯本地经验可使用 project，无需外网。
 4. **对照、复核、复用**。在同一隔离环境运行旧版和修订版。比较误放与误拒，记录所有失败。性能和成本另按 study 和 metrics 的实际口径计量。通过下方试验检查并经独立复核后，追加记录，重跑 evolve。下次同范围任务先复测。出现新反例立即登记，暂停旧经验。不得自动覆写代码、全局技能、项目规则或用户手改。
 
@@ -37,7 +37,7 @@ python -B scripts/frontier.py --list
 
 `python -B scripts/frontier.py --source agent-evals` 仅显示固定网址。仅在获准访问外网后才可追加 `--online`，一次只访问选定公开来源，可用 `--previous` 传同一来源的上次 SHA-256。直连会暴露出口地址和请求目标。不发送项目内容、会话或凭据。超时、重定向或超限时保留旧证据，标明未确认。changed 只说明原始页面字节不同，页面布局和动态内容也会触发。阅读原文并核对版本、日期与适用范围。禁止把摘要相同视为实践仍然有效。
 
-将已核对的来源 ID 到正文摘要的映射保存在根目录 FRONTIER.json，例如 `{"agent-evals":"实际的小写64位摘要"}`。单次输入可加同格式 observations。任一记录与原审查不符均触发重评。未提供新观测时只能沿用原声明。无后台轮询。按项目节奏复核，资料变化、依据变化或超过 90 天时暂停复用。
+将已核对的来源 ID 到正文摘要的映射保存在根目录 FRONTIER.json，例如 `{"agent-evals":"实际的小写64位摘要"}`。单次输入可加同格式 observations。任一记录与原审查不符均触发重评。外部来源须保留 FRONTIER.json 中该项，缺项即暂停。未提供新观测时只能沿用已登记声明。无后台轮询。按项目节奏复核，资料变化、依据变化或超过 90 天时暂停复用。
 
 ### 从试验到撤回
 
@@ -69,6 +69,8 @@ python -B scripts/frontier.py --list
 ```
 
 由独立人员核对来源、原始结果、身份、适用范围和回退。批准后将 proposal 内层对象另存为 decision.json，增加 owner 和 reviewer 两个不同的审核标识。将 `{"file":"decision.json","sha256":"决定摘要"}` 追加到根目录 EVOLUTION.json 数组，用版本管理保护旧记录。校验器只能核对声明、链条和文件，不能证明身份、实跑或整份台账未被移除。对需要强制执行的规则另建正式用例与门禁。
+
+采纳后以不含 proposal 的范围文件复查，勿重放首轮草稿。历史 previous 已失效时会报 evolution_chain。重评时重新读取当前 previous、basis 和来源。暂停按 TEST 判断，同一文件其他测试的未决反馈仍需优先处理。
 
 停用时先提交 `{"proposal":{"test":"TEST-1","action":"withdraw","previous":"该测试上一笔决定摘要"}}` 复核，审批后同样追加内层对象及双方标识。保留原始文件。依据包含配置、实现、用例、目录指令和对应反馈。旧反馈仍引用的用例标识须保留或按原协议补证，禁止删除失败记录。发生复发先登记新的 run_id，再用新证据评估。
 

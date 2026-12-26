@@ -1,14 +1,16 @@
 """Read-only, project-scoped learning. No external commands, writes or network."""
 import datetime as dt
 import json
+from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from importlib.util import module_from_spec, spec_from_file_location
 import re
 
 if __package__:
-    from . import lifecycle as lc
+    from . import context_check as context, lifecycle as lc
     from .frontier import SOURCES
 else:
+    import context_check as context
     import lifecycle as lc
     from frontier import SOURCES
 
@@ -61,7 +63,7 @@ def profile(root, files):
     mode = max(mode, policy.get("mode", mode), key=MODES.index)
     guide = "docs/engineering/PROFILE.md"
     content = lc.text(root, guide) if lc.path(root, guide).exists() else ""
-    roles = sorted(ROLES.intersection(re.findall(r"(?m)^- ([a-z-]+) · ", content)))
+    roles = sorted(ROLES.intersection(re.findall(r"(?m)^- ([a-z-]+) · ", context.outside_fences(content))))
     floor = max(floor, policy.get("minimum_risk", floor), "L3" if roles or stack in ("robot", "embedded") else "L0")
     topics = dict(android="android", web="web", robot="ros2", backend="backend", embedded="embedded")
     sources = [topics[stack]] if stack in topics else []
@@ -132,12 +134,36 @@ def review(root, rows, entry, ledger, today, *, signed):
     return experiment(root, entry, today) if action == "adopt" else {}
 
 
+def scope(root, requested, files, rows):
+    active, paused, legacy = None, False, False
+    if lc.path(root, "TASK_CONTEXT.md").exists() or lc.path(root, "TASK_INDEX.md").exists():
+        # A historical scope may be reviewed but may never replace the active task.
+        active = lc.brief(root, None, 512, None)["task"]
+        handoff = context.inspect(root, reading=True)
+        for issue in handoff["issues"]:
+            need(issue["code"] == "missing_phase", issue["code"])
+        legacy = bool(handoff["issues"])
+        paused = handoff["blocked"]
+        if requested and requested != active:
+            need(any(row["task"] == requested for row in rows.values()), "unknown_or_duplicate_task")
+    task = requested or active
+    changed = set(files)
+    paths = {r["implementation"] for r in rows.values()
+             if (r["task"] in (task, active) or r["case"].partition("#")[0] in changed)
+             and r["implementation"] not in ("", "-")}
+    for name in paths:
+        lc.path(root, name)
+    return task, active, paused, legacy, paths | changed
+
+
 def evolve(root, data):
-    need(isinstance(data, dict) and set(data) <= {"task", "files", "risk", "limit", "proposal", "observations"},
+    need(isinstance(data, dict) and set(data) <= {"task", "files", "risk", "limit", "offset", "proposal", "observations"},
          "evolution_request")
     task, files, risk = data.get("task"), data.get("files", []), data.get("risk", "L0")
     limit, observations = data.get("limit", 5), data.get("observations", {})
     need(type(limit) is int and 1 <= limit <= 30, "evolution_limit")
+    offset = data.get("offset", 0)
+    need(type(offset) is int and offset >= 0, "evolution_offset")
     need(risk in LEVELS, "evolution_risk")
     need("task" not in data or (lc.ROUTE_ID.fullmatch(task) and task.startswith(("TASK-", "KIT-"))),
          "evolution_task")
@@ -149,13 +175,14 @@ def evolve(root, data):
     tracking = optional(root, "FRONTIER.json", {})
     need(isinstance(tracking, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in tracking.items()),
          "evolution_observation")
-    project, sources, declaration, detected = profile(root, files)
+    # Verify the structure globally. Open implementation and case files only for
+    # matching advice. The separate release gate still checks every verified row.
+    rows = lc.roadmap(root, verify=False)
+    task, active, paused, legacy, paths = scope(root, task, files, rows)
+    other_task = active is not None and task != active
+    project, sources, declaration, detected = profile(root, paths)
     floor = max(project["minimum_risk"], risk, detected)
-    rows = lc.roadmap(root)
-    if task is None and lc.path(root, "TASK_CONTEXT.md").exists():
-        # Use the same single, unfenced task and index validation as brief.
-        task = lc.brief(root, None, 512, None)["task"]
-    scoped = bool(files or any(row["task"] == task for row in rows.values()))
+    scoped = bool(paths or any(row["task"] == task for row in rows.values()))
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
     need(records == optional(root, "IMPROVEMENTS.json", []), "feedback_drift")
@@ -174,6 +201,16 @@ def evolve(root, data):
 
     # Recompute after each change. Never rely on a cached assessment or execute a rule.
     checksums = {}
+
+    @lru_cache(maxsize=4)
+    def read_case(name):
+        # Reuse a few adjacent mappings within this invocation only. Validate and
+        # hash the same bytes; re-reading an evicted file must not change its basis.
+        raw = lc.raw(root, name)
+        checksum = lc.sha(raw)
+        need(checksums.setdefault(name, checksum) == checksum, "evolution_drift")
+        return raw.decode("utf-8-sig")
+
     def file_digest(name):
         if name not in checksums:
             checksums[name] = lc.sha(lc.raw(root, name)) if lc.path(root, name).is_file() else None
@@ -181,6 +218,8 @@ def evolve(root, data):
 
     def basis(test):
         row = rows[test]
+        need(lc.has_case(read_case, row["implementation"], row["case"]),
+             "missing_case_"+test)
         names = {row["implementation"], row["case"].partition("#")[0]}
         for name in list(names):
             names.update(str(p/"AGENTS.md") for p in PurePosixPath(name).parents)
@@ -193,7 +232,7 @@ def evolve(root, data):
     def current(entry):
         source = entry["source"]
         key, value = source["id"], source["sha256"]
-        return observations.get(key, value) == tracking.get(key, value) == value
+        return key == "project" or (observations.get(key, value) == value and tracking.get(key) == value)
 
     proposal = data.get("proposal")
     assessment = None
@@ -208,7 +247,7 @@ def evolve(root, data):
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
 
     selected = lc.select_tests(root, data) if files else None
-    scopes = {PurePosixPath(n).parent for n in files} - {PurePosixPath(".")}
+    scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
     signals = []
     for test, row in rows.items():
         keys = by_test.get(test, [])
@@ -219,6 +258,8 @@ def evolve(root, data):
             match = "file"
         elif task and row["task"] == task:
             match = "task"
+        elif impl in paths:
+            match = "shared"
         elif PurePosixPath(impl).parent in scopes:
             match = "directory"
         elif not scoped or pending:
@@ -245,13 +286,19 @@ def evolve(root, data):
                 item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
         signals.append(item)
     order = ("resolve", "recheck", "withdrawn", "consult", "regress", "evaluate")
-    signals.sort(key=lambda i: (order.index(i["action"]), ("file","task","directory","project").index(i["match"]),
+    signals.sort(key=lambda i: (order.index(i["action"]), ("file","task","shared","directory","project").index(i["match"]),
                                 -i["occurrences"], i["test"]))
     blocked = sum(s["action"] in ("resolve", "recheck") for s in signals)
-    full = (not selected or selected["local"] == "full" or blocked or floor >= "L3"
-            or project["stack"] == "unknown" or len(signals) > limit)
-    return dict(status="ADVISORY", task=task, profile=project, risk_floor=floor, sources=sources,
-                next_step=("map_tests" if not rows else "review_alerts" if blocked else
+    need(not offset or offset < len(signals), "evolution_offset")
+    stop = offset + limit
+    unmapped = len(selected["unmapped"]) if selected else 0
+    full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
+            or blocked or floor >= "L3"
+            or project["stack"] == "unknown" or offset or len(signals) > limit)
+    return dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
+                next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
+                           "review_alerts" if blocked else "map_tests" if not rows or unmapped else
                            "scope_changes" if not files else "verify_full" if full else "test_first"),
                 local="full" if full else "targeted", full_gate_required=True, proposal=assessment,
-                signals=signals[:limit], deferred=max(0, len(signals)-limit), attention=blocked)
+                signals=signals[offset:stop], deferred=max(0, len(signals)-stop), attention=blocked,
+                next_offset=stop if stop < len(signals) else None, unmapped=unmapped)

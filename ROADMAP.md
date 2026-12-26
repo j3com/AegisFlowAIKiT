@@ -115,3 +115,6 @@
 |7.5.0|REQ-107|KIT-750|verified|项目安装后可离线复盘且不写入项目|common/kit.py|TEST-107|tests/test_evolution.py#test_generated_loop|
 |7.5.0|REQ-108|KIT-750|verified|补齐百分比、用例数量及零失败签收对照|templates/deploy/acceptance.py|TEST-108|tests/test_validation.py#test_signoff_rate_counts|
 |7.5.0|REQ-109|KIT-750|verified|本项目实践经新反馈自动暂停并要求重评|templates/lifecycle.py|TEST-109|tests/test_evolution.py#test_local_practice|
+|7.5.0|REQ-110|KIT-750A|verified|交接冲突拒绝并隔离历史任务和阻塞状态|templates/evolution.py|TEST-110|tests/test_evolution.py#test_scoped_handoff|
+|7.5.0|REQ-111|KIT-750A|verified|同一实现及共用用例继承风险并排除角色示例|templates/evolution.py|TEST-111|tests/test_evolution.py#test_shared_implementation|
+|7.5.0|REQ-112|KIT-750A|verified|无关实现不展开、重复读取有界、建议支持翻页|templates/evolution.py|TEST-112|tests/test_evolution.py#test_scoped_reading|

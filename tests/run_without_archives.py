@@ -13,6 +13,9 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_evolution.Evolution.test_scoped_handoff",
+    "test_evolution.Evolution.test_shared_implementation",
+    "test_evolution.Evolution.test_scoped_reading",
     "test_evolution.Evolution.test_project_profile",
     "test_evolution.Evolution.test_scope_and_recurrence",
     "test_evolution.Evolution.test_trial_and_review",

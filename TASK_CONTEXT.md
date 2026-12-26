@@ -154,6 +154,8 @@
 - [x] KIT-742B 本地复核完成。保留原候选 847fa49，托管未授权。
 - [x] KIT-750 新增[项目改进和技术评估](docs/archive/KIT-750.md)。修订误判，完成[新增专项](docs/verification/KIT-750-after.md)及[技术审查](docs/verification/KIT-750-review.md)。无新增依赖或持久变量。
 
+- [x] KIT-750A 完成[项目建议盲测](docs/archive/KIT-750A.md)、反馈复测及独立审查。首次试验已入账，复查请用 scope。无新增依赖或持久变量。
+
 ## 唯一下一步
 
 - [ ] KIT-750B 按[任务卡](docs/tasks/KIT-750B.md)在隔离副本复核适用性和误报。限本地，正式版与真实全局保持 v7.4.1。

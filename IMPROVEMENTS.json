@@ -742,5 +742,77 @@
       "file": "docs/verification/KIT-750-review.md",
       "sha256": "41d6f82c57fb10e65291fbf24883ad68a22b5686a97290989b7da7894538fd57"
     }
+  },
+  {
+    "id": "FIX-750-110",
+    "owner": "kit-maintainer",
+    "test": "TEST-110",
+    "symptom": "指定任务可跳过当前焦点冲突和阻塞",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "仅自动模式读取交接",
+    "prevention": "始终核实当前交接，回看历史保留当前任务，阻塞先等恢复",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
+  },
+  {
+    "id": "FIX-750-111",
+    "owner": "kit-maintainer",
+    "test": "TEST-111",
+    "symptom": "共用电机实现或测试时可能低估风险",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "仅检查手工列出的路径",
+    "prevention": "合并已登记实现与用例对应路径，忽略围栏内角色示例",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
+  },
+  {
+    "id": "FIX-750-112",
+    "owner": "kit-maintainer",
+    "test": "TEST-112",
+    "symptom": "读取无关实现且建议无法翻页",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "建议阶段全量展开实现并在输出时截断",
+    "prevention": "限定建议读取范围，缓存不跨调用，分页并保留完整门禁",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
   }
 ]

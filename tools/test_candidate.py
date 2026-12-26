@@ -22,6 +22,17 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_practice_replay(self):
+        from replay_practice import replay
+        self.assertEqual(replay(), dict(pairs=85, false_allow=25, false_block=20, remaining=0))
+
+    def test_practice_replay_drift(self):
+        from unittest.mock import patch
+        import replay_practice as trial
+        with patch.object(trial, "run", return_value=["allow"] * 85):
+            with self.assertRaisesRegex(ValueError, "trial_mismatch"):
+                trial.replay()
+
     def test_evolution_trace(self):
         check_trace(ROOT, "7.5.0", "971682b4a78fda95a7efbebf140bbdfbbac8229f")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):
