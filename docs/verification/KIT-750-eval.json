@@ -1,0 +1,525 @@
+{
+  "test": "TEST-108",
+  "basis": "0da6dd28a11f75f3aa4c40f5ee738e5eef95ea6d850a82830d87231be40a4bae",
+  "source": {
+    "id": "harness",
+    "checked": "2026-12-26",
+    "sha256": "20c9aa541850f96abf5db354ded9e1dee16fb40c3043f9bd498ee862a626284e"
+  },
+  "previous": null,
+  "practice": "74a421e87ae813792dc5decff0b815f7e07d3b991ea8eeb8322edb2377bdb625",
+  "marker": "test_signoff_rate_counts",
+  "cases": [
+    {
+      "id": "reject-01",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-02",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-03",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-04",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-05",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-06",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-07",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-08",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-09",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-10",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-11",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-12",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-13",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-14",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-15",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-16",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-17",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-18",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-19",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-20",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-21",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-22",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-23",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-24",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-25",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-26",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-27",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-28",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-29",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-30",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-31",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-32",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-33",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-34",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-35",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-36",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-37",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-38",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-39",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-40",
+      "expect": "block",
+      "before": "allow",
+      "after": "block"
+    },
+    {
+      "id": "reject-41",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-42",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-43",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-44",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-45",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-46",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "reject-47",
+      "expect": "block",
+      "before": "block",
+      "after": "block"
+    },
+    {
+      "id": "accept-01",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-02",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-03",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-04",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-05",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-06",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-07",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-08",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-09",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-10",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-11",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-12",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-13",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-14",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-15",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-16",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-17",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-18",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-19",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-20",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-21",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-22",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-23",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-24",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-25",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-26",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-27",
+      "expect": "allow",
+      "before": "block",
+      "after": "allow"
+    },
+    {
+      "id": "accept-28",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-29",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-30",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-31",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-32",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-33",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-34",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-35",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-36",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-37",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    },
+    {
+      "id": "accept-38",
+      "expect": "allow",
+      "before": "allow",
+      "after": "allow"
+    }
+  ],
+  "verdict": "test_signoff_rate_counts PASS"
+}

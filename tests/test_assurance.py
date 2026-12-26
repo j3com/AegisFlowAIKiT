@@ -421,6 +421,31 @@ class Case(unittest.TestCase):
         args = ["--release",self.g.dest,"--report",report,"--record",record]
         return args, record, note, single
 
+    def test_signoff_raw_records(self):
+        self.g.approve()
+        self.g.tool("release_build")
+        args, record, note, single = self.signoff_fixture()
+        raw = json.dumps(note)
+        for key, other in (("status", "FAIL"), ("status", "PASS"), ("evidence", "NOT_RUN"),
+                           ("accepted_by", "lab"), ("results", {})):
+            value = json.dumps({key: (single if key in single else note)[key]})[1:-1]
+            extra = json.dumps({key: other})[1:-1]
+            for pair in ((value, extra), (extra, value)):
+                with self.subTest(key=key, pair=pair):
+                    record.write_text(raw.replace(value, ", ".join(pair)), "utf8")
+                    result = self.g.tool("acceptance", *args, ok=False)
+                    self.assertIn("重复字段", result["reason"])
+        for word in ("NOT PASS", "NOT OK", "PASS=0", "验收不通过", "ERROR",
+                     "LAB-0 FAIL", "0/10 passed", "通过率为0%"):
+            with self.subTest(word=word):
+                single["evidence"] = word
+                save(record, note)
+                self.g.tool("acceptance", *args, ok=False)
+        self.assertFalse((self.g.out/"acceptance").exists())
+        single["evidence"] = "LAB-1 0 次失败，无阻塞"
+        save(record, note)
+        self.assertEqual("ACCEPTED", self.g.tool("acceptance", *args)["status"])
+
     def test_signoff_date_and_evidence(self):
         self.g.approve()
         self.g.tool("release_build")

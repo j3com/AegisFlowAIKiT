@@ -98,3 +98,23 @@
 |7.4.1|REQ-90|KIT-741|verified|校验失败及缺侧观测并保留配对口径|templates/lifecycle.py|TEST-90|tests/test_lifecycle.py#test_time_basis_study|
 |7.4.1|REQ-91|KIT-741|verified|拒绝非法或仅嵌套声明并兼容旧输入|templates/lifecycle.py|TEST-91|tests/test_lifecycle.py#test_time_basis_invalid|
 |7.4.1|REQ-92|KIT-741|verified|显式要求时间口径且与毫秒开关独立|templates/lifecycle.py|TEST-92|tests/test_lifecycle.py#test_time_basis_cli|
+|7.4.2|REQ-93|KIT-742|verified|普通阶段拒绝显式计划或失败并兼容缺省字段|templates/lifecycle.py|TEST-93|tests/test_lifecycle.py#test_stage_receipts|
+|7.4.2|REQ-94|KIT-742|verified|状态、事件追溯与发布复核一致拦截非法阶段|templates/lifecycle.py|TEST-94|tests/test_lifecycle.py#test_stage_receipt_commands|
+|7.4.2|REQ-95|KIT-742|verified|npm 新旧清单不得指向同一文件或硬链接|templates/portfolio.py|TEST-95|tests/test_lifecycle.py#test_npm_previous_identity|
+|7.4.2|REQ-96|KIT-742|verified|拦截非法阶段且不生成生产审批草稿|templates/lifecycle.py|TEST-96|tests/test_validation.py#test_stage_receipt_drafts|
+|7.4.2|REQ-97|KIT-742|verified|多条件签收拒绝明确否定与零通过证据|templates/deploy/acceptance.py|TEST-97|tests/test_validation.py#test_signoff_negations|
+|7.4.2|REQ-98|KIT-742|verified|测试统计逐层拒绝重复键且与顺序无关|templates/deploy/test_counts.py|TEST-98|tests/test_validation.py#test_test_result_duplicate_keys|
+|7.4.2|REQ-99|KIT-742|verified|签收原件拒绝重复键和矛盾证据并保留正常路径|templates/deploy/kit_core.py|TEST-99|tests/test_assurance.py#test_signoff_raw_records|
+|7.5.0|REQ-100|KIT-750|verified|从共享声明和角色识别技术栈与治理下限|templates/evolution.py|TEST-100|tests/test_evolution.py#test_project_profile|
+|7.5.0|REQ-101|KIT-750|verified|优先显示同目录反馈和未解决复发并保留门禁|templates/evolution.py|TEST-101|tests/test_evolution.py#test_scope_and_recurrence|
+|7.5.0|REQ-102|KIT-750|verified|本地正反例、证据和独立审核约束试验|templates/evolution.py|TEST-102|tests/test_evolution.py#test_trial_and_review|
+|7.5.0|REQ-103|KIT-750|verified|依据过期或资料变化暂停复用并支持审查撤回|templates/evolution.py|TEST-103|tests/test_evolution.py#test_reuse_and_withdraw|
+|7.5.0|REQ-104|KIT-750|verified|公开资料目录默认离线且限定目标|templates/frontier.py|TEST-104|tests/test_frontier.py#test_catalog|
+|7.5.0|REQ-105|KIT-750|verified|显式单个来源更新仅输出可比较元数据|templates/frontier.py|TEST-105|tests/test_frontier.py#test_snapshot|
+|7.5.0|REQ-106|KIT-750|verified|拒绝越界目标、重定向、超限和超时|templates/frontier.py|TEST-106|tests/test_frontier.py#test_boundaries|
+|7.5.0|REQ-107|KIT-750|verified|项目安装后可离线复盘且不写入项目|common/kit.py|TEST-107|tests/test_evolution.py#test_generated_loop|
+|7.5.0|REQ-108|KIT-750|verified|补齐百分比、用例数量及零失败签收对照|templates/deploy/acceptance.py|TEST-108|tests/test_validation.py#test_signoff_rate_counts|
+|7.5.0|REQ-109|KIT-750|verified|本项目实践经新反馈自动暂停并要求重评|templates/lifecycle.py|TEST-109|tests/test_evolution.py#test_local_practice|
+|7.5.0|REQ-110|KIT-750A|verified|交接冲突拒绝并隔离历史任务和阻塞状态|templates/evolution.py|TEST-110|tests/test_evolution.py#test_scoped_handoff|
+|7.5.0|REQ-111|KIT-750A|verified|同一实现及共用用例继承风险并排除角色示例|templates/evolution.py|TEST-111|tests/test_evolution.py#test_shared_implementation|
+|7.5.0|REQ-112|KIT-750A|verified|无关实现不展开、重复读取有界、建议支持翻页|templates/evolution.py|TEST-112|tests/test_evolution.py#test_scoped_reading|

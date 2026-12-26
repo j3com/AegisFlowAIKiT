@@ -107,3 +107,7 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 ## v7.3.3 发布与维护
 
 [正式发布记录](docs/verification/BASELINE-7.3.3.md) 对应 5a81b5b，按 LF 原始字节核验。维护检出沿用原发布的文件内容、模式及清单，另按[维护追溯](docs/verification/KIT-733D-trace.json)核对区间。
+
+## 项目自适应与技术评估
+
+lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。evolve 不触发网络或执行输入，按项目保留审查链。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。

@@ -252,7 +252,7 @@ def brief(root, task, budget, since):
     lines += [k+" "+r["status"]+" "+r["acceptance"]+" "+r["implementation"]
               for k, r in rows.items() if r["task"] == task]
     message = "\n".join(lines)
-    return dict(fingerprint=fingerprint, input_chars=sum(map(len, docs.values())),
+    return dict(task=task, fingerprint=fingerprint, input_chars=sum(map(len, docs.values())),
                 truncated=len(message) > budget, summary=message[:budget])
 
 
@@ -310,6 +310,9 @@ def state(root, rows, data, *, expect_feedback_sha256=None):
         else:
             need(not open_risks and kind == PHASES[len(phases)], "phase_order_or_risk")
             need(set(tests) == {k for k,r in rows.items() if r["version"] == v}, "partial_stage")
+            if kind != "retire":
+                need(e.get("purpose", "completed") == "completed" and e.get("result", "PASS") == "PASS",
+                     "stage_receipt")
             if kind != "build":
                 lessons(root, roadmap(root, v), v, expect_feedback_sha256=expect_feedback_sha256)
             if kind == "retire":
@@ -702,9 +705,9 @@ def select_tests(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief status propose metrics study read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief status evolve propose metrics study read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
-    parser.add_argument("--input", default="LIFECYCLE.json")
+    parser.add_argument("--input")
     parser.add_argument("--release")
     parser.add_argument("--require-time-basis", action="store_true",
                         help="metrics/study: require time_basis (machine or human) on the batch")
@@ -732,6 +735,14 @@ def main():
     need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
     if args.require_contracts:
         need(cmd in ("system", "dependencies", "check", "status", "trace"), "contract_option")
+    if cmd == "evolve":
+        if __package__:
+            from .evolution import evolve
+        else:
+            from evolution import evolve
+        return evolve(root, load(root, args.input) if args.input is not None else {})
+    if args.input is None:
+        args.input = "LIFECYCLE.json"
     if cmd == "import-trace":
         return import_trace(root)
     if cmd == "select":

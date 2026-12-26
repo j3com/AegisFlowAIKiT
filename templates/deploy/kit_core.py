@@ -74,8 +74,17 @@ def sha(path):
     return h.hexdigest()
 
 
-def read_json(path):
-    value = json.loads(checked_path(path).read_text(encoding="utf-8-sig"))
+def unique_fields(pairs):
+    result = {}
+    for key, value in pairs:
+        require(key not in result, "回执 JSON 含重复字段")
+        result[key] = value
+    return result
+
+
+def read_json(path, *, receipt=False):
+    value = json.loads(checked_path(path).read_text(encoding="utf-8-sig"),
+                       object_pairs_hook=unique_fields if receipt else None)
     require(isinstance(value, dict), f"需要 JSON 对象 {path.name}")
     return value
 

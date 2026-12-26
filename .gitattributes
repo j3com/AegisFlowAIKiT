@@ -22,5 +22,11 @@
 /docs/verification/KIT-736-*.md text eol=lf
 /docs/verification/KIT-740-*.md text eol=lf
 /docs/verification/KIT-741-*.md text eol=lf
+/docs/verification/KIT-742-*.md text eol=lf
+/docs/verification/KIT-750-*.md text eol=lf
+/docs/verification/KIT-750-*.json text eol=lf
+/AGENTS.md text eol=lf
+/templates/deploy/acceptance.py text eol=lf
+/tests/test_validation.py text eol=lf
 # Preserve release bytes even with core.autocrlf enabled.
 /dist/** -text -filter -ident -working-tree-encoding
