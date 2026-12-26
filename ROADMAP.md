@@ -118,3 +118,5 @@
 |7.5.0|REQ-110|KIT-750A|verified|交接冲突拒绝并隔离历史任务和阻塞状态|templates/evolution.py|TEST-110|tests/test_evolution.py#test_scoped_handoff|
 |7.5.0|REQ-111|KIT-750A|verified|同一实现及共用用例继承风险并排除角色示例|templates/evolution.py|TEST-111|tests/test_evolution.py#test_shared_implementation|
 |7.5.0|REQ-112|KIT-750A|verified|无关实现不展开、重复读取有界、建议支持翻页|templates/evolution.py|TEST-112|tests/test_evolution.py#test_scoped_reading|
+|7.5.0|REQ-113|KIT-750B|verified|显式登记同时核对两个项目改进助手且保留旧范围|common/registration.py|TEST-113|tests/test_kit.py#test_registration_evolution|
+|7.5.0|REQ-114|KIT-750B|verified|拒绝同名未登记助手与独立组件并提示保留原件|common/kit.py|TEST-114|tests/test_kit.py#test_registration_evolution_collision|

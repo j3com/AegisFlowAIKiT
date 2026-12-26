@@ -814,5 +814,29 @@
       "file": "docs/verification/KIT-750-blind-review.md",
       "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
     }
+  },
+  {
+    "id": "FIX-750-114",
+    "owner": "kit-maintainer",
+    "test": "TEST-114",
+    "symptom": "同名助手受保护但常规登记不能确认可用",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-register-before.md",
+      "sha256": "51db6dc171df933c19f05e416ebb79f0e1e21aebc7a869b8988a1c3b108b7c07"
+    },
+    "cause": "两个项目改进助手不在默认 15 项范围",
+    "prevention": "升级预览提示，启用前强制核对增强登记结果和 17 项",
+    "rollback": "保留同名原件并独立备份，在副本恢复旧快照，停用助手",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-register-after.md",
+      "sha256": "4f1e273e390749bbb245407e5d40a002613cf4afaf2216c7765474044eaac48f"
+    },
+    "reviewer": "project_loop + frontier",
+    "review": {
+      "file": "docs/verification/KIT-750-register-review.md",
+      "sha256": "cd9d1360fb9660dd0cf1c362ffdeb2c05c0ce818b454fe1310056afd1a191b0f"
+    }
   }
 ]

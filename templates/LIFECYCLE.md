@@ -17,6 +17,8 @@ python -B scripts/lifecycle.py status
 
 ## 项目改进循环
 
+**首次接入和升级先核对脚本。** 在可信套件目录以项目绝对路径运行 manage_ai_kit.py --registration --require-evolution --project-root 项目路径 --json。确认 PASS 及 17/17 后再启用助手。只有套件维护源码本身不走项目登记。
+
 **每次开始任务和复盘时运行。** 在项目根目录执行下列命令，维护套件自身时把 scripts 换成 templates。默认完全离线、只读。先修复交接冲突，再讨论建议。
 
 ```sh

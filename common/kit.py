@@ -14,6 +14,7 @@ EXTRA = ("roadmap", "project-audit", "task-plan", "regression-check", "release-c
          "release-build", "deploy", "deploy-verify", "delivery", *ADDITIONS)
 TARGETS = ("claude", "cursor", "trae", "windsurf", "copilot")
 DEFAULTS = TARGETS[:3]
+EVOLUTION_HELPERS = ("evolution.py", "frontier.py")
 
 
 def template(name):
@@ -190,7 +191,7 @@ $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，
     if stack == "embedded" or profile == "embedded":
         assets["scripts/firmware_budget.py"] = template("firmware_budget.py")
         assets["scripts/firmware.example.json"] = template("firmware.example.json")
-    for helper in ("evolution.py", "frontier.py"):
+    for helper in EVOLUTION_HELPERS:
         assets["scripts/" + helper] = template(helper)
     assets.update(examples(keys))
     for rel, text in assets.items():
@@ -232,6 +233,11 @@ def warn_handoff(plan, assets):
         elif (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
             plan.log("WARN", f"{rel} 与当前模板不同，请核对脚本和工作流是否配套支持 --strict")
 
+    for helper in EVOLUTION_HELPERS:
+        rel = "scripts/" + helper
+        expected = (assets[rel].rstrip() + "\n").encode("utf-8")
+        if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
+            plan.log("WARN", f"{rel} 未登记或与模板不同，请保留原件并独立备份。运行 --registration --require-evolution 核实后再启用")
     try:
         report = context_check.inspect(plan.root, strict=True, planned=plan.pending)
         codes = sorted({row["code"] for row in report["issues"]})

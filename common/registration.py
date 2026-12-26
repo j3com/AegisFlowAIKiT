@@ -6,7 +6,7 @@ import re
 from common.file_ops import Plan, STATE, digest, safe
 from common.governance import MODES
 from common.shipping import governance_declaration
-from common.kit import gate_assets, template
+from common.kit import EVOLUTION_HELPERS, gate_assets, template
 from common.profiles import compose
 from templates.ui import STACKS
 
@@ -88,7 +88,12 @@ def registration(args):
     blocks = []
     if "project" in plan.config:
         expected = expected_files(plan.config)
+        if args.require_evolution:
+            for helper in EVOLUTION_HELPERS:
+                expected["scripts/" + helper] = (template(helper).rstrip() + "\n").encode()
     else:
+        if args.require_evolution:
+            raise ValueError("--require-evolution 需要完整项目登记，不能用于独立组件")
         expected, blocks = component_files(plan)
     for name, item in plan.files.items():
         path = Path(name)

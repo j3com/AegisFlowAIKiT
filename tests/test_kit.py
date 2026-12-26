@@ -230,6 +230,48 @@ class KitTest(unittest.TestCase):
         self.assertNotIn("missing_phase", str(preview))
         self.assertNotIn("missing_link", str(preview))
 
+    def test_registration_evolution(self):
+        self.kit(INIT, "--stack", "backend", "--all")
+        flag = "--require-evolution"
+        self.assertEqual(self.registration()[0]["required"], 15)
+        result = self.registration(True, flag)[0]
+        self.assertEqual((result["status"], result["required"], result["covered"]), ("PASS", 17, 17))
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            with self.subTest(path=name):
+                path = self.root/name
+                original = path.read_bytes()
+                path.write_bytes(original.replace(b"\n", b"\r\n"))
+                self.assertEqual(self.registration(True, flag)[1]["template"], "eol")
+                path.write_bytes(b"raise RuntimeError('private-marker')\n")
+                rows = self.registration(False, flag)
+                self.assertNotIn("private-marker", str(rows))
+                self.assertEqual((rows[1]["path"], rows[1]["template"]), (name, "different"))
+                path.unlink()
+                self.assertEqual(self.registration(False, flag)[1]["template"], "missing")
+                path.write_bytes(original)
+
+    def test_registration_evolution_collision(self):
+        flag = "--require-evolution"
+        self.kit("install_handover_skill", "--scope", "project")
+        self.assertEqual(self.registration(False, flag)[0]["status"], "FAIL")
+        self.kit(MANAGE, "--upgrade", flag, ok=False)
+        root = self.root/"fresh"
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            path = root/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"# custom local file\n")
+        self.kit(INIT, "--stack", "general", "--project-root", root, "--all")
+        default = self.registration(True, "--project-root", root)
+        self.assertEqual(default[0]["required"], 15)
+        rows = self.registration(False, flag, "--project-root", root)
+        self.assertEqual((rows[0]["registration"], rows[0]["required"], rows[0]["covered"]), ("partial", 17, 15))
+        self.assertEqual({row["path"] for row in rows[1:] if row.get("record")=="unregistered"},
+                         {"scripts/evolution.py", "scripts/frontier.py"})
+        preview = self.kit(MANAGE, "--upgrade", "--project-root", root, "--dry-run")
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            self.assertTrue(any(name in row["message"] and flag in row["message"] for row in preview))
+            self.assertEqual((root/name).read_bytes(), b"# custom local file\n")
+
     def test_registration_absent_and_empty(self):
         self.assertEqual(self.registration(False)[0]["registration"], "absent")
         self.kit(INIT, "--stack", "general", "--all")

@@ -394,7 +394,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 每次开始任务和复盘时运行 `python -B scripts/lifecycle.py evolve`，先看建议处理的用例和风险下限，再按[项目改进循环](templates/LIFECYCLE.md#项目改进循环)对照正反例。技术来源默认离线，仅经授权才检查指定站点。没有试验和独立审查时，建议不能作为采纳依据。
 
-从正式 v7.4.1 升级时，同时执行下方回执迁移。先按第六节预览，在副本备份升级，保留定制内容。检查 scripts/lifecycle.py、deploy/risk.py、路线技能和项目指引，再单独比对新增的 scripts/evolution.py、scripts/frontier.py 与 templates 同名文件。登记检查不覆盖全部助手。运行 evolve 及 `python -B scripts/frontier.py --list`，按原项目跑门禁。旧项目缺少可选台账也可使用。命令缺失、版本混用或证据异常时停止复用，按第六节恢复快照。单独备份并保留项目自管的经验、决策与试验文件。
+从正式 v7.4.1 升级时，同时执行下方回执迁移。先按第六节预览，在副本备份升级，保留定制内容。检查 scripts/lifecycle.py、deploy/risk.py、路线技能和项目指引，再单独比对新增的 scripts/evolution.py、scripts/frontier.py 与 templates 同名文件。启用前从可信套件执行[增强登记检查](REGISTRATION.md#v750-项目改进检查) `python -B manage_ai_kit.py --registration --require-evolution --project-root /absolute/path/to/project --json`，核实 PASS 和 17/17。默认 15 项不覆盖新增助手。未登记或不匹配时先停。核实后运行 evolve 及 `python -B scripts/frontier.py --list`，按原项目跑门禁。旧项目缺少可选台账也可使用。命令缺失、版本混用或证据异常时停止复用，按第六节恢复快照。单独备份并保留项目自管的经验、决策与试验文件。
 
 ## v7.4.2 回执校验迁移
 
