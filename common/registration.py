@@ -26,9 +26,13 @@ def expected_files(config):
     mode = settings.get("governance", "standard")
     if mode not in tuple(MODES):
         raise ValueError("项目治理模式无效")
-    keys, _ = compose(stack, profile, [])
+    roles = settings.get("roles", [])
+    if (not isinstance(roles, list) or not all(isinstance(role, str) for role in roles)
+            or len(set(roles)) != len(roles)):
+        raise ValueError("项目角色配置无效")
+    keys, _ = compose(stack, profile, roles)
     assets = gate_assets(stack, keys)
-    declaration = governance_declaration(stack, mode, profile)
+    declaration = governance_declaration(stack, mode, profile, roles)
     assets["deploy/config/governance.json"] = json.dumps(declaration, indent=2)
     for name in ("quality_gate.py", "risk.py", "test_counts.py", "kit_core.py"):
         assets["deploy/" + name] = template("deploy/" + name)

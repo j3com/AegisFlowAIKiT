@@ -120,7 +120,7 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
                 if deps & {"vue", "nuxt"}:
                     vue = True
                     break
-    scaffold(plan, stack, governance, profile)
+    scaffold(plan, stack, governance, profile, roles)
     plan.config["project"] = dict(stack=stack, theme=theme, profile=profile, package=package, governance=governance, ui_profile=ui_profile, skill_policy=skill_policy, roles=roles, web_ui=web_ui)
     rules = ui.generate_agents_md(stack, theme, vue)
     if vue:

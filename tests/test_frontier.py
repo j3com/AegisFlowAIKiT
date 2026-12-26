@@ -119,3 +119,29 @@ class Frontier(unittest.TestCase):
         with patch.object(frontier, "Thread"):
             with patch.object(frontier, "TIMEOUT", 0.01):
                 self.assertEqual(self.cli(*online, code=1)["status"], "timeout")
+
+    def test_saved_report(self):
+        from datetime import timezone
+
+        source = ["--source", "web"]
+        stamp = datetime.now(timezone.utc).replace(microsecond=0)
+        offline = self.cli(*source)
+        self.assertIsNone(frontier.validate_report(offline, stamp)["sha256"])
+        self.response.read.return_value = b"official release notes"
+        actual = self.cli(*source, "--online")
+        now = datetime.now(timezone.utc)
+        checked = frontier.validate_report(actual, now)
+        self.assertEqual((checked["id"], checked["sha256"]), ("web", actual["sha256"]))
+        self.assertEqual(checked["checked"], datetime.fromisoformat(actual["checked_at"]).date())
+        for status in ("timeout", "unavailable", "redirect", "invalid_response", "http_error", "too_large"):
+            value = dict(offline, status=status, checked_at=stamp.isoformat())
+            self.assertIsNone(frontier.validate_report(value, now)["sha256"])
+        for bad in [None, [], {}, dict(actual, url="https://private.invalid"),
+                    dict(actual, id="backend"), dict(actual, status="approved"),
+                    dict(actual, sha256="abc"), dict(actual, status="timeout"),
+                    dict(actual, checked_at=(now+timedelta(days=1)).isoformat()),
+                    dict(actual, checked_at="2026-01-01"), dict(actual, checked_at=None),
+                    dict(actual, payload="private-marker"), dict(offline, sha256="0"*64)]:
+            with self.assertRaisesRegex(ValueError, "^frontier_report$"):
+                frontier.validate_report(bad, now)
+        self.assertEqual(self.connect.call_count, 1)

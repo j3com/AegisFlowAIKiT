@@ -38,15 +38,19 @@ def preset(root, stack):
     return {"web": "web", "robot": "ros2"}.get(stack, "custom")
 
 
-def governance_declaration(stack, mode, profile):
+def governance_declaration(stack, mode, profile, roles=()):
     minimum = "L3" if {stack, profile} & {"robot","embedded"} else "L0"
     verifier = (KIT/"templates/verify.py").read_text(encoding="utf-8").replace("__STACK__", stack)
     declaration = {"format": 52, "stack": stack, "mode": mode, "minimum_risk": minimum,
                    "verify_sha256": hashlib.sha256((verifier.rstrip()+"\n").encode()).hexdigest()}
+    if profile:
+        declaration["profile"] = profile
+    if roles:
+        declaration["roles"] = sorted(roles)
     return declaration
 
 
-def scaffold(plan, stack, mode, profile):
+def scaffold(plan, stack, mode, profile, roles=()):
     root = plan.root
     product = re.sub(r"[^a-zA-Z0-9._-]+", "-", root.name).strip(".-_")[:60]
     if product != root.name:
@@ -65,7 +69,7 @@ def scaffold(plan, stack, mode, profile):
             settings["commands"] = [["yarn", "build"]]
     if kind == "maven" and safe(root, "mvnw").is_file():
         settings["commands"][0][0] = "./mvnw"
-    declaration = governance_declaration(stack, mode, profile)
+    declaration = governance_declaration(stack, mode, profile, roles)
     minimum = declaration["minimum_risk"]
     rel = "deploy/config/governance.json"
     plan.put(rel, json.dumps(declaration, indent=2), "shipping")

@@ -110,4 +110,4 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 
 ## 项目自适应与技术评估
 
-lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。evolve 不触发网络或执行输入，按项目保留审查链。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。
+lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。共享治理声明格式 52 增加可选 profile、roles。evolve 依据实际选中的质量配置和治理下限计算建议，按项目保留审查链。可离线核对 frontier 的单来源回执，失败或变化时暂停相关实践。evolve 不触发网络或执行输入。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。

@@ -230,6 +230,38 @@ class KitTest(unittest.TestCase):
         self.assertNotIn("missing_phase", str(preview))
         self.assertNotIn("missing_link", str(preview))
 
+    def test_evolution_profiles(self):
+        for main, extra, topics in (("web", "backend", ["web", "backend"]),
+                                    ("android", "robot", ["android", "ros2"]),
+                                    ("robot", "android", ["ros2", "android"]),
+                                    ("embedded", "robot", ["embedded", "ros2"])):
+            with self.subTest(stack=main, profile=extra):
+                root = self.root/(main + "-project")
+                self.kit(INIT, "--project-root", root, "--stack", main, "--profile", extra, "--all")
+                registered = self.registration(True, "--project-root", root, "--require-evolution")[0]
+                self.assertEqual((registered["status"], registered["covered"]), ("PASS", 17))
+                # Simulate a teammate without the private manifest.
+                (root/".ai-kit/manifest.json").unlink()
+                result = json.loads(self.cmd(sys.executable, "-B", root/"scripts/lifecycle.py",
+                                             "evolve", "--root", root))
+                self.assertEqual(result["sources"], topics+["agent-evals", "harness", "ssdf"])
+                self.assertEqual(result["profile"]["stack"], main)
+                self.assertEqual(result["profile"]["profile"], extra)
+                if main in ("robot", "embedded") or extra == "robot":
+                    self.assertGreaterEqual(result["risk_floor"], "L3")
+        self.kit(INIT, "--stack", "android", "--role", "robot-edge", "--all")
+        declaration = self.root/"deploy/config/governance.json"
+        role = json.loads(declaration.read_bytes())
+        self.assertEqual(role["roles"], ["robot-edge"])
+        self.assertEqual(self.registration(True, "--require-evolution")[0]["status"], "PASS")
+        (self.root/"docs/engineering/PROFILE.md").write_text("Local notes", encoding="utf-8")
+        profile = json.loads(self.cmd(sys.executable, "-B", "scripts/lifecycle.py", "evolve"))["profile"]
+        self.assertEqual(profile["roles"], ["robot-edge"])
+        self.assertEqual(profile["profile"], "robot")
+        del role["profile"]
+        declaration.write_text(json.dumps(role), encoding="utf-8")
+        self.assertEqual(self.registration(False, "--require-evolution")[0]["status"], "FAIL")
+
     def test_registration_evolution(self):
         self.kit(INIT, "--stack", "backend", "--all")
         flag = "--require-evolution"

@@ -270,3 +270,144 @@ class Evolution(unittest.TestCase):
         self.plan(files=["other/unused.py"], error="missing_or_large_file")
         with self.assertRaises(ValueError):
             ev.lc.gate(self.root)
+
+    def test_effective_quality(self):
+        self.handoff()
+        self.args["files"] = ["src/view.css"]
+        self.write("src/view.css", "button{}")
+        self.write("ROADMAP.md", (self.root/"ROADMAP.md").read_text("utf8").replace("src/api/a.py", "src/view.css"))
+        example, custom = "deploy/config/quality.example.json", "deploy/config/quality.json"
+        low = dict(mode="standard", minimum_risk="L0")
+        self.write(example, low)
+        trial = self.example()
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        report = self.plan()
+        self.assertEqual((report["risk_floor"], report["local"]), ("L1", "targeted"))
+        self.assertEqual(report["signals"][0]["action"], "consult")
+        for high in (dict(mode="strict", minimum_risk="L4"), dict(low, risk_paths={"L4":["src/**"]})):
+            self.write(example, high)
+            report = self.plan()
+            self.assertEqual((report["risk_floor"], report["local"]), ("L4", "full"))
+            self.assertEqual(report["profile"]["mode"], high["mode"])
+            self.assertEqual(report["signals"][0]["action"], "recheck")
+            self.assertNotEqual(report["signals"][0]["basis"], trial["basis"])
+            self.assertEqual(report["policy_source"], "quality.example.json")
+        self.write(custom, low)
+        effective = self.plan()
+        self.assertEqual((effective["policy_source"], effective["risk_floor"]), ("quality.json", "L1"))
+        self.write(example, '{"mode":"standard","mode":"strict","minimum_risk":"L4"}')
+        self.assertEqual(self.plan(), effective)  # Inactive example must not be read.
+        self.write(custom, {"mode":"standard"})
+        self.plan(error="evolution_profile")
+        (self.root/custom).unlink()
+        self.plan(error="duplicate_field")
+        (self.root/example).unlink()
+        decl = dict(format=52, stack="web", mode="standard", minimum_risk="L0", verify_sha256="b"*64)
+        self.write("deploy/config/governance.json", decl)
+        self.plan(error="missing_quality")
+        self.write(example, dict(low, mode="strict"))
+        self.write("EVOLUTION.json", [])
+        self.assertEqual(self.plan()["local"], "full")
+        self.write(example, dict(low, impact_paths={"invalid":["src/**"]}))
+        self.plan(error="impact_paths 键或路径数组无效")
+        self.write(example, low)
+        for roles in (["robot-edge", "robot-edge"], [None], [{}], "robot-edge"):
+            self.write("deploy/config/governance.json", dict(decl, roles=roles))
+            self.plan(error="evolution_profile")
+        self.write("deploy/config/governance.json", dict(decl, stack="robot", roles=["android-remote"]))
+        self.assertEqual(self.plan()["sources"][:2], ["ros2", "android"])
+
+    def test_basis_materials(self):
+        trial = self.example()
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        rule = self.root/"src/AGENTS.md"
+        rule.mkdir()
+        self.plan(error="missing_or_large_file")
+        rule.rmdir()
+        for name in ("src/api/a.py", "tests/t.py", "AGENTS.md", "src/AGENTS.md", "docs/engineering/PROFILE.md"):
+            path = self.root/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            original = path.read_bytes() if path.exists() else None
+            for bad in ((original or b"note")+b"\0", b"\xff", b"\xef\xbb\xbf \n"):
+                with self.subTest(path=name, sample=bad):
+                    path.write_bytes(bad)
+                    self.plan(error="non_text")
+            if original is None:
+                path.unlink()
+            else:
+                path.write_bytes(original)
+        self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+
+    def test_practice_receipts(self):
+        for content in ("\ufeff", "\ufeff  \r\n", "plan\0text"):
+            trial = self.example()
+            trial["practice"] = self.write("practice.md", content)
+            self.evaluation["practice"] = trial["practice"]["sha256"]
+            trial["evaluation"] = self.write("eval.json", self.evaluation)
+            self.plan(proposal=trial, error="evolution_practice")
+            self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+            self.plan(error="evolution_practice")
+            self.write("EVOLUTION.json", [])
+        trial = self.example()
+        for verdict in ("test_ok PASS\nFAIL", "ERROR\ntest_ok PASS", "test_ok PASS\ntest_ok PASS"):
+            trial["evaluation"] = self.write("eval.json", dict(self.evaluation, verdict=verdict))
+            self.plan(proposal=trial, error="evolution_regression")
+        for verdict in ("test_ok PASS\n", "test_ok (sample.C.test_ok) ... ok"):
+            trial["evaluation"] = self.write("eval.json", dict(self.evaluation, verdict=verdict))
+            self.assertEqual(self.plan(proposal=trial)["proposal"]["state"], "needs_review")
+
+    def test_source_reports(self):
+        from templates import frontier
+
+        trial = self.example()
+        checked = dt.datetime.now(dt.timezone.utc).replace(microsecond=0)
+        source = self.source["id"]
+        record = dict(id=source, url=frontier.SOURCES[source], checked_at=checked.isoformat(),
+                      status="unchanged", sha256=self.source["sha256"])
+        reports = ["observation.json"]
+        self.write(reports[0], record)
+        self.assertEqual(self.plan(source_reports=reports, proposal=trial)["proposal"]["state"], "needs_review")
+        failed = dict(id=source, url=record["url"], checked_at=checked.isoformat(), status="timeout")
+        self.write(reports[0], failed)
+        self.plan(source_reports=reports, proposal=trial, error="evolution_stale")
+        self.write(reports[0], dict(record, status="changed"))
+        self.plan(source_reports=reports, proposal=trial, error="evolution_stale")
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        for receipt, reason in [
+            (failed, "source_unconfirmed"),
+            (dict(id=source, url=record["url"], status="offline"), "source_unconfirmed"),
+            (dict(record, sha256="c"*64, status="changed"), "source_changed"),
+            (dict(record, status="changed"), "source_changed"),
+            (dict(record, sha256="c"*64), "source_changed"),
+            (dict(record, checked_at=(checked-dt.timedelta(days=1)).isoformat()), "report_older"),
+        ]:
+            self.write(reports[0], receipt)
+            result = self.plan(source_reports=reports)
+            signal = result["signals"][0]
+            self.assertEqual((signal["action"], result["local"]), ("recheck", "full"))
+            self.assertIn(reason, signal["reasons"])
+            self.assertNotIn("practice", signal)
+            self.assertNotIn("https:", json.dumps(result))
+        self.write(reports[0], record)
+        self.assertEqual(self.plan(source_reports=reports)["signals"][0]["action"], "consult")
+        # A supplied change must not be hidden just because the next task is unrelated.
+        self.assertFalse(self.plan(files=["other/a.txt"], source_reports=reports)["signals"])
+        self.write(reports[0], failed)
+        other = self.plan(files=["other/a.txt"], source_reports=reports)
+        self.assertEqual((other["attention"], other["signals"][0]["action"]), (1, "recheck"))
+        self.assertNotIn("practice", other["signals"][0])
+        self.write(reports[0], record)
+        self.plan(source_reports=reports*2, error="evolution_observation")
+        self.plan(source_reports=reports, observations={source:"b"*64}, error="evolution_observation")
+        self.plan(source_reports=["../observation.json"], error="unsafe_path")
+        self.write(reports[0], '{"status":"changed","status":"unchanged"}')
+        self.plan(source_reports=reports, error="duplicate_field")
+        self.write(reports[0], dict(record, url="https://private.invalid"))
+        self.plan(source_reports=reports, error="frontier_report")
+        self.write(reports[0], record)
+        self.source["checked"] = (self.today-dt.timedelta(days=91)).isoformat()
+        trial["evaluation"] = self.write("eval.json", self.evaluation)
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        stale = self.plan(source_reports=reports)["signals"][0]
+        self.assertEqual(stale["action"], "recheck")
+        self.assertIn("practice_expired", stale["reasons"])

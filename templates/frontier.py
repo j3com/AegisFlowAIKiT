@@ -26,6 +26,36 @@ CONNECT_TIMEOUT = 3  # Leave time for alternate addresses of the same host.
 TIMEOUT = 15
 
 
+def validate_report(record, now):
+    """Validate a saved CLI result locally. No requests, redirects or input URLs."""
+    def require(ok):
+        if not ok:
+            raise ValueError("frontier_report")
+
+    require(isinstance(record, dict))
+    key, status = record.get("id"), record.get("status")
+    require(isinstance(key, str) and key in SOURCES and record.get("url") == SOURCES[key])
+    fields = {"id", "url", "status"}
+    checked = None
+    if status != "offline":
+        fields.add("checked_at")
+        try:
+            stamp = datetime.fromisoformat(record.get("checked_at"))
+        except (TypeError, ValueError):
+            raise ValueError("frontier_report") from None
+        require(stamp.tzinfo == timezone.utc and stamp.isoformat(timespec="seconds") == record["checked_at"]
+                and stamp <= now)
+        checked = stamp.date()
+    if status in ("baseline", "changed", "unchanged"):
+        fields.add("sha256")
+        require(isinstance(record.get("sha256"), str) and re.fullmatch("[0-9a-f]{64}", record["sha256"]))
+    else:
+        require(status in ("offline", "timeout", "unavailable", "redirect", "http_error",
+                           "invalid_response", "too_large"))
+    require(set(record) == fields)
+    return dict(id=key, status=status, checked=checked, sha256=record.get("sha256"))
+
+
 def _fetch(source):
     target = urlsplit(SOURCES[source])
     # Explicit client context avoids key logging from SSLKEYLOGFILE. Connect directly

@@ -8,11 +8,13 @@ import re
 
 if __package__:
     from . import context_check as context, lifecycle as lc
-    from .frontier import SOURCES
+    from . import frontier
 else:
     import context_check as context
     import lifecycle as lc
-    from frontier import SOURCES
+    import frontier
+
+SOURCES = frontier.SOURCES
 
 need = lc.need
 LEVELS = ("L0", "L1", "L2", "L3", "L4")
@@ -41,42 +43,87 @@ def path_risk(files, policy):
     rules = module_from_spec(spec)
     spec.loader.exec_module(rules)
     configured = rules.path_rules(policy, "risk_paths")
+    rules.path_rules(policy, "impact_paths")
     levels = [rules.classify(name) for name in files]
     levels.extend(level for level, patterns in configured.items()
                   if any(rules.matches(name, patterns) for name in files))
     return max(levels, default="L2")
 
 
-def profile(root, files):
-    declaration = optional(root, "deploy/config/governance.json", {})
-    policy = optional(root, "deploy/config/quality.json", {})
-    stack, mode, floor = "unknown", "standard", "L0"
-    if lc.path(root, "deploy/config/governance.json").exists():
-        stack, mode, floor = declaration["stack"], declaration["mode"], declaration["minimum_risk"]
-        need(declaration.get("format") == 52 and stack in STACKS
-             and mode in MODES and floor in LEVELS, "evolution_profile")
-    else:
-        if lc.path(root, "tools/candidate.json").is_file() and lc.path(root, "templates/lifecycle.py").is_file():
-            stack, mode, floor = "kit", "strict", "L3"
-    need(isinstance(policy, dict) and policy.get("mode", mode) in MODES
-         and policy.get("minimum_risk", floor) in LEVELS, "evolution_profile")
-    mode = max(mode, policy.get("mode", mode), key=MODES.index)
-    guide = "docs/engineering/PROFILE.md"
-    content = lc.text(root, guide) if lc.path(root, guide).exists() else ""
-    roles = sorted(ROLES.intersection(re.findall(r"(?m)^- ([a-z-]+) · ", context.outside_fences(content))))
-    floor = max(floor, policy.get("minimum_risk", floor), "L3" if roles or stack in ("robot", "embedded") else "L0")
+def checked_text(raw, reason="non_text"):
+    try:
+        text = raw.decode("utf-8-sig")
+    except UnicodeDecodeError:
+        raise ValueError(reason) from None
+    need(text.strip() and "\0" not in text, reason)
+    return text
+
+
+def quality_policy(root, declaration):
+    # Match deploy/kit_core.config("quality"). Never hide a broken override.
+    for name in ("quality.json", "quality.example.json"):
+        path = "deploy/config/" + name
+        if lc.path(root, path).exists():
+            policy = lc.load(root, path)
+            need(isinstance(policy, dict) and policy.get("mode") in MODES
+                 and policy.get("minimum_risk") in LEVELS, "evolution_profile")
+            return name, policy
+    # The kit itself and minimal, pre-install project descriptions have no verifier.
+    need("verify_sha256" not in declaration, "missing_quality")
+    return None, {}
+
+
+def project_sources(stack, extra, roles):
     topics = dict(android="android", web="web", robot="ros2", backend="backend", embedded="embedded")
-    sources = [topics[stack]] if stack in topics else []
-    if roles and "ros2" not in sources:
-        sources.append("ros2")
+    stacks = [stack, extra]
+    if roles:
+        stacks.append("robot")
+    if any(role.startswith("android-") for role in roles):
+        stacks.append("android")
+    sources = list(dict.fromkeys(topics[key] for key in stacks if key in topics))
     sources += ["agent-evals", "harness", "ssdf"]
     need(set(sources) <= SOURCES.keys(), "frontier_upgrade_required")
-    return dict(stack=stack, roles=roles, mode=mode, minimum_risk=floor), sources, digest([declaration, content, policy]), path_risk(files, policy)
+    return sources
 
 
-def evidence(root, ref):
+def profile(root, files):
+    name = "deploy/config/governance.json"
+    declaration = optional(root, name, {})
+    stack, mode, floor, extra = "unknown", "standard", "L0", None
+    if lc.path(root, name).exists():
+        need(isinstance(declaration, dict) and declaration.get("format") == 52, "evolution_profile")
+        stack, extra = declaration.get("stack"), declaration.get("profile")
+        mode, floor = declaration.get("mode"), declaration.get("minimum_risk")
+        need(isinstance(stack, str) and stack in STACKS
+             and (extra is None or isinstance(extra, str) and extra in STACKS)
+             and mode in MODES and floor in LEVELS, "evolution_profile")
+    elif lc.path(root, "tools/candidate.json").is_file() and lc.path(root, "templates/lifecycle.py").is_file():
+        stack, mode, floor = "kit", "strict", "L3"
+    source, policy = quality_policy(root, declaration)
+    mode = max(mode, policy.get("mode", mode), key=MODES.index)
+    guide = "docs/engineering/PROFILE.md"
+    content = checked_text(lc.raw(root, guide)).replace("\r\n", "\n") if lc.path(root, guide).exists() else ""
+    declared = declaration.get("roles", [])
+    need(isinstance(declared, list) and all(isinstance(role, str) and role in ROLES for role in declared)
+         and len(set(declared)) == len(declared), "evolution_profile")
+    # Keep old project guides useful, even if a hand-maintained guide omits a declared role.
+    documented = re.findall(r"(?m)^- ([a-z-]+) · ", context.outside_fences(content))
+    roles = sorted(set(declared) | ROLES.intersection(documented))
+    hardware = bool(roles or {stack, extra} & {"robot", "embedded"})
+    floor = max(floor, policy.get("minimum_risk", floor), "L3" if hardware else "L0")
+    project = dict(stack=stack, roles=roles, mode=mode, minimum_risk=floor)
+    if extra is not None:
+        project["profile"] = extra
+    # Preserve the original digest for projects with no quality file, including the kit.
+    inputs = [declaration, content, policy]
+    if source:
+        inputs.append(source)
+    return project, project_sources(stack, extra, roles), digest(inputs), path_risk(files, policy), source
+
+
+def evidence(root, ref, reason="non_text"):
     need(isinstance(ref, dict) and set(ref) == {"file", "sha256"}, "evolution_reference")
-    return lc.proof(root, ref).decode("utf-8-sig")
+    return checked_text(lc.proof(root, ref), reason)
 
 
 def parse(raw):
@@ -95,12 +142,14 @@ def experiment(root, entry, today):
     if source["id"] == "project":
         need(source["sha256"] == entry["basis"], "evolution_source")
     rule = entry["practice"]
-    need(rule["file"].endswith(".md") and "\0" not in evidence(root, rule), "evolution_practice")
+    need(rule["file"].endswith(".md"), "evolution_practice")
+    evidence(root, rule, "evolution_practice")
     result = parse(evidence(root, entry["evaluation"]))
     need(set(result) == {"test", "marker", "basis", "previous", "source", "practice", "cases", "verdict"}
          and result["source"] == source and result["previous"] == entry["previous"]
          and result["test"] == entry["test"] and result["basis"] == entry["basis"]
          and HEX.fullmatch(entry["basis"]) and result["practice"] == rule["sha256"]
+         and isinstance(result["verdict"], str) and len(result["verdict"].strip().splitlines()) == 1
          and lc.passed_case(result["verdict"].encode(), result["marker"]),
          "evolution_regression")
     cases = result["cases"]
@@ -156,8 +205,41 @@ def scope(root, requested, files, rows):
     return task, active, paused, legacy, paths | changed
 
 
+def saved_reports(root, names, observations, now):
+    need(isinstance(names, list) and len(names) <= len(SOURCES), "evolution_observation")
+    reports = {}
+    for name in names:
+        need(isinstance(name, str) and name, "evolution_observation")
+        need(hasattr(frontier, "validate_report"), "frontier_upgrade_required")
+        report = frontier.validate_report(lc.load(root, name), now)
+        key = report["id"]
+        need(key not in reports and key not in observations, "evolution_observation")
+        reports[key] = report
+    return reports
+
+
+def source_issues(source, tracking, observations, reports):
+    key, expected = source["id"], source["sha256"]
+    if key == "project":
+        return []
+    if key not in tracking:
+        return ["source_missing"]
+    if tracking[key] != expected or observations.get(key, expected) != expected:
+        return ["source_changed"]
+    report = reports.get(key)
+    if report:
+        if not report["sha256"]:
+            return ["source_unconfirmed"]
+        if report["status"] == "changed" or report["sha256"] != expected:
+            return ["source_changed"]
+        if report["checked"].isoformat() < source["checked"]:
+            return ["report_older"]
+    return []
+
+
 def evolve(root, data):
-    need(isinstance(data, dict) and set(data) <= {"task", "files", "risk", "limit", "offset", "proposal", "observations"},
+    fields = {"task", "files", "risk", "limit", "offset", "proposal", "observations", "source_reports"}
+    need(isinstance(data, dict) and set(data) <= fields,
          "evolution_request")
     task, files, risk = data.get("task"), data.get("files", []), data.get("risk", "L0")
     limit, observations = data.get("limit", 5), data.get("observations", {})
@@ -172,6 +254,8 @@ def evolve(root, data):
         lc.path(root, name)
     need(isinstance(observations, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in observations.items()),
          "evolution_observation")
+    now = dt.datetime.now(dt.timezone.utc)
+    reports = saved_reports(root, data.get("source_reports", []), observations, now)
     tracking = optional(root, "FRONTIER.json", {})
     need(isinstance(tracking, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in tracking.items()),
          "evolution_observation")
@@ -180,7 +264,7 @@ def evolve(root, data):
     rows = lc.roadmap(root, verify=False)
     task, active, paused, legacy, paths = scope(root, task, files, rows)
     other_task = active is not None and task != active
-    project, sources, declaration, detected = profile(root, paths)
+    project, sources, declaration, detected, policy_source = profile(root, paths)
     floor = max(project["minimum_risk"], risk, detected)
     scoped = bool(paths or any(row["task"] == task for row in rows.values()))
     records = optional(root, "IMPROVEMENTS.json", [])
@@ -190,7 +274,7 @@ def evolve(root, data):
     by_test = {}
     for key, item in feedback.items():
         by_test.setdefault(item["test"], []).append(key)
-    today = dt.datetime.now(dt.timezone.utc).date()
+    today = now.date()
     ledger = {}
     history = optional(root, "EVOLUTION.json", [])
     need(isinstance(history, list), "evolution_ledger")
@@ -209,11 +293,16 @@ def evolve(root, data):
         raw = lc.raw(root, name)
         checksum = lc.sha(raw)
         need(checksums.setdefault(name, checksum) == checksum, "evolution_drift")
-        return raw.decode("utf-8-sig")
+        return checked_text(raw)
 
     def file_digest(name):
         if name not in checksums:
-            checksums[name] = lc.sha(lc.raw(root, name)) if lc.path(root, name).is_file() else None
+            if lc.path(root, name).exists():
+                raw = lc.raw(root, name)
+                checked_text(raw)
+                checksums[name] = lc.sha(raw)
+            else:
+                checksums[name] = None
         return checksums[name]
 
     def basis(test):
@@ -229,11 +318,6 @@ def evolve(root, data):
     def unresolved(test):
         return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
 
-    def current(entry):
-        source = entry["source"]
-        key, value = source["id"], source["sha256"]
-        return key == "project" or (observations.get(key, value) == value and tracking.get(key) == value)
-
     proposal = data.get("proposal")
     assessment = None
     if "proposal" in data:
@@ -242,7 +326,8 @@ def evolve(root, data):
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
-            need(proposal["basis"] == basis(test) and stats["age_days"] <= TTL and current(proposal),
+            need(proposal["basis"] == basis(test) and stats["age_days"] <= TTL
+                 and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
 
@@ -253,6 +338,10 @@ def evolve(root, data):
         keys = by_test.get(test, [])
         pending = unresolved(test)
         prior = ledger.get(test)
+        # A supplied source warning can affect a practice outside the current task.
+        warnings = []
+        if prior and prior["action"] == "adopt":
+            warnings = source_issues(prior["source"], tracking, observations, reports)
         impl = row["implementation"]
         if files and (impl in files or row["case"].partition("#")[0] in files):
             match = "file"
@@ -262,7 +351,7 @@ def evolve(root, data):
             match = "shared"
         elif PurePosixPath(impl).parent in scopes:
             match = "directory"
-        elif not scoped or pending:
+        elif not scoped or pending or (warnings and prior["source"]["id"] in reports):
             match = "project"
         else:
             continue
@@ -279,11 +368,16 @@ def evolve(root, data):
                 item["action"] = "regress" if keys else "evaluate"
             elif prior["action"] == "withdraw":
                 item["action"] = "withdrawn"
-            elif (prior["basis"] != item["basis"] or prior["age_days"] > TTL or not current(prior)
-                  or prior["marker"] != row["case"].partition("#")[2]):
-                item["action"] = "recheck"
             else:
-                item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
+                reasons = warnings
+                if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
+                    reasons.append("basis_changed")
+                if prior["age_days"] > TTL:
+                    reasons.append("practice_expired")
+                if reasons:
+                    item.update(action="recheck", reasons=reasons)
+                else:
+                    item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
         signals.append(item)
     order = ("resolve", "recheck", "withdrawn", "consult", "regress", "evaluate")
     signals.sort(key=lambda i: (order.index(i["action"]), ("file","task","shared","directory","project").index(i["match"]),
@@ -293,9 +387,10 @@ def evolve(root, data):
     stop = offset + limit
     unmapped = len(selected["unmapped"]) if selected else 0
     full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
-            or blocked or floor >= "L3"
+            or blocked or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)
     return dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
+                policy_source=policy_source, source_checks={key: r["status"] for key, r in reports.items()},
                 next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
                            "review_alerts" if blocked else "map_tests" if not rows or unmapped else
                            "scope_changes" if not files else "verify_full" if full else "test_first"),

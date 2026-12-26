@@ -838,5 +838,81 @@
       "file": "docs/verification/KIT-750-register-review.md",
       "sha256": "cd9d1360fb9660dd0cf1c362ffdeb2c05c0ce818b454fe1310056afd1a191b0f"
     }
+  },
+  {
+    "id": "FIX-750-115",
+    "owner": "kit-maintainer",
+    "test": "TEST-115",
+    "symptom": "生效示例提高风险后仍给局部建议",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "只读取显式质量配置，漏掉生效示例",
+    "prevention": "比对正式配置优先级、路径规则、风险与重评。",
+    "rollback": "恢复原质量文件，核对完整开发门禁。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    }
+  },
+  {
+    "id": "FIX-750-116",
+    "owner": "kit-maintainer",
+    "test": "TEST-116",
+    "symptom": "叠加栈技术入口缺失",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "治理声明遗漏叠加栈和角色",
+    "prevention": "部署声明与登记共用配置，另在无私人清单的检出核对来源。",
+    "rollback": "保留旧声明和配置，人工核对叠加栈与下限。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    }
+  },
+  {
+    "id": "FIX-750-117",
+    "owner": "kit-maintainer",
+    "test": "TEST-117",
+    "symptom": "无效规则和映射材料仍可作为依据",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "依据路径只判普通文件存在，未验证文本",
+    "prevention": "拒绝目录同名规则和无效映射材料，恢复原件后复测。",
+    "rollback": "从已知副本核对规则、实现和用例，暂停旧建议。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    }
+  },
+  {
+    "id": "FIX-750-118",
+    "owner": "kit-maintainer",
+    "test": "TEST-118",
+    "symptom": "空实践或矛盾回执可进入复用",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "原始摘要未证明实践可读或结论唯一",
+    "prevention": "核实 UTF-8 正文和单一明确的用例通过记录。",
+    "rollback": "保留原始试验，复测后追加新决定。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    }
   }
 ]

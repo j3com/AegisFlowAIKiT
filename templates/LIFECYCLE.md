@@ -35,17 +35,48 @@ python -B scripts/frontier.py --list
 {"files":["src/api/a.py"],"risk":"L2","limit":5}
 ```
 
+### 核实项目特征
+
+对照输出的 profile 与项目实际配置。主栈、可选的 profile 叠加栈和 roles 设备角色来自 deploy/config/governance.json，旧项目另从 docs/engineering/PROFILE.md 识别已知角色。检查 sources 是否覆盖相关技术栈。例如 Android 与机器人组合应有 android 和 ros2。清单不代表项目实际安装了建议的技术。
+
+policy_source 显示本次生效的质量文件。优先读取 deploy/config/quality.json，缺少时读取同目录的 quality.example.json。治理声明、设备下限、质量策略、路径规则和人工风险取高值。strict 采用完整验证。按输入路径计算的下限不覆盖门禁从 Git 历史发现的额外变化。再用 `python -B deploy/quality_gate.py --stage development` 预览完整门禁。发现治理降级或配置不符时先修复再继续。
+
+生成项目缺少两份质量配置，或选中的文件损坏，先停止。无治理声明时核对项目接入情况。依据所用的实现、用例、目录指令和实践须为非空 UTF-8 文本。恢复无效的原件后重试，禁止重写原有试验和审查摘要。
+
 ### 评估来源与时效
 
 `python -B scripts/frontier.py --source agent-evals` 仅显示固定网址。仅在获准访问外网后才可追加 `--online`，一次只访问选定公开来源，可用 `--previous` 传同一来源的上次 SHA-256。直连会暴露出口地址和请求目标。不发送项目内容、会话或凭据。超时、重定向或超限时保留旧证据，标明未确认。changed 只说明原始页面字节不同，页面布局和动态内容也会触发。阅读原文并核对版本、日期与适用范围。禁止把摘要相同视为实践仍然有效。
 
 将已核对的来源 ID 到正文摘要的映射保存在根目录 FRONTIER.json，例如 `{"agent-evals":"实际的小写64位摘要"}`。单次输入可加同格式 observations。任一记录与原审查不符均触发重评。外部来源须保留 FRONTIER.json 中该项，缺项即暂停。未提供新观测时只能沿用已登记声明。无后台轮询。按项目节奏复核，资料变化、依据变化或超过 90 天时暂停复用。
 
+也可直接交接已保存的 frontier 单来源 JSON 回执。以下示例完全离线，先将 JSON 示例保存为新的 scope.json。
+
+```json
+{"files":["src/api/a.py"],"source_reports":["source-report.json"]}
+```
+
+在项目根目录执行以下 Python 示例。回执已存在时停止，保留原件。
+
+```python
+import subprocess
+import sys
+
+cli = [sys.executable, "-B"]
+report = subprocess.check_output(cli + ["scripts/frontier.py", "--source", "agent-evals"])
+with open("source-report.json", "xb") as file:
+    file.write(report)
+subprocess.run(cli + ["scripts/lifecycle.py", "evolve", "--input", "scope.json"], check=True)
+```
+
+离线回执显示 offline，关联的外部实践应暂停。使用已获准采集的回执时直接传入原文件，无须手抄摘要。每项使用项目内相对路径，同一来源只能出现一次，也不能在 observations 重复。仅接受固定 id、url、status 和该状态的原始字段。在线结果须带 UTC 秒级 checked_at，格式为 YYYY-MM-DDTHH:MM:SS+00:00。baseline、unchanged 和 changed 还须有小写 sha256。未来时间、多余字段和重复键都拒绝。
+
+查看 source_checks 和各建议的 reasons。来源未登记、摘要不符、changed、失败、离线或核对日期早于采纳依据时重评。传入的异常回执也会提示其他任务受影响的实践。新回执不刷新 90 天期限。该命令只检查文件中的声明，不能证明来源真实性。每次复核都要传入相关回执，发现变化先在项目中登记反馈，人工复核后再更新来源、重做试验并独立审查。
+
 ### 从试验到撤回
 
 以下为结构示意。用实际文件、日期、用例和小写 SHA-256 替换示意值。证据使用项目内 UTF-8 原件，固定 LF 和路径，保留历史。不得用示例冒充实测。basis、previous 从相应 signal 复制，首次 previous 为 null。用 `python -B -c "import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" practice.md` 分别计算各文件的实际摘要。
 
-先写 practice.md，描述适用范围、例外、验证办法和恢复步骤。再保存 eval.json。外部来源将 project 改为目录内的 ID，sha256 换成来源原始字节摘要。checked 为实际核对的 UTC 日期。纯本地试验使用 basis 作为来源摘要。须同时包含允许和阻断案例，ID 唯一，改后全部符合预期且至少修正一项，最多 1000 组。verdict 用实际回归的用例标识和明确结论。
+先写 practice.md，描述适用范围、例外、验证办法和恢复步骤。再保存 eval.json。外部来源将 project 改为目录内的 ID，sha256 换成来源原始字节摘要。checked 为实际核对的 UTC 日期。纯本地试验使用 basis 作为来源摘要。须同时包含允许和阻断案例，ID 唯一，改后全部符合预期且至少修正一项，最多 1000 组。verdict 只写一行实际用例标识和明确的通过结论。保存完整日志供独立审查，失败、重复或矛盾结论须先核实。
 
 ```json
 {

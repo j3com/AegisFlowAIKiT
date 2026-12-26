@@ -120,3 +120,9 @@
 |7.5.0|REQ-112|KIT-750A|verified|无关实现不展开、重复读取有界、建议支持翻页|templates/evolution.py|TEST-112|tests/test_evolution.py#test_scoped_reading|
 |7.5.0|REQ-113|KIT-750B|verified|显式登记同时核对两个项目改进助手且保留旧范围|common/registration.py|TEST-113|tests/test_kit.py#test_registration_evolution|
 |7.5.0|REQ-114|KIT-750B|verified|拒绝同名未登记助手与独立组件并提示保留原件|common/kit.py|TEST-114|tests/test_kit.py#test_registration_evolution_collision|
+|7.5.0|REQ-115|KIT-750D|verified|按实际质量配置及回退规则计算建议并重评|templates/evolution.py|TEST-115|tests/test_evolution.py#test_effective_quality|
+|7.5.0|REQ-116|KIT-750D|verified|组合栈和角色在共享声明、建议和登记中一致|common/shipping.py|TEST-116|tests/test_kit.py#test_evolution_profiles|
+|7.5.0|REQ-117|KIT-750D|verified|拒绝无效的规则目录、二进制映射和非文本材料|templates/evolution.py|TEST-117|tests/test_evolution.py#test_basis_materials|
+|7.5.0|REQ-118|KIT-750D|verified|实践需可读且用例结论唯一明确|templates/evolution.py|TEST-118|tests/test_evolution.py#test_practice_receipts|
+|7.5.0|REQ-119|KIT-750D|verified|按本地技术来源回执判断能否复用，禁止自动续期|templates/evolution.py|TEST-119|tests/test_evolution.py#test_source_reports|
+|7.5.0|REQ-120|KIT-750D|verified|来源回执核对固定入口、状态、时间及重复记录|templates/frontier.py|TEST-120|tests/test_frontier.py#test_saved_report|
