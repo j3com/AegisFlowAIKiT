@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-750D 项目建议与生效策略 | 进行中 | [任务卡](docs/tasks/KIT-750D.md) |
+| KIT-750E 项目策略复算与实践复用 | 进行中 | [任务卡](docs/tasks/KIT-750E.md) |
+| KIT-750D 项目建议与生效策略 | 已完成 | [任务卡](docs/tasks/KIT-750D.md) |
 | KIT-750C 累计候选后续范围 | 已完成 | [任务卡](docs/tasks/KIT-750C.md) |
 | KIT-750B 项目改进与技术评估独立复核 | 已完成 | [任务卡](docs/tasks/KIT-750B.md) |
 | KIT-750A 盲测和按需读取 | 已完成 | [试验复算及边界](docs/archive/KIT-750A.md) |

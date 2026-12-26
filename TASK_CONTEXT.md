@@ -160,6 +160,8 @@
 
 - [x] KIT-750C 本地核对原累计候选 8c46246，复算历史试验和交接。保持仅本地，新增反例见[对照](docs/verification/KIT-750-effective-before.md)。
 
+- [x] KIT-750D 已按[任务卡](docs/tasks/KIT-750D.md)修订建议，[独立复核](docs/verification/KIT-750-effective-review.md)后关闭四项反馈。候选整体回归和自身实践复算另行核对。
+
 ## 唯一下一步
 
-- [ ] KIT-750D 按[任务卡](docs/tasks/KIT-750D.md)修订项目建议并复核。仅本地。
+- [ ] KIT-750E 按[任务卡](docs/tasks/KIT-750E.md)复算建议，核对本地回归和实践复用。仅本地。
