@@ -12,6 +12,11 @@ from kit_sandbox import workspace
 KIT = Path(__file__).resolve().parents[1]
 
 
+# Format-only, combining-only or explicitly blank glyphs are not readable evidence.
+INVISIBLE = ("\ufeff\ufeff\n", "\u200b\u200d ", "\ufe0f", "\u034f", "\u2800", "\u115f",
+             "\u1160", "\u3164", "\uffa0", "\U000e0100", "\u200d\ufe0f\u2800")
+
+
 class Evolution(unittest.TestCase):
     def setUp(self):
         self.root = workspace(self)
@@ -349,7 +354,7 @@ class Evolution(unittest.TestCase):
             path.parent.mkdir(parents=True, exist_ok=True)
             original = path.read_bytes() if path.exists() else None
             for bad in ((original or b"note")+b"\0", b"\xff", b"\xef\xbb\xbf \n", b"\x01\x02",
-                        b"policy\x01", "\ufeff \ufeff\n".encode(), "\u200b\u200d ".encode()):
+                        b"policy\x01", "\ufeff \ufeff\n".encode(), "\u200b\u200d ".encode(), "\ufe0f".encode()):
                 with self.subTest(path=name, sample=bad):
                     path.write_bytes(bad)
                     self.plan(error="non_text")
@@ -360,7 +365,13 @@ class Evolution(unittest.TestCase):
         self.assertEqual(self.plan()["signals"][0]["action"], "consult")
 
     def test_practice_receipts(self):
-        for content in ("\ufeff", "\ufeff  \r\n", "plan\0text", "\ufeff\ufeff\n", "\u200b", "\x01\x02"):
+        from templates import evolution as ev
+        for blank in INVISIBLE:
+            with self.subTest(values=ascii(blank)), self.assertRaisesRegex(ValueError, "^non_text$"):
+                ev.checked_text(blank.encode())
+        for valid in ("\ufeff规则", "e\u0301", "\u2699\ufe0f", "{}", "\t#\r\n", "1"):
+            self.assertEqual(ev.checked_text(valid.encode()), valid.removeprefix("\ufeff"))
+        for content in ("\ufeff", "\ufeff  \r\n", "plan\0text", "\x01\x02", "\ufeff\ufeff\n", "\u200b", "\ufe0f"):
             trial = self.example()
             trial["practice"] = self.write("practice.md", content)
             self.evaluation["practice"] = trial["practice"]["sha256"]

@@ -5,6 +5,7 @@ from functools import lru_cache
 from pathlib import Path, PurePosixPath
 from importlib.util import module_from_spec, spec_from_file_location
 import re
+import unicodedata
 
 if __package__:
     from . import context_check as context, lifecycle as lc
@@ -23,6 +24,8 @@ STACKS = {"general", "web", "android", "robot", "backend", "embedded"}
 ROLES = {"android-robot", "android-remote", "robot-edge", "robot-platform", "robot-simulation"}
 HEX = re.compile("[0-9a-f]{64}")
 TTL = 90
+# Unicode letters or symbols which explicitly represent a filler or a blank.
+BLANK_GLYPHS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 
 
 def digest(value):
@@ -64,7 +67,7 @@ def checked_text(raw, reason="non_text"):
     # Newlines, tabs and form feeds are legal source whitespace. A BOM or
     # zero-width formatting by itself does not provide any readable evidence.
     need(not re.search(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]", text)
-         and any(ch.isprintable() and not ch.isspace() for ch in text), reason)
+         and any(ch not in BLANK_GLYPHS and unicodedata.category(ch)[0] in "LNPS" for ch in text), reason)
     return text
 
 
