@@ -52,6 +52,136 @@ class Evolution(unittest.TestCase):
             self.assertNotIn("private", result.stdout.decode())
         return report
 
+    def test_practice_reviewers(self):
+        from templates import evolution as ev
+        trial = self.example()
+        for reviewer in (*INVISIBLE, "Ｄｅｖ", "d\u200bev", "dev\ufe0f", "d\u034fev", "dev\u180b", "dev\U000e0100",
+                         "dev\u3164", "qa + dev", "\u0301", "", None, 1):
+            self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer=reviewer))])
+            with self.assertRaisesRegex(ValueError, "self_review"):
+                ev.evolve(self.root, self.args)
+        entry = self.write("record.json", dict(trial, owner="项目甲", reviewer="复核乙 + QA-2"))
+        self.write("EVOLUTION.json", [entry])
+        self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+        withdrawal = dict(owner="Café", reviewer="CAFE\u0301", action="withdraw", test="TEST-1", previous=entry["sha256"])
+        self.write("EVOLUTION.json", [entry, self.write("withdraw.json", withdrawal)])
+        self.plan(error="self_review")
+
+    def test_dependency_basis(self):
+        plain = self.plan()["signals"][0]["basis"]
+        file = "EVOLUTION_INPUTS.json"
+        other, limit = "src/lib/labels.py", "src/lib/limits.py"
+        self.write(other, "label = 'bound'")
+        self.write(limit, "MAX = 8")
+        self.write(file, {"TEST-1":[other, limit]})
+        trial = self.example()
+        self.assertNotEqual(plain, trial["basis"])
+        self.write(file, {"TEST-1":[limit, other]})
+        self.assertEqual(self.plan(proposal=trial)["proposal"]["state"], "needs_review")
+        self.write(limit, "MAX = 16")
+        self.plan(proposal=trial, error="evolution_stale")
+        self.write(limit, "MAX = 8")
+        self.write("EVOLUTION.json", [self.write("record.json", dict(trial, owner="dev", reviewer="qa"))])
+        def check(action):
+            result = self.plan()["signals"][0]
+            self.assertEqual(result["action"], action)
+            if action == "recheck":
+                self.assertIn("basis_changed", result["reasons"])
+                self.assertNotIn("practice", result)
+        check("consult")
+        self.write(limit, "MAX = 16")
+        check("recheck")
+        self.write(limit, "MAX = 8")
+        self.write("src/lib/AGENTS.md", "must rerun the boundary cases")
+        check("recheck")
+        (self.root/"src/lib/AGENTS.md").unlink()
+        check("consult")
+        self.write(file, {"TEST-1":[limit]})
+        check("recheck")
+        (self.root/file).unlink()
+        check("recheck")
+        self.assertEqual(plain, self.plan()["signals"][0]["basis"])
+
+    def test_dependency_scope(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.handoff()
+        self.write("IMPROVEMENTS.json", [])
+        helper, ignored = "actuators/MotorControl.py", "other/unused.py"
+        self.write(helper, "raise AssertionError('private material must never run')")
+        self.write(ignored, "unrelated")
+        old = self.row.replace("src/api/a.py", "panel/style.css")
+        new = old.replace("TEST-1", "TEST-2").replace("TASK-1", "TASK-2").replace("panel/", "layout/")
+        more = old.replace("TEST-1", "TEST-3").replace("panel/", "other/").replace("TASK-1", "TASK-3")
+        self.write("panel/style.css", "button{}")
+        self.write("layout/style.css", "body{}")
+        self.write("other/style.css", "nav{}")
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+old+new+more)
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[helper], "TEST-2":[helper], "TEST-3":[ignored]})
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            result = ev.evolve(self.root, dict(files=[helper]))
+            names = [call.args[1] for call in reads.call_args_list]
+            self.assertEqual(names.count(helper), 1)
+            self.assertNotIn(ignored, names)
+            self.assertNotIn("other/style.css", names)
+        self.assertEqual({row["test"] for row in result["signals"]}, {"TEST-1", "TEST-2"})
+        self.assertTrue(all(row["match"] == "input" and row["input_count"] == 1 for row in result["signals"]))
+        self.assertEqual((result["local"], result["unmapped"]), ("full", 1))
+        self.assertEqual(self.plan(files=["layout/style.css"])["risk_floor"], "L4")
+        self.assertEqual(self.plan(files=[])["risk_floor"], "L4")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[helper], "TEST-3":[ignored]})
+        self.assertEqual(self.plan(files=["layout/style.css"])["local"], "targeted")
+        self.assertEqual(self.plan(files=[helper])["signals"][0]["test"], "TEST-1")
+        # A Windows checkout may report a changed path with a different spelling.
+        hit = self.plan(files=[helper.upper()])
+        self.assertIn("TEST-1", {s["test"] for s in hit["signals"]})
+        self.assertEqual(hit["local"], "full")
+        self.write("EVOLUTION_INPUTS.json", {"TEST-3":[ignored]})
+        self.write(ignored, "unrelated" + chr(0))
+        self.assertEqual(self.plan(files=["layout/style.css"])["local"], "targeted")
+
+    def test_dependency_boundaries(self):
+        from templates import evolution as ev
+        file, helper = "EVOLUTION_INPUTS.json", "lib/limits.py"
+        self.write(helper, "MAX = 8")
+        for bad in ([helper, helper], [helper, helper.upper()], ["src/api/a.py"], ["tests/t.py"],
+                    ["../secret"], ["lib/*"], ["lib/AGENTS.md"], ["lib/./limits.py"], ["lib"], [1], [],
+                    ["absent.py"], [helper.replace("/", "\\")], ["/etc"], [file], "lib/limits.py"):
+            self.write(file, {"TEST-1":bad})
+            with self.assertRaises(ValueError):
+                ev.evolve(self.root, self.args)
+        for obj in ([], {"TEST-unknown":[helper]}, '{"TEST-1":["lib/limits.py"],"TEST-1":["lib/limits.py"]}'):
+            self.write(file, obj)
+            with self.assertRaises(ValueError):
+                ev.evolve(self.root, self.args)
+        self.write(file, {"TEST-1":[helper]})
+        for raw in (b"MAX = 8\x00", b"\xff", b"", "\u2800".encode()):
+            (self.root/helper).write_bytes(raw)
+            with self.assertRaises(ValueError):
+                ev.evolve(self.root, self.args)
+        paths = ["lib/"+str(i)+".py" for i in range(17)]
+        for name in paths:
+            self.write(name, "MAX = 8")
+        self.write(file, {"TEST-1":paths[:16]})
+        self.assertEqual(self.plan()["signals"][0]["input_count"], 16)
+        self.write(file, {"TEST-1":paths})
+        self.plan(error="evolution_inputs")
+
+    def test_unmapped_neighbor(self):
+        trial = self.example()
+        change = "src/api/new.py"
+        self.write(change, "MAX = 16")
+        self.plan(files=[change], proposal=trial, error="evolution_stale")
+        self.write("EVOLUTION.json", [self.write("decision.json", dict(trial, owner="dev", reviewer="qa"))])
+        for files in ([change], [change.upper()], [change, "src/api/a.py"], ["tests/helper.py"]):
+            result = self.plan(files=files)
+            item = result["signals"][0]
+            self.assertEqual((item["action"], result["local"]), ("recheck", "full"))
+            self.assertIn("unmapped_neighbor", item["reasons"])
+            self.assertNotIn("practice", item)
+        self.assertEqual(self.plan(files=["other/unused.py", "src/api/a.py"])["signals"][0]["action"], "consult")
+        self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+
     def test_project_profile(self):
         self.assertEqual(self.plan()["profile"]["stack"], "unknown")
         self.write("deploy/config/governance.json", dict(format=52, stack="general", mode="standard", minimum_risk="L0"))

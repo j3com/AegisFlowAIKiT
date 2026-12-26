@@ -396,6 +396,10 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 从正式 v7.4.1 升级时，同时执行下方回执迁移。先按第六节预览，在副本备份升级，保留定制内容。检查 scripts/lifecycle.py、deploy/risk.py、路线技能和项目指引，再单独比对新增的 scripts/evolution.py、scripts/frontier.py 与 templates 同名文件。启用前从可信套件执行[增强登记检查](REGISTRATION.md#v750-项目改进检查) `python -B manage_ai_kit.py --registration --require-evolution --project-root /absolute/path/to/project --json`，核实 PASS 和 17/17。默认 15 项不覆盖新增助手。未登记或不匹配时先停。核实后运行 evolve 及 `python -B scripts/frontier.py --list`，按原项目跑门禁。旧项目缺少可选台账也可使用。命令缺失、版本混用或证据异常时停止复用，按第六节恢复快照。单独备份并保留项目自管的经验、决策与试验文件。
 
+启用前确认 scripts/lifecycle.py、scripts/portfolio.py 和 scripts/evolution.py 同批更新。evolve、claims 报 review_upgrade_required 时停止，按副本核对三份脚本和登记，手改保留后再合并。整套旧版无法识别新约束，勿用旧版验证新记录。对已存在的联合署名和不可见符号先在副本检查。原始记录不改写，冲突时暂停复用，留存原件、人工复审后按项目变更流程迁移。
+
+项目可自管根目录 EVOLUTION_INPUTS.json，详见[辅助文件](templates/LIFECYCLE.md#绑定影响实践的辅助文件)。先将关键辅助实现、规则及试验资料纳入项目自己的备份，再按 TEST 逐项核对 input_count 和 basis。未启用时无须建空文件。升级或回退不自动接管该清单。依据变化后重新对照并取得独立复核，保留原有决定。
+
 已有 v7.5.0 早期候选也要预览同版本升级。核对 deploy/config/governance.json 中的主栈、可选 profile 与 roles。早期声明无法还原全部叠加栈，先向维护者确认配置，团队只共享已审核的声明，保留各自的本机登记。手改文件须单独比对并按项目流程合并。缺少原始依据时停止复用。
 
 对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。

@@ -15,6 +15,7 @@ else:
     import lifecycle as lc
     import frontier
 
+REVIEW_PROTOCOL = 1
 SOURCES = frontier.SOURCES
 
 need = lc.need
@@ -188,8 +189,7 @@ def review(root, rows, entry, ledger, today, *, signed):
     need(test in rows and "previous" in entry and entry["previous"] == prior.get("hash"), "evolution_chain")
     if signed:
         fields.update(("owner", "reviewer"))
-        owner, reviewer = entry["owner"].strip(), entry["reviewer"].strip()
-        need(owner and reviewer and owner.casefold() != reviewer.casefold(), "self_review")
+        need(lc.independent_review(entry["owner"], entry["reviewer"]), "self_review")
     if action == "adopt":
         fields.update(("basis", "source", "evaluation", "practice"))
     else:
@@ -198,7 +198,31 @@ def review(root, rows, entry, ledger, today, *, signed):
     return experiment(root, entry, today) if action == "adopt" else {}
 
 
-def scope(root, requested, files, rows):
+def practice_inputs(root, rows):
+    """Project-owned, bounded and exact. No glob expansion or import discovery."""
+    table = optional(root, "EVOLUTION_INPUTS.json", {})
+    need(isinstance(table, dict) and table.keys() <= rows.keys(), "evolution_inputs")
+    result = {}
+    for test, names in table.items():
+        need(isinstance(names, list) and 1 <= len(names) <= 16, "evolution_inputs")
+        row = rows[test]
+        reserved = {row["implementation"].casefold(), row["case"].partition("#")[0].casefold(),
+                    "evolution_inputs.json"}
+        for name in names:
+            need(isinstance(name, str) and name.casefold() not in reserved
+                 and not any(ch in name for ch in "*?[]")
+                 and PurePosixPath(name).name.casefold() != "agents.md", "evolution_inputs")
+            lc.path(root, name)
+            reserved.add(name.casefold())
+        result[test] = frozenset(names)
+    return result
+
+
+def primary_files(row):
+    return {row["implementation"], row["case"].partition("#")[0]}
+
+
+def scope(root, requested, files, rows, hits):
     active, paused, legacy = None, False, False
     if lc.path(root, "TASK_CONTEXT.md").exists() or lc.path(root, "TASK_INDEX.md").exists():
         # A historical scope may be reviewed but may never replace the active task.
@@ -212,8 +236,8 @@ def scope(root, requested, files, rows):
             need(any(row["task"] == requested for row in rows.values()), "unknown_or_duplicate_task")
     task = requested or active
     changed = set(files)
-    paths = {r["implementation"] for r in rows.values()
-             if (r["task"] in (task, active) or r["case"].partition("#")[0] in changed)
+    paths = {r["implementation"] for test, r in rows.items()
+             if (test in hits or r["task"] in (task, active) or r["case"].partition("#")[0] in changed)
              and r["implementation"] not in ("", "-")}
     for name in paths:
         lc.path(root, name)
@@ -253,6 +277,7 @@ def source_issues(source, tracking, observations, reports):
 
 
 def evolve(root, data):
+    need(getattr(lc, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
     fields = {"task", "files", "risk", "limit", "offset", "proposal", "observations", "source_reports"}
     need(isinstance(data, dict) and set(data) <= fields,
          "evolution_request")
@@ -277,12 +302,23 @@ def evolve(root, data):
     # Verify the structure globally. Open implementation and case files only for
     # matching advice. The separate release gate still checks every verified row.
     rows = lc.roadmap(root, verify=False)
-    task, active, paused, legacy, paths = scope(root, task, files, rows)
+    inputs = practice_inputs(root, rows)
+    changed = set(files)
+    # Match conservatively across checkout conventions, but read only the
+    # declared spelling. The formal test selector still requires an exact hit.
+    folded = {name.casefold() for name in changed}
+    hits = {test for test, names in inputs.items() if any(n.casefold() in folded for n in names)}
+    task, active, paused, legacy, paths = scope(root, task, files, rows, hits)
     other_task = active is not None and task != active
-    project, sources, declaration, detected, policy_source = profile(root, paths)
-    floor = max(project["minimum_risk"], risk, detected)
-    conflict = project.get("policy_conflict", False)
     scoped = bool(paths or any(row["task"] == task for row in rows.values()))
+    selected = lc.select_tests(root, data) if files else None
+    gaps = set(selected["unmapped"]) if selected else set()
+
+    def neighbor(test):
+        related = primary_files(rows[test]).union(inputs.get(test, ()))
+        folders = {PurePosixPath(n.casefold()).parent for n in related}
+        return any(PurePosixPath(n.casefold()).parent in folders for n in gaps - related)
+
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
     need(records == optional(root, "IMPROVEMENTS.json", []), "feedback_drift")
@@ -298,6 +334,45 @@ def evolve(root, data):
         entry = parse(evidence(root, ref))
         result = review(root, rows, entry, ledger, today, signed=True)
         ledger[entry["test"]] = dict(entry, hash=ref["sha256"], **result)
+
+    def unresolved(test):
+        return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
+
+    # Select signals before computing risk. An auxiliary input can raise the
+    # floor, but never expands the paths eligible for local-only test selection.
+    proposal = data.get("proposal")
+    scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
+    matches, risk_paths = {}, paths.copy()
+    for test, row in rows.items():
+        keys = by_test.get(test, [])
+        prior = ledger.get(test)
+        warnings = []
+        if prior and prior["action"] == "adopt":
+            warnings = source_issues(prior["source"], tracking, observations, reports)
+        impl = row["implementation"]
+        if changed & primary_files(row):
+            match = "file"
+        elif test in hits:
+            match = "input"
+        elif task and row["task"] == task:
+            match = "task"
+        elif impl in paths:
+            match = "shared"
+        elif PurePosixPath(impl).parent in scopes or (prior and neighbor(test)):
+            match = "directory"
+        elif not scoped or unresolved(test) or (warnings and prior["source"]["id"] in reports):
+            match = "project"
+        else:
+            continue
+        if keys or prior or match in ("file", "input", "task"):
+            matches[test] = (match, warnings)
+        if impl in paths or test in matches:
+            risk_paths.update(inputs.get(test, ()))
+    if isinstance(proposal, dict):
+        risk_paths.update(inputs.get(proposal.get("test"), ()))
+    project, sources, declaration, detected, policy_source = profile(root, risk_paths)
+    floor = max(project["minimum_risk"], risk, detected)
+    conflict = project.get("policy_conflict", False)
 
     # Recompute after each change. Never rely on a cached assessment or execute a rule.
     checksums = {}
@@ -325,16 +400,18 @@ def evolve(root, data):
         row = rows[test]
         need(lc.has_case(read_case, row["implementation"], row["case"]),
              "missing_case_"+test)
-        names = {row["implementation"], row["case"].partition("#")[0]}
+        extra = inputs.get(test, ())
+        names = primary_files(row).union(extra)
         for name in list(names):
             names.update(str(p/"AGENTS.md") for p in PurePosixPath(name).parents)
-        return digest(["evolve-v1", project, declaration, test, row, {n:file_digest(n) for n in names},
-                       {key:originals[key] for key in by_test.get(test, [])}])
+        evidence_files = {n:file_digest(n) for n in names}
+        need(all(evidence_files[n] for n in extra), "evolution_inputs")
+        material = ["evolve-v1", project, declaration, test, row, evidence_files,
+                    {key:originals[key] for key in by_test.get(test, [])}]
+        if extra:
+            material.append(sorted(extra))
+        return digest(material)
 
-    def unresolved(test):
-        return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
-
-    proposal = data.get("proposal")
     assessment = None
     if "proposal" in data:
         stats = review(root, rows, proposal, ledger, today, signed=False)
@@ -342,38 +419,17 @@ def evolve(root, data):
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
-            need(not conflict and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
+            need(not conflict and not neighbor(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
 
-    selected = lc.select_tests(root, data) if files else None
-    scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
     signals = []
-    for test, row in rows.items():
-        keys = by_test.get(test, [])
+    for test, (match, warnings) in matches.items():
+        row, keys, prior = rows[test], by_test.get(test, []), ledger.get(test)
         pending = unresolved(test)
-        prior = ledger.get(test)
-        # A supplied source warning can affect a practice outside the current task.
-        warnings = []
-        if prior and prior["action"] == "adopt":
-            warnings = source_issues(prior["source"], tracking, observations, reports)
-        impl = row["implementation"]
-        if files and (impl in files or row["case"].partition("#")[0] in files):
-            match = "file"
-        elif task and row["task"] == task:
-            match = "task"
-        elif impl in paths:
-            match = "shared"
-        elif PurePosixPath(impl).parent in scopes:
-            match = "directory"
-        elif not scoped or pending or (warnings and prior["source"]["id"] in reports):
-            match = "project"
-        else:
-            continue
-        if not (keys or prior or match in ("file", "task")):
-            continue
-        item = dict(test=test, match=match, occurrences=len(keys), previous=prior["hash"] if prior else None)
+        item = dict(test=test, match=match, occurrences=len(keys), previous=prior["hash"] if prior else None,
+                    input_count=len(inputs.get(test, ())))
         if keys:
             item["fix"] = (pending or keys)[-1]
         if pending or row["status"] != "verified":
@@ -386,6 +442,8 @@ def evolve(root, data):
                 item["action"] = "withdrawn"
             else:
                 reasons = warnings
+                if neighbor(test):
+                    reasons.append("unmapped_neighbor")
                 if conflict:
                     reasons.append("policy_conflict")
                 if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
@@ -398,12 +456,12 @@ def evolve(root, data):
                     item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
         signals.append(item)
     order = ("resolve", "recheck", "withdrawn", "consult", "regress", "evaluate")
-    signals.sort(key=lambda i: (order.index(i["action"]), ("file","task","shared","directory","project").index(i["match"]),
-                                -i["occurrences"], i["test"]))
+    relevance = ("file", "input", "task", "shared", "directory", "project")
+    signals.sort(key=lambda i: (order.index(i["action"]), relevance.index(i["match"]), -i["occurrences"], i["test"]))
     blocked = sum(s["action"] in ("resolve", "recheck") for s in signals)
     need(not offset or offset < len(signals), "evolution_offset")
     stop = offset + limit
-    unmapped = len(selected["unmapped"]) if selected else 0
+    unmapped = len(gaps)
     full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
             or blocked or conflict or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)

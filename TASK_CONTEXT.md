@@ -162,6 +162,8 @@
 
 - [x] KIT-750D 已按[任务卡](docs/tasks/KIT-750D.md)修订建议，[独立复核](docs/verification/KIT-750-effective-review.md)后关闭四项反馈。候选整体回归和自身实践复算另行核对。
 
+- [x] KIT-750E [本地策略实践](docs/verification/KIT-750-policy-review.md)首次采纳。非归档 349 项、工具 81 项，18 份副本恢复，18 组建议复算通过。
+
 ## 唯一下一步
 
-- [ ] KIT-750E 按[任务卡](docs/tasks/KIT-750E.md)复算建议，核对本地回归和实践复用。仅本地。
+- [ ] KIT-750F 按[任务卡](docs/tasks/KIT-750F.md)验证审核标识和实践依赖。仅限本地。

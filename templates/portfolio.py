@@ -15,6 +15,7 @@ else:
     from lifecycle import load, need, path, proof, raw, roadmap, sha, state, text, unique, version
 
 
+REVIEW_PROTOCOL = 1
 ROUTE_ID = getattr(lifecycle, "ROUTE_ID", None)
 MODES = ("light", "standard", "strict")
 
@@ -144,6 +145,7 @@ def order(rows):
 
 
 def claims(root, data):
+    need(getattr(lifecycle, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
     tasks = data["tasks"]
     sequence = order(tasks)
     scopes(root, [p for t in tasks for p in t["paths"]])
@@ -152,11 +154,10 @@ def claims(root, data):
     ready = []
     for task in tasks:
         status = task["state"]
-        need(status in ("claimed", "reviewed", "merged") and task["owner"].strip()
+        need(status in ("claimed", "reviewed", "merged") and lifecycle.actor_keys(task["owner"])
              and task["paths"] and task["branch"].strip() not in ("", "main"), "claim")
         if status != "claimed":
-            need(task["reviewer"].strip().casefold() not in ("", task["owner"].strip().casefold()),
-                 "self_review")
+            need(lifecycle.independent_review(task["owner"], task["reviewer"]), "self_review")
             proof(root, task["review"])
             if set(task["needs"]) <= merged:
                 if status != "merged":

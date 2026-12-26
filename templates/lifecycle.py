@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import stat
 import sys
+import unicodedata
 
 
 def need(ok, reason):
@@ -142,6 +143,34 @@ def passed_case(report, marker):
     return found
 
 
+# Account identifiers are labels. Authenticating people remains the reviewer's job.
+# A few invisible fillers and variation selectors have Unicode letter/mark types.
+HIDDEN_LABEL = re.compile(r"[\u034f\u115f\u1160\u17b4\u17b5\u180b-\u180f\u2800\u3164"
+                          r"\ufe00-\ufe0f\uffa0\U000e0100-\U000e01ef]")
+
+
+def actor_keys(value):
+    """Return canonical party IDs or an empty set for an invalid declaration."""
+    if not isinstance(value, str) or HIDDEN_LABEL.search(value):
+        return set()
+    normalized = unicodedata.normalize("NFKC", value)
+    if HIDDEN_LABEL.search(normalized) or any(unicodedata.category(c)[0] == "C" or
+                                              unicodedata.category(c) in ("Zl", "Zp") for c in normalized):
+        return set()
+    # Existing joint reviews use a spaced '+'. Keep mail aliases such as qa+lab intact.
+    label = " ".join(unicodedata.normalize("NFC", normalized.casefold()).split())
+    parts = [part.strip() for part in re.split(r"(?<!\S)\+(?!\S)", label)]
+    keys = set(parts)
+    if len(keys) != len(parts) or any(not any(c.isalnum() for c in part) for part in keys):
+        return set()
+    return keys
+
+
+def independent_review(owner, reviewer):
+    authors, reviewers = actor_keys(owner), actor_keys(reviewer)
+    return bool(authors and reviewers and authors.isdisjoint(reviewers))
+
+
 def run_identity(data):
     if "run_id" in data:
         value = data["run_id"]
@@ -165,7 +194,7 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     for item in records:
         key, test = item["id"], item["test"]
         need(re.fullmatch(r"FIX-[\w-]+(?:\.[\w-]+)*", key) and key not in result and test in rows
-             and item["symptom"].strip() and item["owner"].strip(), "feedback_identity")
+             and item["symptom"].strip() and actor_keys(item["owner"]), "feedback_identity")
         row = rows[test]
         state = item["state"]
         need(state in ("open", "review", "closed"), "feedback_state")
@@ -185,7 +214,7 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
                  and passed_case(after, marker),
                  "feedback_regression")
         if state == "closed":
-            need(item["reviewer"].strip().casefold() not in ("", item["owner"].strip().casefold())
+            need(independent_review(item["owner"], item["reviewer"])
                  and row["status"] == "verified", "feedback_review")
             proof(root, item["review"])
         elif release:
@@ -260,6 +289,7 @@ PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
 
 
 CONTRACT_VERSION = 1
+REVIEW_PROTOCOL = 1
 RETIREMENT_ACTIONS = ("migration", "revocation", "archive", "notification")
 
 
@@ -630,8 +660,7 @@ def exchange(root, data):
         need(action == "adopt", "exchange_transition")
 
     review = json.loads(proof(root, data["review"]), object_pairs_hook=unique)
-    owner, reviewer = review["owner"].strip(), review["reviewer"].strip()
-    need(owner and reviewer and owner.casefold() != reviewer.casefold(), "self_review")
+    need(independent_review(review["owner"], review["reviewer"]), "self_review")
     need(review["action"] == action and review["version"] == current and review["pattern"] == pattern
          and review["decision"] == "approved" and review["previous"] == sha(previous)
          and review["regression"] == data["regression"]["sha256"], "exchange_review")
@@ -737,10 +766,11 @@ def main():
         need(cmd in ("system", "dependencies", "check", "status", "trace"), "contract_option")
     if cmd == "evolve":
         if __package__:
-            from .evolution import evolve
+            from . import evolution
         else:
-            from evolution import evolve
-        return evolve(root, load(root, args.input) if args.input is not None else {})
+            import evolution
+        need(getattr(evolution, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
+        return evolution.evolve(root, load(root, args.input) if args.input is not None else {})
     if args.input is None:
         args.input = "LIFECYCLE.json"
     if cmd == "import-trace":
@@ -772,6 +802,8 @@ def main():
         report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256)
         report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
         return report
+    if cmd == "claims":
+        need(getattr(portfolio, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
     if cmd in ("trace", "revisions", "system"):
         need(getattr(portfolio, "ROUTE_ID", None) == ROUTE_ID, "trace_helper_upgrade_required")
     if cmd == "modules" and (args.fingerprints or args.compare is not None):

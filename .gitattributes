@@ -30,5 +30,12 @@
 /tests/test_validation.py text eol=lf
 /templates/evolution.py text eol=lf
 /tests/test_evolution.py text eol=lf
+/templates/context_check.py text eol=lf
+/templates/deploy/kit_core.py text eol=lf
+/templates/deploy/risk.py text eol=lf
+/templates/frontier.py text eol=lf
+/templates/lifecycle.py text eol=lf
+/tools/replay_policy.py text eol=lf
+/tools/replay_practice.py text eol=lf
 # Preserve release bytes even with core.autocrlf enabled.
 /dist/** -text -filter -ident -working-tree-encoding

@@ -934,5 +934,81 @@
       "file": "docs/verification/KIT-750-effective-review.md",
       "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
     }
+  },
+  {
+    "id": "FIX-750-122",
+    "owner": "kit-maintainer",
+    "test": "TEST-122",
+    "symptom": "不可见和等价标识可被当成独立技术审查",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "只比较去首尾空格和大小写的文本",
+    "prevention": "以独立审核标识检查覆盖采纳、撤回、反馈、认领和经验交换。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    }
+  },
+  {
+    "id": "FIX-750-123",
+    "owner": "kit-maintainer",
+    "test": "TEST-123",
+    "symptom": "实践没有绑定影响业务结果的辅助实现",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "实践指纹只记录主实现、测试和规则",
+    "prevention": "按 TEST 明确辅助输入、祖先规则和风险，相关变化重评。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    }
+  },
+  {
+    "id": "FIX-750-126",
+    "owner": "kit-maintainer",
+    "test": "TEST-126",
+    "symptom": "未登记的同目录实现变化仍显示旧实践可参考",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "完整测试建议未同步暂停旧实践",
+    "prevention": "未映射的同目录变化暂停参考并阻止提交采纳。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    }
+  },
+  {
+    "id": "FIX-750-127",
+    "owner": "kit-maintainer",
+    "test": "TEST-127",
+    "symptom": "混用旧助手仍能放行同名审核或忽略实践输入",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-pairing-before.md",
+      "sha256": "34885bd580cefafde97970bc40a01be8c2b50347cb897123902a72c3710966f3"
+    },
+    "cause": "不一致的入口和助手可忽略新增约束",
+    "prevention": "单独替换入口或助手，相关命令必须报告配套升级。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    }
   }
 ]

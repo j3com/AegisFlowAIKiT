@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-750E 项目策略复算与实践复用 | 进行中 | [任务卡](docs/tasks/KIT-750E.md) |
+| KIT-750F 审核标识和实践依赖 | 进行中 | [任务卡](docs/tasks/KIT-750F.md) |
+| KIT-750E 项目策略复算与实践复用 | 已完成 | [任务卡](docs/tasks/KIT-750E.md) |
 | KIT-750D 项目建议与生效策略 | 已完成 | [任务卡](docs/tasks/KIT-750D.md) |
 | KIT-750C 累计候选后续范围 | 已完成 | [任务卡](docs/tasks/KIT-750C.md) |
 | KIT-750B 项目改进与技术评估独立复核 | 已完成 | [任务卡](docs/tasks/KIT-750B.md) |

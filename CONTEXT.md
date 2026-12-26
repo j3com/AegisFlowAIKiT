@@ -15,7 +15,9 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 
 [本地项目复核](docs/tasks/KIT-750B.md)验证两种合成项目，发现旧脚本同名碰撞后增加显式 17 项登记。启用前核实 [增强检查](REGISTRATION.md#v750-项目改进检查)。累计候选已包含 v7.4.2 修订，无新依赖或持久变量。
 
-[本地复核](docs/tasks/KIT-750C.md)发现风险下限、资料有效性和叠加栈的[新反例](docs/verification/KIT-750-effective-before.md)。[KIT-750D](docs/tasks/KIT-750D.md) 已核对生效配置和组合栈，复验规则、实践材料及离线回执。参见[独立审查](docs/verification/KIT-750-effective-review.md)。在同一候选按 [KIT-750E](docs/tasks/KIT-750E.md) 复核套件自身的经验。无新增依赖或持久变量。
+[本地复核](docs/tasks/KIT-750C.md)发现风险下限、资料有效性和叠加栈的[新反例](docs/verification/KIT-750-effective-before.md)。[KIT-750D](docs/tasks/KIT-750D.md) 已核对生效配置和组合栈，复验规则、实践材料及离线回执。参见[独立审查](docs/verification/KIT-750-effective-review.md)。[KIT-750E](docs/tasks/KIT-750E.md) 在本地追加首份策略实践，保留签收实践与所有技术评审。
+
+[再验证](docs/verification/KIT-750-inputs-before.md)发现审核标识和辅助文件遗漏。[本地任务](docs/tasks/KIT-750F.md)按测试声明辅助输入，严格核对独立审核标识。无新增依赖或持久变量。
 
 ## v7.4.2 本地修订候选
 

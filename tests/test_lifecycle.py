@@ -453,6 +453,62 @@ class Lifecycle(unittest.TestCase):
         with self.assertRaises(ValueError):
             p.system(self.root, data)
 
+    def test_review_pairing(self):
+        from templates import evolution as ev
+        task = dict(id="a", needs=[], owner="dev", branch="work/a", paths=["src"],
+                    state="reviewed", reviewer="qa", review=self.record)
+        self.write("request.json", dict(tasks=[task]))
+        self.write("scope.json", dict(files=["main.py"]))
+
+        def command(name, file):
+            with patch.object(sys, "argv", ["lifecycle.py", name, "--root", str(self.root), "--input", file]):
+                return lc.main()
+
+        for helper, name, file in ((p, "claims", "request.json"), (ev, "evolve", "scope.json")):
+            with patch.object(helper, "REVIEW_PROTOCOL", None, create=True):
+                with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
+                    command(name, file)
+                self.assertEqual(lc.gate(self.root)["items"], 1)
+        with patch.object(lc, "REVIEW_PROTOCOL", None, create=True):
+            with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
+                p.claims(self.root, {"tasks":[task]})
+            with self.assertRaisesRegex(ValueError, "review_upgrade_required"):
+                ev.evolve(self.root, {})
+        self.assertEqual(command("claims", "request.json")["ready"], ["a"])
+        self.assertEqual(command("evolve", "scope.json")["signals"][0]["input_count"], 0)
+
+    def test_review_names(self):
+        item = dict(id="FIX-1", owner="dev", test="TEST-1", symptom="early return",
+                    before=self.write("bad", "test_ok FAIL"), after=self.record, cause="drift",
+                    prevention="test bounds", rollback="restore", result="PASS", state="closed",
+                    reviewer="qa", review=self.write("review", "reviewed"))
+        task = dict(id="a", needs=[], branch="work/a", paths=["src"], state="reviewed", review=self.record)
+        self.write("EXCHANGE.json", {})
+        topic = dict(action="adopt", version="1.0.0", test="TEST-1", pattern="test-verdict",
+                     previous=lc.sha((self.root/"EXCHANGE.json").read_bytes()))
+        result = self.write("exchange-case", dict(topic, verdict="test_ok PASS"))
+        proposal = dict(schema=1, pattern=topic["pattern"])
+        for owner, reviewer in (("dev", "ＤＥＶ"), ("de\u200bv", "qa"), ("dev", "d\ufe0fev"),
+                                ("Café", "CAFE\u0301"), ("qa one", " QA\u3000 One  "),
+                                ("dev", "qa + Dev"), ("dev", "qa + QA"), ("dev", "\u034f"),
+                                ("dev", "dev + "), ("dev", " + dev"), ("dev", "qa + + dev"),
+                                ("\u2800", "qa"), ("dev", "\uffa0"), ("dev", "qa\nlead")):
+            pair = dict(owner=owner, reviewer=reviewer)
+            self.write("IMPROVEMENTS.json", [dict(item, **pair)])
+            with self.assertRaisesRegex(ValueError, "feedback_review|feedback_identity"):
+                lc.gate(self.root, "1.0.0")
+            with self.assertRaisesRegex(ValueError, "self_review|claim"):
+                p.claims(self.root, dict(tasks=[dict(task, **pair)]))
+            review = self.write("exchange-review", dict(topic, **pair, regression=result["sha256"],
+                                                         decision="approved"))
+            with self.assertRaisesRegex(ValueError, "self_review"):
+                lc.exchange(self.root, dict(action="adopt", consent=True, proposal=proposal, review=review,
+                                            regression=result))
+        for name in ("运营二组", "Ame\u0301lie", "李-明 + Zoë", "qa+lab@example.invalid"):
+            self.write("IMPROVEMENTS.json", [dict(item, reviewer=name)])
+            self.assertFalse(lc.gate(self.root, "1.0.0")["pending"])
+            self.assertEqual(p.claims(self.root, dict(tasks=[dict(task, owner="dev", reviewer=name)]))["ready"], ["a"])
+
     def test_claims(self):
         first = dict(id="a", needs=[], owner="A", branch="work/a", paths=["src"], state="reviewed",
                      reviewer="B", review=self.record)

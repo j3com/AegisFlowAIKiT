@@ -126,3 +126,10 @@
 |7.5.0|REQ-118|KIT-750D|verified|实践需可读且用例结论唯一明确|templates/evolution.py|TEST-118|tests/test_evolution.py#test_practice_receipts|
 |7.5.0|REQ-119|KIT-750D|verified|按本地技术来源回执判断能否复用，禁止自动续期|templates/evolution.py|TEST-119|tests/test_evolution.py#test_source_reports|
 |7.5.0|REQ-120|KIT-750D|verified|来源回执核对固定入口、状态、时间及重复记录|templates/frontier.py|TEST-120|tests/test_frontier.py#test_saved_report|
+|7.5.0|REQ-121|KIT-750F|verified|反馈、跨项目经验和协作认领拒绝无效或同名审核人|templates/lifecycle.py|TEST-121|tests/test_lifecycle.py#test_review_names|
+|7.5.0|REQ-122|KIT-750F|verified|采纳与撤回核对规范化审核标识且保留中文名称|templates/evolution.py|TEST-122|tests/test_evolution.py#test_practice_reviewers|
+|7.5.0|REQ-123|KIT-750F|verified|实践关联的显式输入和上级规则变化后暂停复用|templates/evolution.py|TEST-123|tests/test_evolution.py#test_dependency_basis|
+|7.5.0|REQ-124|KIT-750F|verified|按声明定位跨目录共享依赖、风险和用例，按需读取|templates/evolution.py|TEST-124|tests/test_evolution.py#test_dependency_scope|
+|7.5.0|REQ-125|KIT-750F|verified|拒绝越界、重复、过多、失效及不可读的实践输入|templates/evolution.py|TEST-125|tests/test_evolution.py#test_dependency_boundaries|
+|7.5.0|REQ-126|KIT-750F|verified|未登记的相邻变更要求重评，旧建议不能覆盖当前风险|templates/evolution.py|TEST-126|tests/test_evolution.py#test_unmapped_neighbor|
+|7.5.0|REQ-127|KIT-750F|verified|新旧脚本混用时停止协作审核与实践建议，保留无关命令|templates/lifecycle.py|TEST-127|tests/test_lifecycle.py#test_review_pairing|
