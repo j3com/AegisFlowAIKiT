@@ -33,7 +33,7 @@ def optional(root, name, default):
     return lc.load(root, name) if lc.path(root, name).exists() else default
 
 
-def path_risk(files, policy):
+def path_risk(files, policy, declaration):
     # Load the checker paired with this trusted script, never code under --root.
     here = Path(__file__).resolve().parent
     folder = here.parent if here.name == "scripts" else here
@@ -42,12 +42,18 @@ def path_risk(files, policy):
     spec = spec_from_file_location("evolution_risk", target)
     rules = module_from_spec(spec)
     spec.loader.exec_module(rules)
+    conflict = False
+    if policy:
+        need(hasattr(rules, "command_issues") and hasattr(rules, "visual_patterns"), "risk_upgrade_required")
+        need(not rules.command_issues(policy), "evolution_policy")
+        rules.visual_patterns(policy)
+        conflict = bool(declaration and rules.policy_issues(declaration, policy))
     configured = rules.path_rules(policy, "risk_paths")
     rules.path_rules(policy, "impact_paths")
     levels = [rules.classify(name) for name in files]
     levels.extend(level for level, patterns in configured.items()
                   if any(rules.matches(name, patterns) for name in files))
-    return max(levels, default="L2")
+    return max(levels, default="L2"), conflict
 
 
 def checked_text(raw, reason="non_text"):
@@ -55,7 +61,10 @@ def checked_text(raw, reason="non_text"):
         text = raw.decode("utf-8-sig")
     except UnicodeDecodeError:
         raise ValueError(reason) from None
-    need(text.strip() and "\0" not in text, reason)
+    # Newlines, tabs and form feeds are legal source whitespace. A BOM or
+    # zero-width formatting by itself does not provide any readable evidence.
+    need(not re.search(r"[\x00-\x08\x0b\x0e-\x1f\x7f-\x9f]", text)
+         and any(ch.isprintable() and not ch.isspace() for ch in text), reason)
     return text
 
 
@@ -63,7 +72,7 @@ def quality_policy(root, declaration):
     # Match deploy/kit_core.config("quality"). Never hide a broken override.
     for name in ("quality.json", "quality.example.json"):
         path = "deploy/config/" + name
-        if lc.path(root, path).exists():
+        if lc.path(root, path).is_file():
             policy = lc.load(root, path)
             need(isinstance(policy, dict) and policy.get("mode") in MODES
                  and policy.get("minimum_risk") in LEVELS, "evolution_profile")
@@ -118,7 +127,10 @@ def profile(root, files):
     inputs = [declaration, content, policy]
     if source:
         inputs.append(source)
-    return project, project_sources(stack, extra, roles), digest(inputs), path_risk(files, policy), source
+    detected, conflict = path_risk(files, policy, declaration)
+    if conflict:
+        project["policy_conflict"] = True
+    return project, project_sources(stack, extra, roles), digest(inputs), detected, source
 
 
 def evidence(root, ref, reason="non_text"):
@@ -266,6 +278,7 @@ def evolve(root, data):
     other_task = active is not None and task != active
     project, sources, declaration, detected, policy_source = profile(root, paths)
     floor = max(project["minimum_risk"], risk, detected)
+    conflict = project.get("policy_conflict", False)
     scoped = bool(paths or any(row["task"] == task for row in rows.values()))
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
@@ -326,7 +339,7 @@ def evolve(root, data):
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
-            need(proposal["basis"] == basis(test) and stats["age_days"] <= TTL
+            need(not conflict and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
@@ -370,6 +383,8 @@ def evolve(root, data):
                 item["action"] = "withdrawn"
             else:
                 reasons = warnings
+                if conflict:
+                    reasons.append("policy_conflict")
                 if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
                     reasons.append("basis_changed")
                 if prior["age_days"] > TTL:
@@ -387,12 +402,13 @@ def evolve(root, data):
     stop = offset + limit
     unmapped = len(selected["unmapped"]) if selected else 0
     full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
-            or blocked or floor >= "L3" or project["mode"] == "strict"
+            or blocked or conflict or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)
     return dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
                 policy_source=policy_source, source_checks={key: r["status"] for key, r in reports.items()},
                 next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
-                           "review_alerts" if blocked else "map_tests" if not rows or unmapped else
+                           "review_policy" if conflict else "review_alerts" if blocked else
+                           "map_tests" if not rows or unmapped else
                            "scope_changes" if not files else "verify_full" if full else "test_first"),
                 local="full" if full else "targeted", full_gate_required=True, proposal=assessment,
                 signals=signals[offset:stop], deferred=max(0, len(signals)-stop), attention=blocked,

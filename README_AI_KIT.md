@@ -398,7 +398,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 已有 v7.5.0 早期候选也要预览同版本升级。核对 deploy/config/governance.json 中的主栈、可选 profile 与 roles。早期声明无法还原全部叠加栈，先向维护者确认配置，团队只共享已审核的声明，保留各自的本机登记。手改文件须单独比对并按项目流程合并。缺少原始依据时停止复用。
 
-对照 policy_source 和开发门禁。没有 quality.json 才使用 quality.example.json。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。
+对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。
 
 ## v7.4.2 回执校验迁移
 

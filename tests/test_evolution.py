@@ -299,8 +299,28 @@ class Evolution(unittest.TestCase):
         self.assertEqual(self.plan(), effective)  # Inactive example must not be read.
         self.write(custom, {"mode":"standard"})
         self.plan(error="evolution_profile")
+        for broken, reason in [
+            (dict(commands=[]), "commands 需要对象"),
+            (dict(commands={"test":["python", "scripts/verify.py", "--list"]}), "evolution_policy"),
+            (dict(visual_paths=None), "visual_paths 需要路径模式数组"),
+            (dict(required_tests=[False]), "evolution_policy"),
+        ]:
+            with self.subTest(field=next(iter(broken))):
+                self.write(custom, dict(low, **broken))
+                self.plan(error=reason)
+        self.write(custom, dict(low, mode="light"))
+        downgraded = self.plan()
+        self.assertEqual((downgraded["local"], downgraded["next_step"]), ("full", "review_policy"))
+        self.assertIn("policy_conflict", downgraded["signals"][0]["reasons"])
         (self.root/custom).unlink()
         self.plan(error="duplicate_field")
+        # kit_core.config treats only a file as an explicit override.
+        (self.root/custom).mkdir()
+        self.write(example, dict(mode="strict", minimum_risk="L4"))
+        report = self.plan()
+        self.assertEqual((report["policy_source"], report["risk_floor"]), ("quality.example.json", "L4"))
+        self.assertEqual(report["signals"][0]["action"], "recheck")
+        (self.root/custom).rmdir()
         (self.root/example).unlink()
         decl = dict(format=52, stack="web", mode="standard", minimum_risk="L0", verify_sha256="b"*64)
         self.write("deploy/config/governance.json", decl)
@@ -328,7 +348,8 @@ class Evolution(unittest.TestCase):
             path = self.root/name
             path.parent.mkdir(parents=True, exist_ok=True)
             original = path.read_bytes() if path.exists() else None
-            for bad in ((original or b"note")+b"\0", b"\xff", b"\xef\xbb\xbf \n"):
+            for bad in ((original or b"note")+b"\0", b"\xff", b"\xef\xbb\xbf \n", b"\x01\x02",
+                        b"policy\x01", "\ufeff \ufeff\n".encode(), "\u200b\u200d ".encode()):
                 with self.subTest(path=name, sample=bad):
                     path.write_bytes(bad)
                     self.plan(error="non_text")
@@ -339,7 +360,7 @@ class Evolution(unittest.TestCase):
         self.assertEqual(self.plan()["signals"][0]["action"], "consult")
 
     def test_practice_receipts(self):
-        for content in ("\ufeff", "\ufeff  \r\n", "plan\0text"):
+        for content in ("\ufeff", "\ufeff  \r\n", "plan\0text", "\ufeff\ufeff\n", "\u200b", "\x01\x02"):
             trial = self.example()
             trial["practice"] = self.write("practice.md", content)
             self.evaluation["practice"] = trial["practice"]["sha256"]

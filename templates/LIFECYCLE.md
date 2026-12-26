@@ -39,9 +39,9 @@ python -B scripts/frontier.py --list
 
 对照输出的 profile 与项目实际配置。主栈、可选的 profile 叠加栈和 roles 设备角色来自 deploy/config/governance.json，旧项目另从 docs/engineering/PROFILE.md 识别已知角色。检查 sources 是否覆盖相关技术栈。例如 Android 与机器人组合应有 android 和 ros2。清单不代表项目实际安装了建议的技术。
 
-policy_source 显示本次生效的质量文件。优先读取 deploy/config/quality.json，缺少时读取同目录的 quality.example.json。治理声明、设备下限、质量策略、路径规则和人工风险取高值。strict 采用完整验证。按输入路径计算的下限不覆盖门禁从 Git 历史发现的额外变化。再用 `python -B deploy/quality_gate.py --stage development` 预览完整门禁。发现治理降级或配置不符时先修复再继续。
+policy_source 显示本次生效的质量文件。优先读取常规文件 deploy/config/quality.json，否则按开发门禁读取同目录的 quality.example.json。若出现同名目录，另核对项目文件布局。治理声明、设备下限、质量策略、路径规则和人工风险取高值。strict 采用完整验证。按输入路径计算的下限不覆盖门禁从 Git 历史发现的额外变化。再用 `python -B deploy/quality_gate.py --stage development` 预览完整门禁。命令配置、必测项或路径规则格式错误时先处理配置。治理降级会标记 policy_conflict，按 review_policy 恢复一致性再提出采纳。
 
-生成项目缺少两份质量配置，或选中的文件损坏，先停止。无治理声明时核对项目接入情况。依据所用的实现、用例、目录指令和实践须为非空 UTF-8 文本。恢复无效的原件后重试，禁止重写原有试验和审查摘要。
+生成项目缺少两份质量配置，或选中的文件损坏，先停止。无治理声明时核对项目接入情况。依据所用的实现、用例、目录指令和实践须为可读 UTF-8 文本，拒绝二进制控制字符及只有空白、BOM 或不可见格式的内容。恢复无效的原件后重试，禁止重写原有试验和审查摘要。
 
 ### 评估来源与时效
 

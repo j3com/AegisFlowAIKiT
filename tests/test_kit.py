@@ -249,6 +249,8 @@ class KitTest(unittest.TestCase):
                 self.assertEqual(result["profile"]["profile"], extra)
                 if main in ("robot", "embedded") or extra == "robot":
                     self.assertGreaterEqual(result["risk_floor"], "L3")
+                if main == "web":
+                    self.compare_quality_preview(root)
         self.kit(INIT, "--stack", "android", "--role", "robot-edge", "--all")
         declaration = self.root/"deploy/config/governance.json"
         role = json.loads(declaration.read_bytes())
@@ -261,6 +263,23 @@ class KitTest(unittest.TestCase):
         del role["profile"]
         declaration.write_text(json.dumps(role), encoding="utf-8")
         self.assertEqual(self.registration(False, "--require-evolution")[0]["status"], "FAIL")
+
+    def compare_quality_preview(self, root):
+        config = root/"deploy/config"
+        example, custom = config/"quality.example.json", config/"quality.json"
+        gate = [sys.executable, "-B", root/"deploy/quality_gate.py", "--stage", "development"]
+        advice = [sys.executable, "-B", root/"scripts/lifecycle.py", "evolve", "--root", root]
+        example.write_text(json.dumps(dict(mode="strict", minimum_risk="L4")), encoding="utf-8")
+        custom.mkdir()
+        planned, suggested = json.loads(self.cmd(*gate)), json.loads(self.cmd(*advice))
+        self.assertEqual((planned["status"], planned["policy_source"], planned["risk"]),
+                         ("PLAN", "quality.example.json", "L4"))
+        self.assertEqual((planned["policy_source"], planned["risk"], planned["mode"]),
+                         (suggested["policy_source"], suggested["risk_floor"], suggested["profile"]["mode"]))
+        custom.rmdir()
+        custom.write_text(json.dumps(dict(mode="standard", minimum_risk="L0", commands=[])), encoding="utf-8")
+        for cmd in (gate, advice):
+            self.assertEqual(json.loads(self.cmd(*cmd, ok=False))["reason"], "commands 需要对象")
 
     def test_registration_evolution(self):
         self.kit(INIT, "--stack", "backend", "--all")
