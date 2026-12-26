@@ -313,6 +313,75 @@ class Evolution(unittest.TestCase):
         self.write("first-eval.json", "changed")
         self.plan(proposal=dict(withdraw, previous=third["sha256"]), error="evidence_drift")
 
+    def test_ledger_evidence_aliases(self):
+        from templates import evolution as ev
+        ledger = self.root/"EVOLUTION.json"
+        ref = self.write(ledger, [])
+        trial = self.example()
+        profile = self.root/"docs/engineering/PROFILE.md"
+        profile.parent.mkdir(parents=True)
+        profile.hardlink_to(ledger)
+        with self.subTest(role="profile"):
+            signal = self.plan()["signals"][0]
+            self.assertEqual(signal["reasons"], ["ledger_dependency"])
+            self.assertNotIn("basis", signal)
+            self.plan(proposal=trial, error="evolution_ledger_dependency")
+        profile.unlink()
+        (self.root/"alias.md").hardlink_to(ledger)
+        practice = dict(ref, file="alias.md")
+        evaluation = self.write("alias-eval.json", dict(self.evaluation, practice=ref["sha256"]))
+        with self.subTest(role="practice"):
+            self.plan(proposal=dict(trial, practice=practice, evaluation=evaluation),
+                      error="evolution_ledger_dependency")
+        for field in ("before", "review"):
+            with self.subTest(role=field):
+                self.write("IMPROVEMENTS.json", [dict(self.note, **{field:practice})])
+                item = ev.evolve(self.root, self.args)["signals"][0]
+                self.assertEqual(item["reasons"], ["ledger_dependency"])
+                self.assertNotIn("basis", item)
+        self.write("IMPROVEMENTS.json", [dict(self.note, state="open")])
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":["EVOLUTION.json"]})
+        with self.subTest(role="unresolved"):
+            item = self.plan()["signals"][0]
+            self.assertEqual((item["action"], item["fix"]), ("resolve", "FIX-1"))
+            self.assertEqual(item["reasons"], ["ledger_dependency"])
+        self.write("EVOLUTION_INPUTS.json", {})
+        (self.root/"IMPROVEMENTS.json").unlink()
+        (self.root/"IMPROVEMENTS.json").hardlink_to(ledger)
+        with self.subTest(role="feedback"):
+            self.assertEqual(self.plan()["signals"][0]["reasons"], ["ledger_dependency"])
+        self.assertEqual(ledger.read_bytes(), b"[]")
+
+    def test_shared_withdrawal(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.source_fixture()
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1":[self.helper], "TEST-2":[self.helper]})
+        first = self.adoption()
+        self.write("EVOLUTION.json", [first])
+        withdrawal = dict(action="withdraw", test="TEST-1", previous=first["sha256"])
+        self.args = dict(files=[self.helper])
+        (self.root/self.helper).unlink()
+        self.plan(error="evolution_inputs")
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            result = ev.evolve(self.root, dict(self.args, proposal=withdrawal))
+            self.assertFalse({"src/api/a.py", "tests/t.py", self.style, "web/check.py"} &
+                             {c.args[1] for c in reads.call_args_list})
+        self.assertEqual(result["proposal"]["state"], "needs_review")
+        self.assertEqual((result["local"], result["attention"]), ("full", 2))
+        first_item, other = result["signals"]
+        self.assertEqual((first_item["action"], first_item["reasons"]), ("resolve", ["withdrawal_pending"]))
+        self.assertEqual((other["action"], other["reasons"]), ("recheck", ["review_separately"]))
+        self.assertTrue(all(not {"basis", "practice"} & s.keys() for s in result["signals"]))
+        self.plan(proposal=dict(withdrawal, previous=None), error="evolution_chain")
+        self.plan(error="evolution_inputs")
+        self.write(self.helper, "LIMIT=4")
+        self.assertEqual(self.plan()["signals"][0]["action"], "consult")
+        # No append may invalidate a previously checked observation.
+        self.write("IMPROVEMENTS.json", [dict(self.note, before=dict(
+            file="EVOLUTION.json", sha256=hashlib.sha256((self.root/"EVOLUTION.json").read_bytes()).hexdigest()))])
+        self.plan(proposal=withdrawal, error="evolution_ledger_dependency")
+
     def test_root_neighbors(self):
         from templates import evolution as ev
         header = (KIT/"templates/roadmap.md").read_text("utf8")

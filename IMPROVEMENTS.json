@@ -1121,5 +1121,43 @@
       "file": "docs/verification/KIT-750-ledger-after.md",
       "sha256": "997458285bad29461e534c5908b92dcc5b5f98487b41392dc304a3cbc3055841"
     }
+  },
+  {
+    "id": "FIX-750-135",
+    "owner": "kit-maintainer",
+    "test": "TEST-135",
+    "symptom": "项目档案、反馈或提案原件与账本同一文件",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-revision.md",
+      "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
+    },
+    "cause": "只比对路线和上级规则，遗漏项目档案、反馈与提案原件",
+    "prevention": "按文件身份隔离项目档案、反馈、实践原件和可追加的决定。",
+    "rollback": "恢复可信的成套工具与独立的原件，保留所有历史，另行核对实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-retest.md",
+      "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    }
+  },
+  {
+    "id": "FIX-750-136",
+    "owner": "kit-maintainer",
+    "test": "TEST-136",
+    "symptom": "其他路线的共享输入缺失时，无法核对正确的撤回请求",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-revision.md",
+      "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
+    },
+    "cause": "撤回时其他路线仍重算同一组失效的输入",
+    "prevention": "单独复核撤回，其他路线须另行核对，未通过前不发放依据。",
+    "rollback": "恢复可信的成套工具与独立的原件，保留所有历史，另行核对实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-retest.md",
+      "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    }
   }
 ]

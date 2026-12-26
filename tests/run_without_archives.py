@@ -23,6 +23,8 @@ CRITICAL = {
     "test_evolution.Evolution.test_ledger_dependency",
     "test_evolution.Evolution.test_ledger_withdrawal",
     "test_evolution.Evolution.test_root_neighbors",
+    "test_evolution.Evolution.test_ledger_evidence_aliases",
+    "test_evolution.Evolution.test_shared_withdrawal",
     "test_evolution.Evolution.test_effective_quality",
     "test_kit.KitTest.test_evolution_profiles",
     "test_evolution.Evolution.test_basis_materials",

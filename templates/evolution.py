@@ -26,6 +26,7 @@ ROLES = {"android-robot", "android-remote", "robot-edge", "robot-platform", "rob
 HEX = re.compile("[0-9a-f]{64}")
 TTL = 90
 LEDGER = "EVOLUTION.json"
+PROFILE = "docs/engineering/PROFILE.md"
 # Unicode letters or symbols which explicitly represent a filler or a blank.
 BLANK_GLYPHS = frozenset("\u115f\u1160\u2800\u3164\uffa0")
 
@@ -115,8 +116,7 @@ def profile(root, files):
         stack, mode, floor = "kit", "strict", "L3"
     source, policy = quality_policy(root, declaration)
     mode = max(mode, policy.get("mode", mode), key=MODES.index)
-    guide = "docs/engineering/PROFILE.md"
-    content = checked_text(lc.raw(root, guide)).replace("\r\n", "\n") if lc.path(root, guide).exists() else ""
+    content = checked_text(lc.raw(root, PROFILE)).replace("\r\n", "\n") if lc.path(root, PROFILE).exists() else ""
     declared = declaration.get("roles", [])
     need(isinstance(declared, list) and all(isinstance(role, str) and role in ROLES for role in declared)
          and len(set(declared)) == len(declared), "evolution_profile")
@@ -225,6 +225,39 @@ def primary_files(row):
 
 def rules_for(names):
     return {str(p/"AGENTS.md") for name in names for p in PurePosixPath(name).parents}
+
+
+def ledger_identity(root):
+    """Compare only local paths, reserving the name even before the first append."""
+    ledger = lc.path(root, LEDGER)
+    present = ledger.is_file()
+
+    @lru_cache(maxsize=None)
+    def matches(name):
+        if name.casefold() == LEDGER.casefold():
+            return True
+        if not present:
+            return False
+        path = lc.path(root, name)
+        return path.is_file() and path.samefile(ledger)
+
+    return matches
+
+
+def feedback_files(records):
+    """Only the evidence references verified by lifecycle.lessons are binding."""
+    yield "IMPROVEMENTS.json"
+    for record in records:
+        yield record["before"]["file"]
+        if record["state"] != "open":
+            yield record["after"]["file"]
+        if record["state"] == "closed":
+            yield record["review"]["file"]
+
+
+def practice_files(row, extra):
+    names = primary_files(row).union(extra)
+    return names | rules_for(names)
 
 
 def dependency_hits(rows, inputs, files, ledger):
@@ -469,26 +502,18 @@ def evolve(root, data):
         need(path.is_file() and path.resolve().relative_to(root).as_posix() == name
              and path.stat().st_nlink == 1, "evolution_inputs")
 
-    # Check identity before reading any basis material. A ledger can be absent
-    # until the first decision, or have a second name on the same filesystem.
-    ledger_file = lc.path(root, LEDGER)
-    has_ledger = ledger_file.is_file()
+    # Appending must preserve every pinned observation, even another test's.
+    # PROFILE is already part of declaration; do not hash its bytes twice.
+    is_ledger = ledger_identity(root)
+    pinned = any(map(is_ledger, feedback_files(records)))
+    project_cycle = pinned or is_ledger(PROFILE)
 
     @lru_cache(maxsize=None)
-    def is_ledger(name):
-        if name.casefold() == LEDGER.casefold():
-            return True
-        if not has_ledger:
-            return False
-        path = lc.path(root, name)
-        return path.is_file() and path.samefile(ledger_file)
-
-    def dependencies(test):
-        names = primary_files(rows[test]).union(inputs.get(test, ()))
-        return names | rules_for(names)
+    def circular(test):
+        return project_cycle or any(map(is_ledger, practice_files(rows[test], inputs.get(test, ()))))
 
     def basis(test):
-        names = dependencies(test)
+        names = practice_files(rows[test], inputs.get(test, ()))
         row = rows[test]
         need(lc.has_case(read_case, row["implementation"], row["case"]),
              "missing_case_"+test)
@@ -507,15 +532,18 @@ def evolve(root, data):
     if "proposal" in data:
         stats = review(root, rows, proposal, ledger, today, signed=False)
         test = proposal["test"]
+        need(not pinned, "evolution_ledger_dependency")
         if proposal["action"] == "adopt":
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
-            need(not any(map(is_ledger, dependencies(test))), "evolution_ledger_dependency")
+            need(not circular(test) and not is_ledger(proposal["practice"]["file"])
+                 and not is_ledger(proposal["evaluation"]["file"]), "evolution_ledger_dependency")
             need(not conflict and not adjacent(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
 
+    withdrawing = assessment["test"] if assessment and assessment["action"] == "withdraw" else None
     signals = []
     for test, match in matches.items():
         row, keys, prior = rows[test], by_test.get(test, []), ledger.get(test)
@@ -526,19 +554,23 @@ def evolve(root, data):
             item["fix"] = (pending or keys)[-1]
         if test in alerts:
             item.update(review_task=row["task"], source=prior["source"]["id"], reasons=alerts[test].copy())
-        if pending or row["status"] != "verified":
-            item["action"] = "resolve"
-        elif match == "project" and test in alerts:
-            # An alert is not permission to reuse a practice. Only a related
-            # scope needs the implementation, tests, rules and declared inputs.
-            item["action"] = "recheck"
-        elif any(map(is_ledger, dependencies(test))):
+        alert_only = match == "project" and test in alerts
+        if row["status"] == "verified" and not alert_only and circular(test):
             item["action"] = "resolve"
             item.setdefault("reasons", []).append("ledger_dependency")
-        elif assessment and assessment["test"] == test and assessment["action"] == "withdraw":
-            # A withdrawal needs the verified decision chain, not a new experiment.
+        elif pending or row["status"] != "verified":
+            item["action"] = "resolve"
+        elif test == withdrawing:
             item["action"] = "resolve"
             item.setdefault("reasons", []).append("withdrawal_pending")
+        elif alert_only:
+            # An alert is not permission to open unrelated historical material.
+            item["action"] = "recheck"
+        elif withdrawing:
+            # Shared missing inputs cannot prevent a withdrawal. Do not issue
+            # any other advice for reuse until a separate ordinary assessment.
+            item["action"] = "recheck"
+            item.setdefault("reasons", []).append("review_separately")
         else:
             item["basis"] = basis(test)
             if not prior:
@@ -565,7 +597,7 @@ def evolve(root, data):
     need(not offset or offset < len(signals), "evolution_offset")
     stop = offset + limit
     unmapped = len(gaps)
-    full = (paused or other_task or legacy or not active or not selected or selected["local"] == "full"
+    full = (paused or other_task or legacy or withdrawing or not active or not selected or selected["local"] == "full"
             or blocked or conflict or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)
     report = dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,

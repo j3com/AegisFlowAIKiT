@@ -140,3 +140,5 @@
 |7.5.0|REQ-132|KIT-750H|verified|识别根决定账本及其别名，阻止实践自引用|templates/evolution.py|TEST-132|tests/test_evolution.py#test_ledger_dependency|
 |7.5.0|REQ-133|KIT-750H|verified|保留旧决定的核对与撤回，修正依据后允许后继|templates/evolution.py|TEST-133|tests/test_evolution.py#test_ledger_withdrawal|
 |7.5.0|REQ-134|KIT-750H|verified|按实际 Git 变化核对根目录、来源输入与相邻文件|templates/evolution.py|TEST-134|tests/test_evolution.py#test_root_neighbors|
+|7.5.0|REQ-135|KIT-750H|verified|识别项目档案、反馈与实践原件指向决定账本的情况|templates/evolution.py|TEST-135|tests/test_evolution.py#test_ledger_evidence_aliases|
+|7.5.0|REQ-136|KIT-750H|verified|共享输入失效时隔离撤回复核与其他路线的依据重算|templates/evolution.py|TEST-136|tests/test_evolution.py#test_shared_withdrawal|
