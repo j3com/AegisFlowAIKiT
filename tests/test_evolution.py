@@ -1,0 +1,194 @@
+"""Local learning never authorizes a release or runs project text."""
+import datetime as dt
+import hashlib
+import json
+from pathlib import Path
+import subprocess
+import sys
+import unittest
+
+from kit_sandbox import workspace
+
+KIT = Path(__file__).resolve().parents[1]
+
+
+class Evolution(unittest.TestCase):
+    def setUp(self):
+        self.root = workspace(self)
+        self.row = "|1.0.0|REQ-1|TASK-1|verified|contract|src/api/a.py|TEST-1|tests/t.py#test_ok|\n"
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+self.row)
+        self.write("AGENTS.md", "rules")
+        self.write("src/api/a.py", "sample")
+        self.write("tests/t.py", "def test_ok(): pass")
+        self.args = {"files":["src/api/a.py"], "risk":"L0"}
+        self.note = dict(id="FIX-1", owner="dev", test="TEST-1", symptom="private symptom", state="closed",
+                         before=self.write("bad.txt", "test_ok FAIL"), cause="gap", prevention="private text",
+                         rollback="restore", result="PASS", after=self.write("good.txt", "test_ok PASS"),
+                         reviewer="qa", review=self.write("review.txt", "reviewed"))
+        self.write("IMPROVEMENTS.json", [self.note])
+
+    def write(self, name, data):
+        p = self.root/name
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes((data if isinstance(data, str) else json.dumps(data)).encode())
+        return dict(file=name, sha256=hashlib.sha256(p.read_bytes()).hexdigest())
+
+    def plan(self, *, error=None, script=None, **extra):
+        self.write("request.json", dict(self.args, **extra))
+        cmd = [sys.executable, "-B", str(script or KIT/"templates/lifecycle.py"), "evolve",
+               "--input", "request.json"]
+        result = subprocess.run(cmd, cwd=self.root, capture_output=True, timeout=60)
+        self.assertEqual(result.returncode, int(bool(error)), (result.stdout, result.stderr))
+        report = json.loads(result.stdout)
+        if error:
+            self.assertEqual(report, {"status":"FAIL", "reason":error})
+        else:
+            self.assertTrue(report["full_gate_required"])
+            self.assertNotIn("private", result.stdout.decode())
+        return report
+
+    def test_project_profile(self):
+        self.assertEqual(self.plan()["profile"]["stack"], "unknown")
+        self.write("deploy/config/governance.json", dict(format=52, stack="general", mode="standard", minimum_risk="L0"))
+        self.assertEqual(self.plan()["risk_floor"], "L3")
+        self.assertEqual(self.plan(files=["src/MotorControl.py"])["risk_floor"], "L4")
+        self.write("deploy/config/quality.json", dict(mode="strict", minimum_risk="L1", risk_paths={"L4":["src/**"]}))
+        self.assertEqual(self.plan()["risk_floor"], "L4")
+        self.write("deploy/config/governance.json", dict(format=52, stack="android", mode="standard", minimum_risk="L3"))
+        self.write("deploy/config/quality.json", dict(mode="strict", minimum_risk="L1"))
+        self.write("docs/engineering/PROFILE.md", "### 设备职责\n\n- android-robot · lab")
+        report = self.plan()
+        self.assertEqual(report["profile"]["stack"], "android")
+        self.assertEqual(report["profile"]["mode"], "strict")
+        self.assertEqual(report["risk_floor"], "L3")
+        self.assertIn("android", report["sources"])
+        self.assertIn("ros2", report["sources"])
+        self.assertEqual(self.plan(risk="L4")["risk_floor"], "L4")
+        self.plan(risk="low", error="evolution_risk")
+        self.plan(files=["../other"], error="unsafe_path")
+        self.write("deploy/config/governance.json", '{"stack":"android","stack":"robot"}')
+        self.plan(error="duplicate_field")
+
+    def test_scope_and_recurrence(self):
+        nearby = self.plan(files=["src/api/b.py"])
+        self.assertEqual(nearby["signals"][0]["match"], "directory")
+        self.assertEqual(nearby["local"], "full")
+        self.assertFalse(self.plan(files=["src/api2/b.py"])["signals"])
+        self.assertEqual(self.plan()["signals"][0]["fix"], "FIX-1")
+        repeat = dict(self.note, id="FIX-2", state="open", recurrence_of="FIX-1", run_id="new")
+        self.write("IMPROVEMENTS.json", [self.note, repeat])
+        report = self.plan()
+        self.assertEqual(report["signals"][0]["action"], "resolve")
+        self.assertEqual(report["signals"][0]["fix"], "FIX-2")
+        self.assertNotIn("FIX-1", json.dumps(report))
+        self.assertEqual(report["local"], "full")
+        self.write("bad.txt", "different")
+        self.plan(error="evidence_drift")
+
+    def example(self):
+        basis = self.plan()["signals"][0]["basis"]
+        practice = self.write("practice.md", "private draft; never execute this")
+        cases = [dict(id="allow", expect="allow", before="allow", after="allow"),
+                 dict(id="block", expect="block", before="allow", after="block")]
+        self.evaluation = dict(test="TEST-1", marker="test_ok", basis=basis, practice=practice["sha256"],
+                               cases=cases, verdict="test_ok PASS")
+        self.today = dt.datetime.now(dt.timezone.utc).date()
+        self.source = dict(id="agent-evals", checked=self.today.isoformat(), sha256="a"*64)
+        self.evaluation.update(previous=None, source=self.source)
+        self.trial = dict(test="TEST-1", action="adopt", previous=None, basis=basis, practice=practice,
+                          source=self.source, evaluation=self.write("eval.json", self.evaluation))
+        return self.trial
+
+    def test_trial_and_review(self):
+        trial = self.example()
+        self.assertEqual(self.plan(proposal=trial)["proposal"]["state"], "needs_review")
+        for bad in ([self.evaluation["cases"][1]], self.evaluation["cases"]*2,
+                    [dict(self.evaluation["cases"][0], after="block"), self.evaluation["cases"][1]]):
+            trial["evaluation"] = self.write("eval.json", dict(self.evaluation, cases=bad))
+            self.plan(proposal=trial, error="evolution_pairs")
+        trial["evaluation"] = self.write("eval.json", self.evaluation)
+        self.source["id"] = "https://example.invalid"
+        self.plan(proposal=trial, error="evolution_source")
+        self.source["id"] = "agent-evals"
+        self.source["checked"] = "private_invalid_date"
+        self.plan(proposal=trial, error="evolution_date")
+        self.source["checked"] = (self.today+dt.timedelta(days=1)).isoformat()
+        self.plan(proposal=trial, error="evolution_date")
+        self.source["checked"] = (self.today-dt.timedelta(days=91)).isoformat()
+        self.plan(proposal=trial, error="evolution_regression")
+        trial["evaluation"] = self.write("eval.json", self.evaluation)
+        self.plan(proposal=trial, error="evolution_stale")
+        self.source["checked"] = self.today.isoformat()
+        trial["evaluation"] = self.write("eval.json", self.evaluation)
+        self.plan(proposal=dict(trial, source=dict(self.source, sha256="b"*64)), error="evolution_regression")
+        self.write("EVOLUTION.json", [self.write("self.json", dict(trial, owner="Dev", reviewer="dev"))])
+        self.plan(error="self_review")
+
+    def test_reuse_and_withdraw(self):
+        trial = self.example()
+        record = self.write("approved.json", dict(trial, owner="dev", reviewer="qa"))
+        self.write("EVOLUTION.json", [record])
+        report = self.plan()
+        signal = report["signals"][0]
+        self.assertEqual((signal["action"], signal["practice"]), ("consult", "practice.md"))
+        self.assertEqual(self.plan(observations={"agent-evals":"b"*64})["signals"][0]["action"], "recheck")
+        self.write("FRONTIER.json", {"agent-evals":"c"*64})
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+        self.assertEqual(self.plan(observations={"agent-evals":"a"*64})["signals"][0]["action"], "recheck")
+        self.write("FRONTIER.json", {})
+        self.write("IMPROVEMENTS.json", [dict(self.note, cause="revised")])
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+        self.write("IMPROVEMENTS.json", [self.note])
+        self.write("src/api/AGENTS.md", "module change")
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+        self.write("EVOLUTION.json", [record, record])
+        self.plan(error="evolution_chain")
+        # Separate project without a closed FIX pinning the old marker.
+        self.write("IMPROVEMENTS.json", [])
+        self.write("ROADMAP.md", (KIT/"templates/roadmap.md").read_text("utf8")+self.row.replace("test_ok", "test_new"))
+        self.write("tests/t.py", "def test_new(): pass")
+        self.write("EVOLUTION.json", [record])
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+        withdrawal = dict(owner="dev", reviewer="qa", action="withdraw", test="TEST-1", previous=record["sha256"])
+        self.write("EVOLUTION.json", [record, self.write("withdraw.json", withdrawal)])
+        self.assertEqual(self.plan()["signals"][0]["action"], "withdrawn")
+        self.plan(proposal=dict(trial, previous=self.plan()["signals"][0]["previous"]),
+                  error="evolution_regression")
+        self.write("practice.md", "tampered")
+        self.plan(error="evidence_drift")
+
+    def test_local_practice(self):
+        proposal = self.example()
+        self.source.update(id="project", sha256=proposal["basis"])
+        proposal["evaluation"] = self.write("eval.json", self.evaluation)
+        self.assertEqual(self.plan(proposal=proposal)["proposal"]["corrected"], 1)
+        self.write("EVOLUTION.json", [self.write("record.json", dict(proposal, owner="dev", reviewer="qa"))])
+        report = self.plan()
+        self.assertEqual(report["signals"][0]["action"], "consult")
+        self.write("IMPROVEMENTS.json", [self.note, dict(self.note, id="FIX-2", state="review",
+                                                        recurrence_of="FIX-1", run_id="retry")])
+        resumed = self.plan()
+        self.assertEqual(resumed["signals"][0]["action"], "resolve")
+        self.assertNotIn("practice.md", json.dumps(resumed))
+        self.assertEqual(resumed["attention"], 1)
+        self.write("IMPROVEMENTS.json", [self.note, dict(self.note, id="FIX-2",
+                                                        recurrence_of="FIX-1", run_id="retry")])
+        self.assertEqual(self.plan()["signals"][0]["action"], "recheck")
+
+    def test_generated_loop(self):
+        target = self.root/"app"
+        subprocess.check_output([sys.executable, "-B", str(KIT/"init_ai_kit.py"), "--stack", "android",
+                                 "--role", "android-robot", "--all", "--skill-policy", "local",
+                                 "--project-root", str(target), "--json"], cwd=self.root)
+        def snapshot():
+            return {p.relative_to(target):p.read_bytes() for p in target.rglob("*") if p.is_file()}
+        before = snapshot()
+        result = subprocess.check_output([sys.executable, "-B", "scripts/lifecycle.py", "evolve"],
+                                         cwd=target, timeout=60)
+        report = json.loads(result)
+        self.assertEqual(report["profile"]["stack"], "android")
+        self.assertIn("ros2", report["sources"])
+        self.assertEqual(report["task"], "TASK-1")
+        self.assertIn("evolve", (target/"AGENTS.md").read_text("utf8"))
+        self.assertTrue((target/"scripts/frontier.py").is_file())
+        self.assertEqual(before, snapshot())

@@ -131,7 +131,7 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
 ## 流程
-先运行 python -B scripts/lifecycle.py brief，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开专项材料，强制检查照常执行。
+先运行 python -B scripts/lifecycle.py brief 和同脚本 evolve，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开，保留强制检查。
 $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
 
 发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。
@@ -190,6 +190,8 @@ $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，
     if stack == "embedded" or profile == "embedded":
         assets["scripts/firmware_budget.py"] = template("firmware_budget.py")
         assets["scripts/firmware.example.json"] = template("firmware.example.json")
+    for helper in ("evolution.py", "frontier.py"):
+        assets["scripts/" + helper] = template(helper)
     assets.update(examples(keys))
     for rel, text in assets.items():
         asset(plan, rel, text.replace("__PACKAGE__", package), "project")

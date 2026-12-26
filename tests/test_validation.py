@@ -170,6 +170,44 @@ for proof in ("LAB-1 0 次失败", "LAB-2 无阻塞", "PASS=10", "PASS=01", "10 
     assert check(proof)
 """)
 
+    def test_signoff_rate_counts(self):
+        self.probe(r"""
+from acceptance import validate_results
+def accepted(text):
+    record = dict(accepted_by="lab", date="2026-12-18",
+                  results={"A": dict(status="PASS", evidence="LAB-1"), "B": dict(status="PASS", evidence=text)})
+    try:
+        return validate_results(record, {"A", "B"})
+    except ValueError as exc:
+        assert "通过结论与证据冲突 B" in str(exc), exc
+        return False
+
+reject = ("1 失败 0 个用例通过", "1 次失败 0 项通过", "1 失败 0% 已通过", "1 失败 0/10 通过",
+          "1失败 0通过", "1失败0通过", "0 次失败 0 项通过", "10个用例通过 1个用例失败",
+          "0 test cases passed", "0% test cases passed", "0% of test cases passed",
+          "10 通过, 1 失败", "1 失败; 0 通过", "0 通过，0 失败", "10 失败；0 通过",
+          "0% of tests passed", "0 cases passed", "Passed 0 Failed 10", "Passed 0\nFailed 10",
+          "Failed 10 Passed 0", "Passed 10 Failed 1", "Failed 0 Passed 0", "1 失败 0 通过",
+          "1 失败\n0 通过", "通过 0 失败 10", "失败 1 通过 0", "10 通过 1 失败",
+          "1 failed\n0 passed", "0 passed 10 failed", "NOT Passed 10 Failed 0",
+          "0% passed", "0% tests passed", "0.00 % passed", "0% 通过", "0％已通过",
+          "PASS rate=0%", "Pass rate: 0.0%", "Pass rate 0%", "0 个用例通过", "0 项测试用例已通过",
+          "Passed 0, Failed 0", "Passed 10, Failed 1", "Passed 10, Failed 0.5",
+          "1 failed 0 passed", "0 passed 0 failed", "LAB-0 FAILED", "LAB-0 FAIL")
+accept = ("0 失败 10 个用例通过", "0 次失败 10 项通过", "0 失败 100% 已通过", "0 失败 10/10 通过",
+          "0失败 10通过", "0失败10通过", "10个用例通过 0个用例失败",
+          "10 cases passed 0 cases failed", "10 test cases passed 0 test cases failed",
+          "10 通过, 0 失败", "0 失败; 10 通过", "10 通过，0 失败", "0 失败；10 通过",
+          "100% of tests passed", "10 cases passed", "Passed 10 Failed 0", "Failed 0 Passed 10",
+          "Passed 10\nFailed 0", "Failed 0\nPassed 10", "10 passed\n0 failed", "0 failed 10 passed",
+          "0 失败 10 通过", "通过 10 失败 0", "10 通过 0 失败", "失败 0\n通过 10",
+          "Passed 10, Failed 0", "Failed 0, Passed 10", "10 passed 0 failed",
+          "10% passed", "100% tests passed", "0.5% passed", "PASS rate=0.1%", "PASS rate=100%",
+          "10% 通过", "50.0％已通过", "10 个用例通过", "LAB-0 PASS", "LAB-0 通过")
+wrong = [text for text in reject if accepted(text)] + [text for text in accept if not accepted(text)]
+assert not wrong, wrong
+""")
+
     def test_test_result_duplicate_keys(self):
         self.probe(r"""
 from test_counts import PREFIX, summary

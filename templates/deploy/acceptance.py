@@ -14,23 +14,45 @@ def contradictory(evidence):
     # A trailing zero in a reference such as LAB-0 is not a count.
     count = rf"(?<![a-z0-9._/-]){zero}"
     passed = r"(?<![a-z0-9])pass(?:ed)?(?![a-z0-9])"
+    pass_label = rf"{passed}(?:\s+rate)?"
     failed = r"(?<![a-z0-9])(?:fail(?:ed|ures?)?|errors?)(?![a-z0-9])"
+    units = r"(?:(?:of\s+)?(?:tests?|(?:test\s+)?cases?)\s+)?"
+    cn_units = r"(?:[次项个例]\s*)?(?:(?:测试(?:用例)?|用例)\s*)?"
+    # Bind adjacent counts before stripping zero failures. Compare the zero in
+    # "Passed 0 Failed 10" with the zero in "10 passed 0 failed".
+    label = rf"(?:{pass_label}|{failed}|通过(?:次数|项数|数|率)?|失败(?:次数|数)?)"
+    number = r"(?<![a-z0-9._/-])(?:零|[0-9]+(?:\.[0-9]+)?)(?!\d|\.\d)(?:\s*(?:/\s*\d+|[%％]))?"
+    label_first = rf"({label})\s+({number})"
+    count_first = rf"({number})\s*{units}{cn_units}(?:已)?({label})(?!\s*[:：=])"
+
+    def bind_counts(match):
+        if match[1]:
+            first, value, second, other = match.groups()[:4]
+        else:
+            value, first, other, second = match.groups()[4:]
+        return f"{first}={value} {second}={other}"
+
+    separator = r"(?:\s+|\s*[,，;；]\s*|(?<=[过败])(?=[0-9零]))"
+    evidence = re.sub(rf"{label_first}{separator}{label_first}|{count_first}{separator}{count_first}",
+                      bind_counts, evidence, flags=re.I)
     # Explicit labels take precedence over adjacent counts, e.g. PASS=0 failures.
-    if re.search(rf"(?:{passed}|通过(?:次数|项数|数|率)?)\s*(?:为|[:：=])\s*{zero}"
+    if re.search(rf"(?:{pass_label}|通过(?:次数|项数|数|率)?)\s*(?:为|[:：=])\s*{zero}"
                  r"|(?:不|未能|没有|没能|未)\s*通过", evidence, re.I):
         return True
+    # Treat "Failed 0" as a separate field so "1 failed 0 passed" stays contradictory.
     text = re.sub(rf"(?:失败|阻塞|错误)(?:次数|数)?\s*(?:为|[:：=])?\s*{zero}"
                   rf"|{failed}\s*[:：=]\s*{zero}"
+                  rf"|(?:^|(?<=[,，;；。]))\s*failed\s+{zero}(?=\s*(?:[,，;；。.]|$))"
                   rf"|{count}\s*(?:次|项|个)\s*(?:失败|阻塞|错误)"
-                  rf"|{count}\s+(?:tests?\s+)?{failed}(?!\s*[:：=])"
+                  rf"|{count}(?:\s*[%％])?\s+{units}{failed}(?!\s*[:：=])"
                   r"|(?<=[a-z]-)error-\d+(?![a-z0-9])"
                   r"|(?:^|(?<=[\s，,。；;]))无阻塞项?(?=$|[\s，,。；;])", " ", evidence, flags=re.I)
     # Check unlabelled counts only after removing explicit zero failures.
-    fraction = rf"{count}(?:\s*/\s*\d+)?"
+    measure = rf"{count}(?:\s*(?:/\s*\d+|[%％]))?"
     return bool(re.search(rf"通过(?:次数|项数|数|率)?\s*{zero}"
-                          rf"|{passed}\s+{zero}"
-                          rf"|{fraction}\s*(?:次|项|个)?\s*(?:已)?通过"
-                          rf"|{fraction}\s+(?:tests?\s+)?{passed}"
+                          rf"|{pass_label}\s+{zero}"
+                          rf"|{measure}\s*{cn_units}(?:已)?通过"
+                          rf"|{measure}\s*{units}{passed}"
                           rf"|{failed}|(?<![a-z0-9])(?:not[\s_-]*(?:pass(?:ed)?|ok|run|tested|executed|applicable)"
                           r"|blocked|skipped|pending|n/a)(?![a-z0-9])"
                           r"|错误|未(?:执行|运行|测试|实测|开展|进行|验证|验收|完成|登录)"

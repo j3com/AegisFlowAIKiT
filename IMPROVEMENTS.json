@@ -694,5 +694,53 @@
       "file": "docs/verification/KIT-742-review.md",
       "sha256": "01f747e1b2b8e2a5fa005f64c0b5d87fdd34f8fe8b81c7bdb140d4caf60c396c"
     }
+  },
+  {
+    "id": "FIX-750-100",
+    "owner": "kit-maintainer",
+    "test": "TEST-100",
+    "symptom": "早期建议将 API 路径评为 L0",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-before.md",
+      "sha256": "81cb76dfc8afd9d493bd5d0d9034b8c9b7f51cab990a1ba1f1da435b51c0ce5f"
+    },
+    "cause": "只取声明等级，遗漏路径规则",
+    "prevention": "合并路径、策略和角色风险，变更配置必须重评",
+    "rollback": "保留原件和手改，副本恢复快照后人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-after.md",
+      "sha256": "ae9e119b049aafae8040d5daaa465ca780e2483f9cd228f705640ba8fa3edfbc"
+    },
+    "reviewer": "project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-review.md",
+      "sha256": "41d6f82c57fb10e65291fbf24883ad68a22b5686a97290989b7da7894538fd57"
+    }
+  },
+  {
+    "id": "FIX-750-108",
+    "owner": "kit-maintainer",
+    "test": "TEST-108",
+    "symptom": "百分比和相邻计数可漏判零通过或误拒零失败",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-before.md",
+      "sha256": "81cb76dfc8afd9d493bd5d0d9034b8c9b7f51cab990a1ba1f1da435b51c0ce5f"
+    },
+    "cause": "相邻标签与数量关联不稳定，清零时误吞相邻计数",
+    "prevention": "签收变更同时验证否定、正常、百分比、单位和相邻字段",
+    "rollback": "保留原件和手改，副本恢复快照后人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-after.md",
+      "sha256": "ae9e119b049aafae8040d5daaa465ca780e2483f9cd228f705640ba8fa3edfbc"
+    },
+    "reviewer": "project_loop + frontier",
+    "review": {
+      "file": "docs/verification/KIT-750-review.md",
+      "sha256": "41d6f82c57fb10e65291fbf24883ad68a22b5686a97290989b7da7894538fd57"
+    }
   }
 ]

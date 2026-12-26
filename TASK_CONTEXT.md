@@ -151,6 +151,9 @@
 - [x] KIT-741D 已核对正式归档 971682b。KIT-741E 已确认本地修订范围。
 - [x] KIT-742 [新增专项](docs/verification/KIT-742-after.md)覆盖阶段、签收、测试统计及 npm 历史文件。[独立复核](docs/verification/KIT-742-review.md)与临时迁移恢复通过，未新增依赖或持久变量。
 
+- [x] KIT-742B 本地复核完成。保留原候选 847fa49，托管未授权。
+- [x] KIT-750 新增[项目改进和技术评估](docs/archive/KIT-750.md)。修订误判，完成[新增专项](docs/verification/KIT-750-after.md)及[技术审查](docs/verification/KIT-750-review.md)。无新增依赖或持久变量。
+
 ## 唯一下一步
 
-- [ ] KIT-742B 按[任务卡](docs/tasks/KIT-742B.md)复核候选证据并单独确认托管范围。未授权推送、发布或切换全局。
+- [ ] KIT-750B 按[任务卡](docs/tasks/KIT-750B.md)在隔离副本复核适用性和误报。限本地，正式版与真实全局保持 v7.4.1。

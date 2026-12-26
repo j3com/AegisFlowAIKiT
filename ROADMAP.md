@@ -105,3 +105,13 @@
 |7.4.2|REQ-97|KIT-742|verified|多条件签收拒绝明确否定与零通过证据|templates/deploy/acceptance.py|TEST-97|tests/test_validation.py#test_signoff_negations|
 |7.4.2|REQ-98|KIT-742|verified|测试统计逐层拒绝重复键且与顺序无关|templates/deploy/test_counts.py|TEST-98|tests/test_validation.py#test_test_result_duplicate_keys|
 |7.4.2|REQ-99|KIT-742|verified|签收原件拒绝重复键和矛盾证据并保留正常路径|templates/deploy/kit_core.py|TEST-99|tests/test_assurance.py#test_signoff_raw_records|
+|7.5.0|REQ-100|KIT-750|verified|从共享声明和角色识别技术栈与治理下限|templates/evolution.py|TEST-100|tests/test_evolution.py#test_project_profile|
+|7.5.0|REQ-101|KIT-750|verified|优先显示同目录反馈和未解决复发并保留门禁|templates/evolution.py|TEST-101|tests/test_evolution.py#test_scope_and_recurrence|
+|7.5.0|REQ-102|KIT-750|verified|本地正反例、证据和独立审核约束试验|templates/evolution.py|TEST-102|tests/test_evolution.py#test_trial_and_review|
+|7.5.0|REQ-103|KIT-750|verified|依据过期或资料变化暂停复用并支持审查撤回|templates/evolution.py|TEST-103|tests/test_evolution.py#test_reuse_and_withdraw|
+|7.5.0|REQ-104|KIT-750|verified|公开资料目录默认离线且限定目标|templates/frontier.py|TEST-104|tests/test_frontier.py#test_catalog|
+|7.5.0|REQ-105|KIT-750|verified|显式单个来源更新仅输出可比较元数据|templates/frontier.py|TEST-105|tests/test_frontier.py#test_snapshot|
+|7.5.0|REQ-106|KIT-750|verified|拒绝越界目标、重定向、超限和超时|templates/frontier.py|TEST-106|tests/test_frontier.py#test_boundaries|
+|7.5.0|REQ-107|KIT-750|verified|项目安装后可离线复盘且不写入项目|common/kit.py|TEST-107|tests/test_evolution.py#test_generated_loop|
+|7.5.0|REQ-108|KIT-750|verified|补齐百分比、用例数量及零失败签收对照|templates/deploy/acceptance.py|TEST-108|tests/test_validation.py#test_signoff_rate_counts|
+|7.5.0|REQ-109|KIT-750|verified|本项目实践经新反馈自动暂停并要求重评|templates/lifecycle.py|TEST-109|tests/test_evolution.py#test_local_practice|

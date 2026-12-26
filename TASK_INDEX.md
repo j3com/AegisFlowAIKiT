@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-742B 候选复核与托管范围 | 待复核 | [任务卡](docs/tasks/KIT-742B.md) |
+| KIT-750B 项目改进与技术评估独立复核 | 待复核 | [任务卡](docs/tasks/KIT-750B.md) |
+| KIT-750 项目改进与技术评估 | 已完成 | [候选实施](docs/archive/KIT-750.md) |
+| KIT-742B 候选复核与托管范围 | 已完成 | [任务卡](docs/tasks/KIT-742B.md) |
 | KIT-742 回执与依赖基线校验 | 已完成 | [修订范围](docs/archive/KIT-742.md) |
 | KIT-741D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-741-archive.md) |
 | KIT-741C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.4.1.md) |
