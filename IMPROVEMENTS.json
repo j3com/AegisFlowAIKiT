@@ -1276,7 +1276,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-141",
     "symptom": "新会话漏传单次回执时，项目无法保留已有的来源异常提示",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-bound-before.md",
       "sha256": "c2c3628a05d7349c7f2e093cfdd9cc10c7f344d0ed9558f2a8113e82ba5ef407"
@@ -1288,6 +1288,11 @@
     "after": {
       "file": "docs/verification/KIT-750-bound-after.md",
       "sha256": "56e413fbfd072586657f034002d3190ab174133355e1ef6e76b372e6c3f4ed9e"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-bound-review.md",
+      "sha256": "01fe50154df0b44197fd50052258ababbf936ed439581da2684b8a2e0c142a7c"
     }
   },
   {
@@ -1295,7 +1300,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-143",
     "symptom": "持久回执的第二个硬链接未在读取前被识别",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-binding-before.md",
       "sha256": "60b3162b689e57e451bfea147b63572a4671e08c9c8e3bcc8cc576c38fa4208a"
@@ -1307,6 +1312,11 @@
     "after": {
       "file": "docs/verification/KIT-750-binding-after.md",
       "sha256": "ab5c0cc489a846148021a9319332c16b6c9ed4c2e7ece05dd3313d4ec85a02e7"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-bound-review.md",
+      "sha256": "01fe50154df0b44197fd50052258ababbf936ed439581da2684b8a2e0c142a7c"
     }
   }
 ]
