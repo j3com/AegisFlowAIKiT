@@ -25,6 +25,7 @@ CRITICAL = {
     "test_evolution.Evolution.test_root_neighbors",
     "test_evolution.Evolution.test_proposal_risk",
     "test_evolution.Evolution.test_reported_spelling",
+    "test_evolution.Evolution.test_neighbor_risk",
     "test_evolution.Evolution.test_unindexed_review",
     "test_evolution.Evolution.test_ledger_evidence_aliases",
     "test_evolution.Evolution.test_shared_withdrawal",

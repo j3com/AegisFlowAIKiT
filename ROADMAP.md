@@ -145,3 +145,4 @@
 |7.5.0|REQ-137|KIT-750I|verified|显式提案核对目标风险并保留当前任务|templates/evolution.py|TEST-137|tests/test_evolution.py#test_proposal_risk|
 |7.5.0|REQ-138|KIT-750I|verified|按实际路径识别变更，邻项不得遗漏主实现风险|templates/evolution.py|TEST-138|tests/test_evolution.py#test_reported_spelling|
 |7.5.0|REQ-139|KIT-750I|verified|复核任务必须能够在当前索引定位，保留撤回|templates/evolution.py|TEST-139|tests/test_evolution.py#test_unindexed_review|
+|7.5.0|REQ-140|KIT-750I|verified|未映射的相邻变更按对应实现核对风险，不依赖历史反馈|templates/evolution.py|TEST-140|tests/test_evolution.py#test_neighbor_risk|

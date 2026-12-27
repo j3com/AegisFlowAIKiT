@@ -512,6 +512,49 @@ class Evolution(unittest.TestCase):
                 self.assertEqual(report["risk_floor"], "L4")
                 self.assertIn("basis_changed", item["reasons"])
 
+            # With no drift, a spelling mismatch must not turn a primary
+            # file into its own neighbor, even though select still needs full.
+            self.write("EVOLUTION.json", [])
+            self.args = dict(files=[motor.upper()])
+            trial = self.example()
+            for files in ([motor], ["tests/t.py"], [motor, motor.upper()]):
+                result = ev.evolve(self.root, dict(files=files, proposal=trial))
+                self.assertEqual((result["local"], result["unmapped"]), ("full", 1))
+                self.assertEqual(result["proposal"]["state"], "needs_review")
+            self.write("EVOLUTION.json", [self.adoption()])
+            for files in ([motor], ["tests/t.py"]):
+                result = ev.evolve(self.root, dict(files=files))
+                self.assertEqual((result["signals"][0]["action"], result["unmapped"]), ("consult", 1))
+                self.assertEqual(result["local"], "full")
+            mixed = ev.evolve(self.root, dict(files=[motor, "src/new.py"]))
+            self.assertIn("unmapped_neighbor", mixed["signals"][0]["reasons"])
+
+    def test_neighbor_risk(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.source_fixture()
+        motor = "src/MotorControl.py"
+        self.write(motor, "sample")
+        self.write("ROADMAP.md", (self.root/"ROADMAP.md").read_text("utf8").replace("src/api/a.py", motor))
+        # The risk of the affected implementation does not depend on whether
+        # this project has collected feedback or adopted its first practice.
+        for history in ([], [self.note]):
+            self.write("IMPROVEMENTS.json", history)
+            for name in ("src/new.py", "tests/new.py", "limits/new.py"):
+                with self.subTest(path=name, history=len(history)):
+                    with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+                        result = ev.evolve(self.root, dict(files=[name]))
+                    self.assertEqual((result["risk_floor"], result["local"]), ("L4", "full"))
+                    self.assertEqual((result["unmapped"], result["full_gate_required"]), (1, True))
+                    if not history:
+                        self.assertFalse({"tests/t.py", motor, self.helper} &
+                                         {call.args[1] for call in reads.call_args_list})
+                        self.assertNotIn("TEST-1", [signal["test"] for signal in result["signals"]])
+            ordinary = ev.evolve(self.root, dict(files=[self.style]))
+            self.assertEqual((ordinary["risk_floor"], ordinary["local"]), ("L1", "targeted"))
+            unrelated = ev.evolve(self.root, dict(files=["elsewhere/unknown.py"]))
+            self.assertEqual((unrelated["risk_floor"], unrelated["local"]), ("L2", "full"))
+
     def test_unindexed_review(self):
         from templates import evolution as ev
         from unittest.mock import patch

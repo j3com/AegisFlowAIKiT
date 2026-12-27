@@ -1204,13 +1204,13 @@
       "file": "docs/verification/KIT-750-scope-before.md",
       "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
     },
-    "cause": "只按原拼写匹配主文件，邻项未将其对应实现纳入风险",
-    "prevention": "核实已有文件的实际路径，保留原始变更作正式选择，按相关实现计算风险。",
+    "cause": "原路径与实际拼写匹配不对称，排除自身时仅使用登记拼写，邻项的实现风险不完整",
+    "prevention": "按文件系统确认的路径逐条排除自身，保留原始选择和其他邻项，核对实际实现风险。",
     "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
     "result": "PASS",
     "after": {
-      "file": "docs/verification/KIT-750-scope-after.md",
-      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+      "file": "docs/verification/KIT-750-scope-retest.md",
+      "sha256": "4fc53b58f2eeaaf413a84ce573b764ca1002ad67c589eafc33d51925fc098e9d"
     }
   },
   {
@@ -1230,6 +1230,25 @@
     "after": {
       "file": "docs/verification/KIT-750-scope-after.md",
       "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    }
+  },
+  {
+    "id": "FIX-750-140",
+    "owner": "kit-maintainer",
+    "test": "TEST-140",
+    "symptom": "尚无实践时，相邻测试和辅助文件变更未计入对应实现风险",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-revision.md",
+      "sha256": "4a2d8fcc1854c61496b3eb25f1d38ce4538b1ee5028920e959a2cc81dc49f93d"
+    },
+    "cause": "从已筛选的历史建议推断风险，漏掉无反馈和间接受影响的实现",
+    "prevention": "按每条路线的相邻变更独立计算实现风险，保持按需读取。",
+    "rollback": "恢复同批可信助手及原清单，手工核实邻近实现、测试与依赖。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-retest.md",
+      "sha256": "4fc53b58f2eeaaf413a84ce573b764ca1002ad67c589eafc33d51925fc098e9d"
     }
   }
 ]

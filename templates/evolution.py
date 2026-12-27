@@ -285,33 +285,49 @@ def reported_paths(root, files):
     return result
 
 
-def changed_files(root, spellings, rows):
+def mapped_spellings(root, spellings, rows):
     """Match either spelling only when the checkout resolves it to a reported path."""
     names = set(spellings) | set(spellings.values())
     folded = {name.casefold() for name in names}
     alternatives = {name for row in rows.values() for name in primary_files(row)
                     if name not in names and name.casefold() in folded}
     aliases = reported_paths(root, alternatives)
-    return names | {name for name, actual in aliases.items() if actual in names}
+    return {**spellings, **{name: actual for name, actual in aliases.items() if actual in names}}
 
 
-def changed_neighbors(spellings, gaps):
-    return {spellings[name] for name in gaps if name.casefold() != "evolution_inputs.json"
-            and PurePosixPath(name).name.casefold() != "agents.md"}
+def adjacent_tests(spellings, gaps, rows, inputs):
+    """Match neighbors per route without counting a path as its own neighbor."""
+    by_folder = {}
+    for raw in gaps:
+        if raw.casefold() == "evolution_inputs.json" or PurePosixPath(raw).name.casefold() == "agents.md":
+            continue
+        name = spellings[raw]
+        by_folder.setdefault(PurePosixPath(name.casefold()).parent, set()).add(name)
+    affected = set()
+    if by_folder:
+        for test, row in rows.items():
+            names = primary_files(row).union(inputs.get(test, ())) - {"", "-"}
+            related = {spellings.get(name, name) for name in names}
+            for name in related:
+                changes = by_folder.get(PurePosixPath(name.casefold()).parent)
+                if changes and not changes.issubset(related):
+                    affected.add(test)
+                    break
+    return affected
 
 
-def review_paths(root, paths, rows, inputs, matches, proposed):
+def review_paths(root, paths, rows, inputs, matches, proposed, adjacent):
     """Risk includes reviewed implementations. Test selection stays on the raw change list."""
     risks = paths.copy()
     reviewed = set()
     for test, row in rows.items():
         impl = row["implementation"]
-        if impl in paths or test in matches or test == proposed:
+        if impl in paths or test in matches or test == proposed or test in adjacent:
             risks.update(inputs.get(test, ()))
             if impl not in ("", "-"):
                 risks.add(impl)
                 # Cross-task alerts use declarations only, never historical files.
-                if matches.get(test) != "project" or test == proposed:
+                if matches.get(test) != "project" or test == proposed or test in adjacent:
                     reviewed.add(impl)
         if test == proposed:
             reviewed.update(primary_files(row) - {"", "-"})
@@ -319,14 +335,6 @@ def review_paths(root, paths, rows, inputs, matches, proposed):
     risks.update(reviewed)
     risks.update(reported_paths(root, reviewed).values())
     return risks
-
-
-def neighbor(row, extra, gaps):
-    if not gaps:
-        return False
-    related = primary_files(row).union(extra)
-    folders = {PurePosixPath(n.casefold()).parent for n in related}
-    return any(PurePosixPath(n.casefold()).parent in folders for n in gaps - related)
 
 
 def scope(root, requested, files, rows, hits):
@@ -458,7 +466,8 @@ def evolve(root, data):
     # matching advice. The separate release gate still checks every verified row.
     rows = lc.roadmap(root, verify=False)
     inputs = practice_inputs(root, rows)
-    changed = changed_files(root, spellings, rows)
+    spellings = mapped_spellings(root, spellings, rows)
+    changed = set(spellings) | set(spellings.values())
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
     need(records == optional(root, "IMPROVEMENTS.json", []), "feedback_drift")
@@ -487,10 +496,7 @@ def evolve(root, data):
     scoped = bool(paths or any(row["task"] == task for row in rows.values()))
     selected = lc.select_tests(root, data) if files else None
     gaps = set(selected["unmapped"]) if selected else set()
-    neighbors = changed_neighbors(spellings, gaps)
-
-    def adjacent(test):
-        return neighbor(rows[test], inputs.get(test, ()), neighbors)
+    adjacent = adjacent_tests(spellings, gaps, rows, inputs)
 
     # Select signals before computing risk. An auxiliary input can raise the
     # floor, but never expands the paths eligible for local-only test selection.
@@ -511,7 +517,7 @@ def evolve(root, data):
             match = "proposal"
         elif impl in paths:
             match = "shared"
-        elif PurePosixPath(impl).parent in scopes or (prior and adjacent(test)):
+        elif PurePosixPath(impl).parent in scopes or (prior and test in adjacent):
             match = "directory"
         elif not scoped or unresolved(test) or test in alerts:
             match = "project"
@@ -519,7 +525,7 @@ def evolve(root, data):
             continue
         if keys or prior or match in ("file", "input", "task", "proposal"):
             matches[test] = match
-    risk_paths = review_paths(root, paths, rows, inputs, matches, proposed)
+    risk_paths = review_paths(root, paths, rows, inputs, matches, proposed, adjacent)
     project, sources, declaration, detected, policy_source = profile(root, risk_paths)
     floor = max(project["minimum_risk"], risk, detected)
     conflict = project.get("policy_conflict", False)
@@ -591,7 +597,7 @@ def evolve(root, data):
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
             need(not circular(test) and not is_ledger(proposal["practice"]["file"])
                  and not is_ledger(proposal["evaluation"]["file"]), "evolution_ledger_dependency")
-            need(not conflict and not adjacent(test) and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
+            need(not conflict and test not in adjacent and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
@@ -633,7 +639,7 @@ def evolve(root, data):
             item.setdefault("reasons", []).append("review_separately")
         else:
             item["basis"] = basis(test)
-            practice_advice(item, row, prior, adjacent=adjacent(test), conflict=conflict)
+            practice_advice(item, row, prior, adjacent=test in adjacent, conflict=conflict)
         signals.append(item)
     order = ("resolve", "recheck", "withdrawn", "consult", "regress", "evaluate")
     relevance = ("file", "input", "task", "proposal", "shared", "directory", "project")
