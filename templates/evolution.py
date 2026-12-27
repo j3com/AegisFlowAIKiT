@@ -392,6 +392,9 @@ def registered_sources(root, now):
              and isinstance(ref["file"], str) and ref["file"]
              and isinstance(ref["sha256"], str) and HEX.fullmatch(ref["sha256"]), "evolution_observation")
         need(hasattr(frontier, "validate_report"), "frontier_upgrade_required")
+        path = lc.path(root, ref["file"])
+        need(path.is_file(), "missing_or_large_file")
+        need(path.stat().st_nlink == 1, "link")
         report = frontier.validate_report(parse(evidence(root, ref)), now)
         need(report["id"] == key, "frontier_report")
         pinned[key] = report
@@ -402,8 +405,9 @@ class SourceChecks:
     """Combine reviewed project receipts and observations for this invocation."""
     def __init__(self, root, observations, names, now):
         self.observations = observations
-        self.supplied = saved_reports(root, names, observations, now)
+        # Check pinned file identities before a transient input can name the same file.
         self.approved, self.pinned = registered_sources(root, now)
+        self.supplied = saved_reports(root, names, observations, now)
 
     def issues(self, source):
         key, expected = source["id"], source["sha256"]

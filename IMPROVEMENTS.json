@@ -1289,5 +1289,24 @@
       "file": "docs/verification/KIT-750-bound-after.md",
       "sha256": "56e413fbfd072586657f034002d3190ab174133355e1ef6e76b372e6c3f4ed9e"
     }
+  },
+  {
+    "id": "FIX-750-143",
+    "owner": "kit-maintainer",
+    "test": "TEST-143",
+    "symptom": "持久回执的第二个硬链接未在读取前被识别",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-binding-before.md",
+      "sha256": "60b3162b689e57e451bfea147b63572a4671e08c9c8e3bcc8cc576c38fa4208a"
+    },
+    "cause": "原有路径检查未核对硬链接数量，且单次回执先于项目登记读取。",
+    "prevention": "先核对登记回执身份再处理单次观察。拒绝多处硬链接，保留独立文件及原始摘要核验。",
+    "rollback": "保留全部原件，在稳定副本恢复可信的独立文件及登记，复核来源与摘要。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-binding-after.md",
+      "sha256": "ab5c0cc489a846148021a9319332c16b6c9ed4c2e7ece05dd3313d4ec85a02e7"
+    }
   }
 ]

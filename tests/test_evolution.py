@@ -1192,6 +1192,7 @@ class Evolution(unittest.TestCase):
 
     def test_report_binding(self):
         from templates import evolution as ev
+        from unittest.mock import patch
         self.source_fixture()
         key, record = self.source["id"], self.receipt()
         self.write("EVOLUTION.json", [self.adoption()])
@@ -1218,6 +1219,18 @@ class Evolution(unittest.TestCase):
             self.pin_report(bad)
             self.plan(error="frontier_report")
         self.pin_report(record)
+        receipt = self.root/ref["file"]
+        alias = self.root/"second.json"
+        alias.hardlink_to(receipt)
+        for supplied in ([], [ref["file"]], [alias.name]):
+            with self.subTest(supplied=supplied), patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+                with self.assertRaisesRegex(ValueError, "^link$"):
+                    ev.evolve(self.root, dict(self.args, source_reports=supplied))
+                self.assertFalse({ref["file"], alias.name} & {c.args[1] for c in reads.call_args_list})
+        self.plan(error="link")
+        alias.unlink()
+        alias.write_bytes(receipt.read_bytes())
+        self.assertFalse(receipt.samefile(alias))
         self.assertEqual(self.plan(files=["src/api/a.py"])["signals"][0]["action"], "consult")
 
     def test_installed_reports(self):
