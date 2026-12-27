@@ -1180,7 +1180,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-137",
     "symptom": "跨任务采纳低估风险并建议局部起步",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-scope-before.md",
       "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
@@ -1192,6 +1192,11 @@
     "after": {
       "file": "docs/verification/KIT-750-scope-after.md",
       "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
     }
   },
   {
@@ -1199,7 +1204,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-138",
     "symptom": "同一文件不同拼写漏重评，邻项低估风险",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-scope-before.md",
       "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
@@ -1211,6 +1216,11 @@
     "after": {
       "file": "docs/verification/KIT-750-scope-retest.md",
       "sha256": "4fc53b58f2eeaaf413a84ce573b764ca1002ad67c589eafc33d51925fc098e9d"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
     }
   },
   {
@@ -1218,7 +1228,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-139",
     "symptom": "来源变化时建议跳转未登记的任务",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-scope-before.md",
       "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
@@ -1230,6 +1240,11 @@
     "after": {
       "file": "docs/verification/KIT-750-scope-after.md",
       "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
     }
   },
   {
@@ -1237,7 +1252,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-140",
     "symptom": "尚无实践时，相邻测试和辅助文件变更未计入对应实现风险",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-750-scope-revision.md",
       "sha256": "4a2d8fcc1854c61496b3eb25f1d38ce4538b1ee5028920e959a2cc81dc49f93d"
@@ -1249,6 +1264,11 @@
     "after": {
       "file": "docs/verification/KIT-750-scope-guides.md",
       "sha256": "2e4c5d0d34d90723a4f2d259bbe0448c88755efab63b260ea7dd74a35f6a0e5b"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
     }
   }
 ]
