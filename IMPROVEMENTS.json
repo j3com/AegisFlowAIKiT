@@ -1270,5 +1270,24 @@
       "file": "docs/verification/KIT-750-scope-review.md",
       "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
     }
+  },
+  {
+    "id": "FIX-750-141",
+    "owner": "kit-maintainer",
+    "test": "TEST-141",
+    "symptom": "新会话漏传单次回执时，项目无法保留已有的来源异常提示",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-bound-before.md",
+      "sha256": "c2c3628a05d7349c7f2e093cfdd9cc10c7f344d0ed9558f2a8113e82ba5ef407"
+    },
+    "cause": "项目只能登记页面摘要，传给单次命令的回执在新会话中没有可复核的项目引用",
+    "prevention": "自愿绑定项目内回执原件，逐次核对登记及单次观察，两处冲突均须复核。",
+    "rollback": "保留全部回执和历史，恢复旧字符串登记和同批工具，每次显式传入回执并手工复核。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-bound-after.md",
+      "sha256": "56e413fbfd072586657f034002d3190ab174133355e1ef6e76b372e6c3f4ed9e"
+    }
   }
 ]

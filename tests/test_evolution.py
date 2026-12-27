@@ -1099,6 +1099,153 @@ class Evolution(unittest.TestCase):
         self.assertEqual(combined["attention"], 2)
         self.assertEqual(self.plan(source_review=True)["source_review"][key]["due"], 1)
 
+    def receipt(self, status="unchanged", **fields):
+        from templates import frontier
+        key = self.source["id"]
+        record = dict(id=key, url=frontier.SOURCES[key], status=status)
+        if status != "offline":
+            record["checked_at"] = dt.datetime.now(dt.timezone.utc).isoformat(timespec="seconds")
+        if status in ("changed", "baseline", "unchanged"):
+            record["sha256"] = self.source["sha256"]
+        return dict(record, **fields)
+
+    def pin_report(self, record):
+        ref = self.write("observations/first.json", record)
+        declaration = dict(sha256=self.source["sha256"], report=ref)
+        self.write("FRONTIER.json", {self.source["id"]:declaration})
+        return declaration
+
+    def test_pinned_report(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.source_fixture()
+        key = self.source["id"]
+        self.write("EVOLUTION.json", [self.adoption()])
+        args = dict(self.args, source_review=True)
+        for status in ("offline", "timeout", "unavailable", "redirect", "http_error",
+                       "invalid_response", "too_large", "changed", "baseline", "unchanged"):
+            with self.subTest(status=status):
+                record = self.receipt(status)
+                self.write("FRONTIER.json", {key:self.source["sha256"]})
+                self.write("observations/current.json", record)
+                supplied = ev.evolve(self.root, dict(args, source_reports=["observations/current.json"]))
+                plain = ev.evolve(self.root, args)
+                self.assertNotIn("pinned_checks", plain)
+                self.assertEqual((plain["local"], plain["attention"]), ("targeted", 0))
+                pin = self.pin_report(record)
+                with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+                    result = ev.evolve(self.root, args)
+                names = [c.args[1] for c in reads.call_args_list]
+                self.assertEqual(names.count(pin["report"]["file"]), 1)
+                self.assertFalse({"src/api/a.py", "tests/t.py", self.helper} & set(names))
+                for private in (pin["report"]["file"], pin["report"]["sha256"], pin["sha256"], "https:"):
+                    self.assertNotIn(private, json.dumps(result))
+                self.assertEqual(result.pop("pinned_checks"), supplied["source_checks"])
+                self.assertEqual(result, dict(supplied, source_checks={}))
+                stale = status not in ("baseline", "unchanged")
+                self.assertEqual((result["attention"], result["source_review"][key]["due"]), (int(stale),)*2)
+                current = ev.evolve(self.root, dict(files=["src/api/a.py"]))
+                self.assertEqual(current["signals"][0]["action"], "recheck" if stale else "consult")
+                self.assertEqual("practice" in current["signals"][0], not stale)
+
+    def test_report_conflicts(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        key = self.source["id"]
+        known = self.source["sha256"]
+        now = self.receipt()
+        older = (dt.datetime.now(dt.timezone.utc)-dt.timedelta(days=1)).isoformat(timespec="seconds")
+        for record, reason in [(self.receipt("offline"), "source_unconfirmed"),
+                               (self.receipt("changed"), "source_changed"),
+                               (dict(now, sha256="d"*64), "source_changed"),
+                               (dict(now, checked_at=older), "report_older")]:
+            for pin, temporary in ((now, record), (record, now)):
+                with self.subTest(reason=reason, pinned=pin==record):
+                    self.pin_report(pin)
+                    self.write("now.json", temporary)
+                    extra = dict(source_reports=["now.json"], source_review=True, limit=1)
+                    self.write("EVOLUTION.json", [])
+                    with self.assertRaisesRegex(ValueError, "^evolution_stale$"):
+                        ev.evolve(self.root, dict(extra, proposal=self.trial))
+                    first = self.adoption()
+                    self.write("EVOLUTION.json", [first])
+                    result = ev.evolve(self.root, dict(self.args, **extra))
+                    self.assertEqual((result["local"], result["attention"]), ("full", 1))
+                    self.assertEqual(result["signals"][0]["reasons"], [reason])
+                    self.assertEqual(result["source_review"][key]["due"], 1)
+                    self.assertEqual(result["source_review"], ev.evolve(
+                        self.root, dict(self.args, offset=result["next_offset"], **extra))["source_review"])
+                    remove = dict(action="withdraw", test="TEST-1", previous=first["sha256"])
+                    plan = ev.evolve(self.root, dict(extra, proposal=remove))
+                    self.assertEqual(plan["proposal"]["state"], "needs_review")
+                    self.assertTrue(all("practice" not in item for item in plan["signals"]))
+        self.pin_report(self.receipt("changed"))
+        self.assertEqual(self.plan(observations={key:known})["attention"], 1)
+        self.pin_report(now)
+        self.assertEqual(self.plan(observations={key:"d"*64})["attention"], 1)
+        self.write("EVOLUTION.json", [])
+        self.assertEqual(self.plan(proposal=self.trial)["proposal"]["state"], "needs_review")
+        self.write("EVOLUTION.json", [self.adoption(91)])
+        expired = self.plan(source_review=True)
+        self.assertEqual(expired["signals"][0]["reasons"], ["practice_expired"])
+        self.assertEqual(expired["source_review"][key]["due"], 1)
+
+    def test_report_binding(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        key, record = self.source["id"], self.receipt()
+        self.write("EVOLUTION.json", [self.adoption()])
+        pin = self.pin_report(record)
+        ref = pin["report"]
+        for bad in [None, [], {}, 0, dict(pin, sha256="wrong"), dict(pin, extra=True),
+                    dict(pin, report=None), dict(pin, report=dict(ref, other=True)),
+                    dict(pin, report=dict(ref, file=1)), dict(pin, report=dict(ref, sha256="bad"))]:
+            with self.subTest(bad=bad):
+                self.write("FRONTIER.json", {key:bad})
+                with self.assertRaisesRegex(ValueError, "^evolution_observation$"):
+                    ev.evolve(self.root, self.args)
+        for name, error in (("../outside.json","unsafe_path"), ("missing.json","missing_or_large_file")):
+            self.write("FRONTIER.json", {key:dict(pin, report=dict(ref, file=name))})
+            self.plan(error=error)
+        self.pin_report(record)
+        self.write(ref["file"], json.dumps(record)+"\n")
+        self.plan(error="evidence_drift")
+        self.pin_report('{"id":"agent-evals","id":"ssdf"}')
+        self.plan(error="duplicate_field")
+        later = (dt.datetime.now(dt.timezone.utc)+dt.timedelta(days=1)).isoformat(timespec="seconds")
+        for bad in (dict(record, checked_at=later), dict(record, extra="private"),
+                    dict(record, url="https://private.invalid"), dict(record, id="ssdf", url=ev.SOURCES["ssdf"])):
+            self.pin_report(bad)
+            self.plan(error="frontier_report")
+        self.pin_report(record)
+        self.assertEqual(self.plan(files=["src/api/a.py"])["signals"][0]["action"], "consult")
+
+    def test_installed_reports(self):
+        target = self.root/"app"
+        cli = [sys.executable, "-B"]
+        # The project owns both originals, including their line endings.
+        target.mkdir()
+        offline = subprocess.check_output(cli + [str(KIT/"templates/frontier.py"), "--source", "android"],
+                                          cwd=target, timeout=60)
+        proof = target/"source.json"
+        proof.write_bytes(offline)
+        pin = dict(sha256="b"*64, report=dict(file=proof.name, sha256=hashlib.sha256(offline).hexdigest()))
+        db = target/"FRONTIER.json"
+        original = (json.dumps({"android":pin, "ssdf":"c"*64})+"\r\n").encode()
+        db.write_bytes(original)
+        subprocess.check_output(cli+[str(KIT/"init_ai_kit.py"), "--stack", "android", "--all",
+                                     "--skill-policy", "local", "--project-root", str(target), "--json"],
+                                cwd=self.root, timeout=60)
+        command = cli + ["scripts/lifecycle.py", "evolve"]
+        first = subprocess.check_output(command, cwd=target, timeout=60)
+        self.assertEqual(first, subprocess.check_output(command, cwd=target, timeout=60))
+        result = json.loads(first)
+        self.assertEqual(result["pinned_checks"], {"android":"offline"})
+        self.assertEqual(result["source_checks"], {})
+        self.assertEqual((proof.read_bytes(), db.read_bytes()), (offline, original))
+        self.assertNotIn("source.json", first.decode())
+        self.assertTrue(result["full_gate_required"])
+
     def test_source_reports(self):
         from templates import frontier
 

@@ -376,32 +376,60 @@ def saved_reports(root, names, observations, now):
     return reports
 
 
-def source_issues(source, tracking, observations, reports):
-    key, expected = source["id"], source["sha256"]
-    if key == "project":
-        return []
-    if key not in tracking:
-        return ["source_missing"]
-    if tracking[key] != expected or observations.get(key, expected) != expected:
-        return ["source_changed"]
-    report = reports.get(key)
-    if report:
-        if not report["sha256"]:
-            return ["source_unconfirmed"]
-        if report["status"] == "changed" or report["sha256"] != expected:
+def registered_sources(root, now):
+    """The approved page digest and the bytes of a local observation are distinct."""
+    table = optional(root, "FRONTIER.json", {})
+    need(isinstance(table, dict) and table.keys() <= SOURCES.keys(), "evolution_observation")
+    approved, pinned = {}, {}
+    for key, entry in table.items():
+        digest = entry.get("sha256") if isinstance(entry, dict) else entry
+        need(isinstance(digest, str) and HEX.fullmatch(digest), "evolution_observation")
+        approved[key] = digest
+        if isinstance(entry, str):
+            continue
+        ref = entry.get("report")
+        need(set(entry) == {"sha256", "report"} and isinstance(ref, dict) and set(ref) == {"file", "sha256"}
+             and isinstance(ref["file"], str) and ref["file"]
+             and isinstance(ref["sha256"], str) and HEX.fullmatch(ref["sha256"]), "evolution_observation")
+        need(hasattr(frontier, "validate_report"), "frontier_upgrade_required")
+        report = frontier.validate_report(parse(evidence(root, ref)), now)
+        need(report["id"] == key, "frontier_report")
+        pinned[key] = report
+    return approved, pinned
+
+
+class SourceChecks:
+    """Combine reviewed project receipts and observations for this invocation."""
+    def __init__(self, root, observations, names, now):
+        self.observations = observations
+        self.supplied = saved_reports(root, names, observations, now)
+        self.approved, self.pinned = registered_sources(root, now)
+
+    def issues(self, source):
+        key, expected = source["id"], source["sha256"]
+        if key == "project":
+            return []
+        if key not in self.approved:
+            return ["source_missing"]
+        # A newer matching observation may not erase another unresolved change.
+        reports = [items[key] for items in (self.pinned, self.supplied) if key in items]
+        if (self.approved[key] != expected or self.observations.get(key, expected) != expected
+                or any(r["status"] == "changed" or r["sha256"] not in (None, expected) for r in reports)):
             return ["source_changed"]
-        if report["checked"].isoformat() < source["checked"]:
+        if any(not r["sha256"] for r in reports):
+            return ["source_unconfirmed"]
+        if any(r["checked"].isoformat() < source["checked"] for r in reports):
             return ["report_older"]
-    return []
+        return []
 
 
-def source_alerts(ledger, tracking, observations, reports):
+def source_alerts(ledger, checks):
     """Check the latest adoption for every test before filtering by task."""
     alerts = {}
     for test, entry in ledger.items():
         if entry["action"] != "adopt":
             continue
-        issues = source_issues(entry["source"], tracking, observations, reports)
+        issues = checks.issues(entry["source"])
         if entry["age_days"] > TTL:
             issues.append("practice_expired")
         if issues:
@@ -462,10 +490,7 @@ def evolve(root, data):
     need(isinstance(observations, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in observations.items()),
          "evolution_observation")
     now = dt.datetime.now(dt.timezone.utc)
-    reports = saved_reports(root, data.get("source_reports", []), observations, now)
-    tracking = optional(root, "FRONTIER.json", {})
-    need(isinstance(tracking, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in tracking.items()),
-         "evolution_observation")
+    source_checks = SourceChecks(root, observations, data.get("source_reports", []), now)
     # Verify the structure globally. Open implementation and case files only for
     # matching advice. The separate release gate still checks every verified row.
     rows = lc.roadmap(root, verify=False)
@@ -505,7 +530,7 @@ def evolve(root, data):
     # Select signals before computing risk. An auxiliary input can raise the
     # floor, but never expands the paths eligible for local-only test selection.
     scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
-    alerts = source_alerts(ledger, tracking, observations, reports)
+    alerts = source_alerts(ledger, source_checks)
     matches = {}
     for test, row in rows.items():
         keys = by_test.get(test, [])
@@ -602,7 +627,7 @@ def evolve(root, data):
             need(not circular(test) and not is_ledger(proposal["practice"]["file"])
                  and not is_ledger(proposal["evaluation"]["file"]), "evolution_ledger_dependency")
             need(not conflict and test not in adjacent and proposal["basis"] == basis(test) and stats["age_days"] <= TTL
-                 and not source_issues(proposal["source"], tracking, observations, reports),
+                 and not source_checks.issues(proposal["source"]),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
         if indexed is not None and target in indexed and target != active:
@@ -656,7 +681,8 @@ def evolve(root, data):
             or blocked or conflict or floor >= "L3" or project["mode"] == "strict"
             or project["stack"] == "unknown" or offset or len(signals) > limit)
     report = dict(status="ADVISORY", task=task, active_task=active, profile=project, risk_floor=floor, sources=sources,
-                  policy_source=policy_source, source_checks={key: r["status"] for key, r in reports.items()},
+                  policy_source=policy_source,
+                  source_checks={key: r["status"] for key, r in source_checks.supplied.items()},
                   next_step=("wait_for_resume" if paused else "confirm_task" if other_task else
                              "review_policy" if conflict else "review_alerts" if blocked else
                              "map_tests" if not rows or unmapped else
@@ -664,6 +690,8 @@ def evolve(root, data):
                   local="full" if full else "targeted", full_gate_required=True, proposal=assessment,
                   signals=signals[offset:stop], deferred=max(0, len(signals)-stop), attention=blocked,
                   next_offset=stop if stop < len(signals) else None, unmapped=unmapped)
+    if source_checks.pinned:
+        report["pinned_checks"] = {key: r["status"] for key, r in source_checks.pinned.items()}
     if data.get("source_review"):
         report["source_review"] = source_summary(ledger, alerts, today)
     return report

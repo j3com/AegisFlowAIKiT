@@ -408,6 +408,8 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 成套更新 scripts/context_check.py、scripts/evolution.py 和 scripts/lifecycle.py。出现 handoff_upgrade_required 时停止并复核登记，不能用早期候选的检查器补位。按[跨任务复核与风险下限](templates/LIFECYCLE.md#跨任务复核与风险下限)核对大小写变体、邻项与提案目标。遇到 unindexed_task，先核实原始任务、当前路线和索引。回退旧版时手工核对这些范围，跨任务仍须完整验证。
 
+需要跨会话保留观察时，按[项目回执登记步骤](templates/LIFECYCLE.md#跨会话保留来源回执)在 FRONTIER.json 绑定已核对的本地回执。新旧格式可按来源混用。用 evolve 核对 pinned_checks、临时 source_checks 及相关实践的处理原因。未启用时无额外输出。升级前备份登记、来源回执和决定链，核对副本与手改。手改过的 LIFECYCLE.md 会保留，升级日志可能不单列。运行增强登记检查，按 WARN 对照新旧指引，手工合并需要的部分。关键脚本不一致显示 FAIL 时先停用。早期候选读取新对象可能报 TypeError。回退时还原配套脚本和旧格式登记，保留每份回执，恢复逐次传入并人工核对。未经复核不得清除异常。
+
 旧候选不识别 source_review 时可能返回 evolution_request，默认用法也可能漏报其他任务。核对增强登记 17/17、实际脚本和来源提交，不可只看版本号。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。保留完整决定链，手工逐项核实来源和时效。
 
 ## v7.4.2 回执校验迁移
