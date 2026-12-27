@@ -114,13 +114,13 @@ lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可�
 
 ## 复算套件当前提交的两项实践
 
-在可信、完整、干净的源码根目录执行。只核对本地 HEAD，不接受参数。先核对脚本和提交来源，运行会在临时目录使用已提交的代码和本地历史。脚本不联网，不执行回执内容，不写入原项目或自动批准决定。
+在可信、完整、干净的源码根目录执行。只核对本地 HEAD，不接受参数。推荐以 Python 隔离模式运行，避免继承其他工作目录、用户模块或 PYTHONPATH。入口只用标准库和本机 Git 预检，检出已提交原件后才在隔离子进程加载套件代码。先核对脚本和提交来源，运行会在临时目录使用已提交的代码和本地历史。脚本不联网，不执行回执内容，不写入原项目或自动批准决定。
 
 ```sh
-python -B -X utf8 tools/replay_current.py
+python -I -B -X utf8 tools/replay_current.py
 ```
 
-- 核对 revision。TEST-108 对照 85 组签收样例，TEST-115 对照 18 组项目策略。before 和 current 中的 false_allow、false_block 分别表示误放、误拒。outcome_differences 另按每个样例的准确处理结果计数。两种处理即使都不允许局部起步，也可能有不同去向。这些数字有交集，不能相加。
+- 核对 revision。TEST-108 对照 85 组签收样例，TEST-115 对照 18 组项目策略。before 和 current 中的 false_allow、false_block 分别表示误放、误拒。outcome_differences 另按每个样例的准确处理结果计数。两种处理即使都不允许局部起步，也可能有不同去向。这些数字有交集，不能相加。策略样例触发预料之外的已知拒绝时，如实统计误拒和去向偏差。未识别的异常、结构错误或样例被改写都会中止复算。
 - 两组均通过且 action 都为 consult 才返回 PASS 和退出码 0。结果相符但 action 为 recheck 时，先核实来源、时效及输入变化。可分别运行 `python -B templates/lifecycle.py evolve --input docs/verification/KIT-750-scope.json` 和 `python -B templates/lifecycle.py evolve --input docs/verification/KIT-750-policy4-scope.json`。以 signals、当前任务及授权为准，保留完整验证。
 - FAIL 退出码为 1。dirty_source 和 shallow_history 需要完整的干净检出，保留原工作和全部证据。revision_changed 时核对执行期间的变更。replay_unavailable 时检查历史对象是否齐全、原件摘要、交接链接、有效脚本及超时。禁止通过改日期、跳过失败或覆写历史使复核通过。
 - `tools/replay_policy.py` 与 `tools/replay_practice.py` 分别复算两组**固定历史版本**，即使历史结果都正确，当前版本仍须另测。新命令核对相同的已审样本，增加或调整样本须先独立复核并更新相应检查。当前提交检查也不能代替完整回归、线上资料核实、正式门禁或现场验收。

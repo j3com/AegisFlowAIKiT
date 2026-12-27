@@ -1,17 +1,18 @@
 """Replay the kit's two reviewed experiments on trusted local HEAD. No remote or release."""
+import sys
+
+# Do not let a local tools/json.py etc. shadow the standard library on direct invocation.
+if __name__ == "__main__" and not getattr(sys.flags, "safe_path", sys.flags.isolated):
+    del sys.path[:1]
+
 import json
 import os
 from pathlib import Path
 import subprocess
-import sys
 import tempfile
 
-from merge_guard import ROOT, git
-import replay_policy as policy
-import replay_practice as signoff
-from templates import evolution, lifecycle as lc
 
-
+ROOT = Path(__file__).resolve().parents[1]
 # Only the fixed kit experiments may be executed. Never run a command from a decision.
 SCOPES = {"TEST-108": "templates/deploy/acceptance.py", "TEST-115": "tools/replay_policy.py"}
 ACTIONS = ("resolve", "recheck", "regress", "evaluate", "withdrawn", "consult")
@@ -43,13 +44,47 @@ def compare(cases, before, current):
     return dict(pairs=len(cases), before=errors(before), current=errors(current))
 
 
-def policy_results(revision):
+def observe_current():
+    """Run the checked-out policy, counting known rejections even on the wrong case."""
+    import replay_policy as policy
+    from templates import evolution, lifecycle as lc
+
+    known = {"missing_quality", "duplicate_field", "commands 需要对象",
+             "evolution_policy", "missing_or_large_file"}
+    answers = {}
+    with tempfile.TemporaryDirectory(prefix="kit-policy-current-") as directory:
+        for key, example, override, _ in policy.CASES:
+            case = Path(directory) / key
+            policy.fixture(case, lc.HEADER, example, override)
+            before = policy.snapshot(case)
+            try:
+                result = evolution.evolve(case, {"files": ["src/view.css"]})
+            except ValueError as exc:
+                if str(exc) not in known:
+                    raise
+                step = str(exc)
+            else:
+                step = result["next_step"]
+                require(step in ("test_first", "verify_full", "review_policy")
+                        and result["status"] == "ADVISORY" and result["full_gate_required"] is True
+                        and result["task"] == "TASK-1"
+                        and result["local"] == ("targeted" if step == "test_first" else "full"),
+                        "unexpected_advice")
+            require(policy.snapshot(case) == before, "fixture_changed")
+            answers[key] = step
+    return answers
+
+
+def policy_results():
+    import replay_policy as policy
+    from templates import lifecycle as lc
+
     raw = lc.raw(ROOT, policy.REPORT.relative_to(ROOT).as_posix())
     require(lc.sha(raw) == policy.REPORT_SHA256, "historical_policy")
     cases = json.loads(raw, object_pairs_hook=lc.unique)["cases"]
     target = {key: step for key, _, _, step in policy.CASES}
     require(len(target) == len(policy.CASES) == 18, "policy_count")
-    before, current = policy.run(policy.BEFORE), policy.run(revision)
+    before, current = policy.run(policy.BEFORE), observe_current()
     require(before.keys() == current.keys() == target.keys(), "policy_ids")
 
     def labels(data):
@@ -62,6 +97,9 @@ def policy_results(revision):
 
 
 def signoff_results(revision):
+    import replay_practice as signoff
+    from templates import lifecycle as lc
+
     cases = json.loads(signoff.blob(signoff.AFTER, signoff.REPORT), object_pairs_hook=lc.unique)["cases"]
     sample = signoff.samples()
     require(len(sample) == 85 and [(r["id"], r["expect"]) for r in cases] ==
@@ -72,6 +110,8 @@ def signoff_results(revision):
 
 
 def practice(root, test, cases):
+    from templates import evolution, lifecycle as lc
+
     offset = 0
     while True:
         page = evolution.evolve(root, dict(files=[SCOPES[test]], limit=30, offset=offset))
@@ -101,12 +141,33 @@ def passed(item):
 
 def evaluate(revision):
     checks = {}
-    for test, run in (("TEST-108", signoff_results), ("TEST-115", policy_results)):
-        cases, before, current, differences = run(revision)
+    for test, results in (("TEST-108", signoff_results(revision)), ("TEST-115", policy_results())):
+        cases, before, current, differences = results
         item = compare(cases, before, current)
         item.update(outcome_differences=differences, action=practice(ROOT, test, cases))
         checks[test] = item
     return dict(revision=revision, checks=checks)
+
+
+def isolated_env():
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    env.update(GIT_ALLOW_PROTOCOL="file", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0",
+               GIT_NO_REPLACE_OBJECTS="1", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    return env
+
+
+def git(root, *args):
+    # Preflight cannot import merge_guard or any other code from a dirty tree.
+    command = ["git", "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false", *args]
+    proc = subprocess.run(command, cwd=root, env=isolated_env(), capture_output=True,
+                          timeout=90, check=True)
+    return proc.stdout.decode("utf8").removesuffix("\n")
+
+
+def unique(pairs):
+    data = dict(pairs)
+    require(len(data) == len(pairs), "incomplete_replay")
+    return data
 
 
 def clean_head(root):
@@ -118,7 +179,7 @@ def clean_head(root):
 
 
 WORKER = """import json, sys
-sys.path.insert(0, "tools")
+sys.path[:0] = ["tools", "."]
 from replay_current import evaluate
 print(json.dumps(evaluate(sys.argv[1])))
 """
@@ -131,35 +192,44 @@ def inspect_head(revision):
         git(ROOT, "clone", "--shared", "--quiet", "--no-checkout", "-c", "core.autocrlf=false",
             str(ROOT), str(root))
         git(root, "checkout", "--quiet", revision, "--", *SCOPE)
-        env = {k:v for k, v in os.environ.items() if not k.startswith("GIT_")}
-        env.update(GIT_ALLOW_PROTOCOL="file", GIT_NO_LAZY_FETCH="1", GIT_TERMINAL_PROMPT="0",
-                   GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", CODEX_HOME=directory)
+        require(git(root, "rev-parse", "--verify", "HEAD") == revision, "revision_changed")
+        env = dict(isolated_env(), CODEX_HOME=directory)
         proc = subprocess.run([sys.executable, "-I", "-B", "-X", "utf8", "-c", WORKER, revision],
                               env=env, cwd=root, capture_output=True, timeout=180, check=True)
-        return json.loads(proc.stdout, object_pairs_hook=lc.unique)
+        return json.loads(proc.stdout, object_pairs_hook=unique)
 
 
-def validate_item(item, size):
+def validate_item(test, item):
+    # Fixed positive/negative populations and reviewed historical observations.
+    if test == "TEST-108":
+        blocked, allowed, history = 47, 38, dict(false_allow=25, false_block=20)
+    else:
+        blocked, allowed, history = 13, 5, dict(false_allow=9, false_block=0)
     require(set(item) == {"pairs", "before", "current", "outcome_differences", "action"}
-            and item["action"] in ACTIONS and type(item["pairs"]) is int and item["pairs"] == size,
-            "incomplete_replay")
+            and item["action"] in ACTIONS and type(item["pairs"]) is int
+            and item["pairs"] == blocked + allowed, "incomplete_replay")
     for counts in (item["before"], item["current"]):
         require(set(counts) == {"false_allow", "false_block"}
                 and all(type(n) is int and n >= 0 for n in counts.values())
-                and sum(counts.values()) <= size, "invalid_counts")
+                and counts["false_allow"] <= blocked and counts["false_block"] <= allowed,
+                "invalid_counts")
+    require(item["before"] == history, "historical_result")
     differences = item["outcome_differences"]
-    require(type(differences) is int and sum(item["current"].values()) <= differences <= size,
-            "invalid_counts")
+    errors = sum(item["current"].values())
+    # Only policy cases that must block can have more than one blocking destination.
+    maximum = errors if test == "TEST-108" else blocked + item["current"]["false_block"]
+    require(type(differences) is int and errors <= differences <= maximum, "invalid_counts")
 
 
 def check():
     revision = clean_head(ROOT)
     data = inspect_head(revision)
     require(clean_head(ROOT) == revision and data["revision"] == revision, "revision_changed")
+    require(set(data) == {"revision", "checks"}, "incomplete_replay")
     checks = data["checks"]
     require(set(checks) == set(SCOPES), "incomplete_replay")
-    for test, size in (("TEST-108", 85), ("TEST-115", 18)):
-        validate_item(checks[test], size)
+    for test in SCOPES:
+        validate_item(test, checks[test])
     ok = all(passed(item) for item in checks.values())
     return dict(status="PASS" if ok else "FAIL", revision=revision, checks=checks, full_gate_required=True)
 
