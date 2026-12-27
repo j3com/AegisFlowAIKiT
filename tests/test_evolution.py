@@ -434,6 +434,124 @@ class Evolution(unittest.TestCase):
                         self.assertEqual(signal["action"], "consult")
                     (self.root/"threshold.py").unlink()
 
+    def test_proposal_risk(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        header = (self.root/"ROADMAP.md").read_text("utf8")
+        for impl, case, level in (("src/MotorControl.py", "tests/t.py", "L4"),
+                                  ("src/api/a.py", "tests/t.py", "L3"),
+                                  ("ui/panel.css", "actuators/check.py", "L4"),
+                                  ("ui/panel.css", "tests/t.py", "L2")):
+            with self.subTest(impl=impl, case=case):
+                self.write(impl, "sample")
+                self.write(case, "def test_ok(): pass")
+                self.write("ROADMAP.md", header.replace("src/api/a.py", impl).replace("tests/t.py", case))
+                self.args = dict(files=[impl])
+                trial = self.example()
+                self.args = dict(files=[self.style])
+                ordinary = ev.evolve(self.root, self.args)
+                self.assertEqual((ordinary["risk_floor"], ordinary["local"]), ("L1", "targeted"))
+                review = ev.evolve(self.root, dict(self.args, proposal=trial))
+                self.assertEqual((review["risk_floor"], review["local"]), (level, "full"))
+                self.assertEqual((review["task"], review["active_task"]), ("TASK-2", "TASK-2"))
+                self.assertEqual((review["next_step"], review["proposal"]["review_task"]),
+                                 ("confirm_task", "TASK-1"))
+                self.assertEqual(review["proposal"]["state"], "needs_review")
+                self.assertTrue(review["full_gate_required"])
+                record = self.write("first.json", dict(trial, owner="dev", reviewer="qa"))
+                self.write("EVOLUTION.json", [record])
+                withdraw = dict(action="withdraw", previous=record["sha256"], test="TEST-1")
+                removal = ev.evolve(self.root, dict(self.args, proposal=withdraw))
+                self.assertEqual((removal["risk_floor"], removal["local"]), (level, "full"))
+                self.assertEqual(removal["next_step"], "confirm_task")
+                self.write("EVOLUTION.json", [])
+        self.handoff("blocked")
+        self.assertEqual(self.plan(proposal=trial)["next_step"], "wait_for_resume")
+
+    def test_reported_spelling(self):
+        from templates import evolution as ev
+        self.source_fixture()
+        motor = "src/MotorControl.py"
+        self.write(motor, "sample")
+        self.write("ROADMAP.md", (self.root/"ROADMAP.md").read_text("utf8").replace("src/api/a.py", motor))
+        self.args = dict(files=[motor])
+        self.example()
+        self.write("EVOLUTION.json", [self.adoption()])
+        self.write(motor, "revised")
+        for name in (motor, "tests/t.py"):
+            exact = ev.evolve(self.root, dict(files=[name]))
+            self.assertEqual((exact["risk_floor"], exact["signals"][0]["action"]), ("L4", "recheck"))
+            spelling = name.upper()
+            if (self.root/spelling).exists():
+                self.assertTrue((self.root/spelling).samefile(self.root/name))
+                report = ev.evolve(self.root, dict(files=[spelling]))
+                self.assertEqual(report["signals"][0], exact["signals"][0])
+                self.assertEqual((report["risk_floor"], report["attention"]), ("L4", 1))
+            else:
+                # A case-sensitive host can have two independent files.
+                self.write(spelling, "unrelated")
+                report = ev.evolve(self.root, dict(files=[spelling]))
+                self.assertFalse(any(i["match"] == "file" for i in report["signals"]))
+                self.assertEqual(report["signals"][0]["reasons"][0], "unmapped_neighbor")
+                (self.root/spelling).unlink()
+            # Preserve the raw path for select. Aliases cannot shrink the full check.
+            self.assertEqual((report["unmapped"], report["local"]), (1, "full"))
+        adjacent = ev.evolve(self.root, dict(files=["src/new.py"]))
+        self.assertEqual((adjacent["risk_floor"], adjacent["local"]), ("L4", "full"))
+        self.assertIn("unmapped_neighbor", adjacent["signals"][0]["reasons"])
+        self.assertTrue(adjacent["full_gate_required"])
+
+        # A stale spelling in the route itself must not hide an existing path.
+        if (self.root/motor.upper()).exists():
+            roadmap = (self.root/"ROADMAP.md").read_text("utf8")
+            self.write("ROADMAP.md", roadmap.replace(motor, motor.upper()).replace("tests/t.py", "TESTS/T.PY"))
+            for name in (motor, "tests/t.py"):
+                report = ev.evolve(self.root, dict(files=[name]))
+                item = report["signals"][0]
+                self.assertEqual((item["match"], item["action"]), ("file", "recheck"))
+                self.assertEqual(report["risk_floor"], "L4")
+                self.assertIn("basis_changed", item["reasons"])
+
+    def test_unindexed_review(self):
+        from templates import evolution as ev
+        from unittest.mock import patch
+        self.source_fixture()
+        first = self.adoption()
+        self.write("EVOLUTION.json", [first])
+        original = (self.root/"ROADMAP.md").read_text("utf8")
+        self.write("ROADMAP.md", original.replace("TASK-1", "TASK-9"))
+        request = dict(self.args, observations={"agent-evals":"c"*64}, source_review=True)
+        with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+            result = ev.evolve(self.root, request)
+            self.assertFalse({"src/api/a.py", "tests/t.py", self.helper} &
+                             {c.args[1] for c in reads.call_args_list})
+        item = result["signals"][0]
+        self.assertEqual((item["action"], result["local"]), ("resolve", "full"))
+        self.assertEqual(set(item["reasons"]), {"source_changed", "unindexed_task"})
+        self.assertFalse({"review_task", "basis", "practice"} & item.keys())
+        self.assertEqual(result["source_review"]["agent-evals"]["due"], 1)
+        self.assertEqual(self.plan(files=["src/api/a.py"])["signals"][0]["reasons"], ["unindexed_task"])
+        withdrawal = dict(action="withdraw", test="TEST-1", previous=first["sha256"])
+        self.assertEqual(self.plan(proposal=withdrawal)["proposal"]["state"], "needs_review")
+        self.write("EVOLUTION.json", [])
+        self.plan(proposal=self.trial, error="evolution_task_unindexed")
+        self.write("EVOLUTION.json", [first])
+        self.write("ROADMAP.md", original)
+        self.assertEqual(ev.evolve(self.root, request)["signals"][0]["review_task"], "TASK-1")
+        self.assertEqual(self.plan(files=["src/api/a.py"])["signals"][0]["action"], "consult")
+
+        # Older handoff helpers must not silently skip task identity checks.
+        handoff = ev.context.inspect(self.root, reading=True)
+        handoff.pop("task_ids", None)
+        with patch.object(ev.context, "inspect", return_value=handoff):
+            with self.assertRaisesRegex(ValueError, "handoff_upgrade_required"):
+                ev.evolve(self.root, request)
+        self.write("TASK_INDEX.md", (self.root/"TASK_INDEX.md").read_text("utf8")+
+                   "|TASK-9.1|closed|different task|\n" +
+                   "\n~~~\n|TASK-9|closed|example only|\n~~~\n")
+        self.write("ROADMAP.md", original.replace("TASK-1", "TASK-9"))
+        self.assertIn("unindexed_task", ev.evolve(self.root, request)["signals"][0]["reasons"])
+
     def test_project_profile(self):
         self.assertEqual(self.plan()["profile"]["stack"], "unknown")
         self.write("deploy/config/governance.json", dict(format=52, stack="general", mode="standard", minimum_risk="L0"))

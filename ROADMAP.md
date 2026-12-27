@@ -142,3 +142,6 @@
 |7.5.0|REQ-134|KIT-750H|verified|按实际 Git 变化核对根目录、来源输入与相邻文件|templates/evolution.py|TEST-134|tests/test_evolution.py#test_root_neighbors|
 |7.5.0|REQ-135|KIT-750H|verified|识别项目档案、反馈与实践原件指向决定账本的情况|templates/evolution.py|TEST-135|tests/test_evolution.py#test_ledger_evidence_aliases|
 |7.5.0|REQ-136|KIT-750H|verified|共享输入失效时隔离撤回复核与其他路线的依据重算|templates/evolution.py|TEST-136|tests/test_evolution.py#test_shared_withdrawal|
+|7.5.0|REQ-137|KIT-750I|verified|显式提案核对目标风险并保留当前任务|templates/evolution.py|TEST-137|tests/test_evolution.py#test_proposal_risk|
+|7.5.0|REQ-138|KIT-750I|verified|按实际路径识别变更，邻项不得遗漏主实现风险|templates/evolution.py|TEST-138|tests/test_evolution.py#test_reported_spelling|
+|7.5.0|REQ-139|KIT-750I|verified|复核任务必须能够在当前索引定位，保留撤回|templates/evolution.py|TEST-139|tests/test_evolution.py#test_unindexed_review|

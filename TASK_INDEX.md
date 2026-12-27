@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-750H 实践与决定账本 | 进行中 | [任务卡](docs/tasks/KIT-750H.md) |
+| KIT-750I 跨任务复核和风险下限 | 进行中 | [任务卡](docs/tasks/KIT-750I.md) |
+| KIT-750H 实践与决定账本 | 复核中 | [任务卡](docs/tasks/KIT-750H.md) |
 | KIT-750G 跨任务来源复核 | 已完成 | [任务卡](docs/tasks/KIT-750G.md) |
 | KIT-750F 审核标识和实践依赖 | 已完成 | [任务卡](docs/tasks/KIT-750F.md) |
 | KIT-750E 项目策略复算与实践复用 | 已完成 | [任务卡](docs/tasks/KIT-750E.md) |

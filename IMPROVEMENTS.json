@@ -1174,5 +1174,62 @@
       "file": "docs/verification/KIT-750-ledger-review.md",
       "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
     }
+  },
+  {
+    "id": "FIX-750-137",
+    "owner": "kit-maintainer",
+    "test": "TEST-137",
+    "symptom": "跨任务采纳低估风险并建议局部起步",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "仅按当前交接与变更路径计算风险，遗漏提案目标及跨任务确认",
+    "prevention": "合并采纳与撤回目标的实现、测试和辅助输入风险，先确认跨任务范围。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-after.md",
+      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    }
+  },
+  {
+    "id": "FIX-750-138",
+    "owner": "kit-maintainer",
+    "test": "TEST-138",
+    "symptom": "同一文件不同拼写漏重评，邻项低估风险",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "只按原拼写匹配主文件，邻项未将其对应实现纳入风险",
+    "prevention": "核实已有文件的实际路径，保留原始变更作正式选择，按相关实现计算风险。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-after.md",
+      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    }
+  },
+  {
+    "id": "FIX-750-139",
+    "owner": "kit-maintainer",
+    "test": "TEST-139",
+    "symptom": "来源变化时建议跳转未登记的任务",
+    "state": "review",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "来源提醒直接使用路线的任务号，未核实当前索引",
+    "prevention": "按当前解析的任务索引校验定位，缺项暂停复用，允许核对独立撤回。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-after.md",
+      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    }
   }
 ]

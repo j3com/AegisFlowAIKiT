@@ -35,6 +35,14 @@ python -B scripts/frontier.py --list
 {"files":["src/api/a.py"],"risk":"L2","limit":5}
 ```
 
+### 跨任务复核与风险下限
+
+当前任务只改样式，却要评估另一任务的电机控制实践时，仍须按电机控制的 L4 风险核对。先读原交接，核实权限和目标，再处理提案。
+
+- 使用 `proposal` 采纳或撤回时，即使 files 没有列出目标，也会把目标的实现、测试和已声明的辅助文件计入风险。仅由提案选中的路线显示 `match=proposal`。跨任务时保留 active_task，要求 `confirm_task` 和完整检查。当前任务阻塞时先按 `wait_for_resume` 核实恢复条件。`needs_review` 表示提案可以交给独立审查者。
+- `review_task` 指向**当前**路线对应的任务。查历史归属须核对原件和提交记录。已接入交接的项目若缺少对应索引行，会提示 `resolve` 和 `unindexed_task`，不给出该项的依据、实践或跳转目标。采纳会报 `evolution_task_unindexed`。先核对是否改号、误挂或缺少登记，修复后带上全部原始输入重跑。若确需停用，历史链和原件仍有效时可以单独提交撤回。
+- 按 Git 中的原始路径提供 files。仅当本地文件系统确认指向同一路径，助手才把已有实现或测试的大小写变体用于定位。原始路径继续参与测试选择，拼写不一致仍可能触发 unmapped 和完整核验。删除项用原路径，改名同时列出两端。在区分大小写的项目中，路径不同的两个文件应分别登记。同目录未映射的变更也要核对受影响实现的风险。
+
 ### 核实项目特征
 
 对照输出的 profile 与项目实际配置。主栈、可选的 profile 叠加栈和 roles 设备角色来自 deploy/config/governance.json，旧项目另从 docs/engineering/PROFILE.md 识别已知角色。检查 sources 是否覆盖相关技术栈。例如 Android 与机器人组合应有 android 和 ros2。清单不代表项目实际安装了建议的技术。
@@ -107,7 +115,7 @@ subprocess.run(cli + ["scripts/lifecycle.py", "evolve", "--input", "scope.json"]
 python -B scripts/lifecycle.py evolve --input source-scope.json
 ```
 
-- 先看交接和风险，再看 `attention` 和建议。即使当前只改样式，另一项实践的来源登记缺失、手工摘要冲突、异常回执或时限已过时，也会要求完整核验。按 `review_task` 和 `source` 定位受影响的路线，`reasons` 说明原因。未解决的反馈仍优先 `resolve`。
+- 先看交接和风险，再看 `attention` 和建议。即使当前只改样式，另一项实践的来源登记缺失、手工摘要冲突、异常回执或时限已过时，也会要求完整核验。按 `source`、测试编号和可用的 `review_task` 定位受影响的路线，`reasons` 说明原因。未解决的反馈仍优先 `resolve`。
 - 仅由项目范围提醒的 `recheck` 不提供 practice 或 basis。此时已核对历史决定及其证据，未为提醒打开旧实现、用例和辅助文件。将 review_task 的值填入同一输入的 task，保留观察、回执和实际变化，重跑以复查原件。遇到 confirm_task 先确认范围，勿改当前交接。重测、独立审查并追加新决定前暂停复用。
 - 输出的 `source_review` 按来源 ID 汇总，包括本地来源 project。只数每项测试的最后一笔未撤回采纳。active 是记录数，due 是因来源或时效需重评的测试数，一项同时命中两种原因只计一次。first_expiry 是组内最早失效的 UTC 日期，可早于今天。核对日为第 0 天，第 90 天仍在时限内，第 91 天开始重评。新回执不能改变日期。
 - 汇总不受分页影响，未采纳任何实践时为 `{}`。省略开关或设为 false 不返回汇总。due 为 0 也要核对反馈、策略和项目文件，不能推断技术仍然先进、来源真实、实践可复用或批准发布。跨日或输入有变时从第一页重查。

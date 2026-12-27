@@ -21,7 +21,7 @@ python -B -X utf8 ./manage_ai_kit.py --registration --require-evolution --projec
 $LASTEXITCODE
 ```
 
-新范围固定为 17 项。在常规 15 项上增加 scripts/evolution.py 和 scripts/frontier.py。核对退出码 0、汇总 PASS、registration 为 covered 且 covered 与 required 均为 17。下方默认脚本示例用于 15 项，启用新范围时请在调用和判断中同时切换，不能接受任一范围混用。若有 WARN 或 FAIL 先核实原件。旧工具无法识别开关时停止并升级工具。仅组件安装不具备此能力。
+新范围固定为 17 项。在常规 15 项上增加 scripts/evolution.py 和 scripts/frontier.py。核对退出码 0、汇总 PASS、registration 为 covered 且 covered 与 required 均为 17。下方默认脚本示例用于 15 项，启用新范围时请在调用和判断中同时切换，不能接受任一范围混用。若有 WARN 或 FAIL 先核实原件。跨任务查询还依赖常规范围内的 scripts/context_check.py。报 handoff_upgrade_required 时核对同批检查器及所有保留的手改。旧工具无法识别开关时停止并升级工具。仅组件安装不具备此能力。
 
 组合栈应另核对共享的 deploy/config/governance.json。初始化和升级会从项目配置写入可选的 profile 和 roles。早期候选缺少这些字段时，先预览同版本升级，保留原始声明和手改。团队检出可读取已审核的声明，但不能代替安装端登记。17 项通过也不保证质量策略有效，另核对 evolve 的 policy_source 及开发门禁。
 

@@ -276,17 +276,49 @@ def dependency_hits(rows, inputs, files, ledger):
     return hits
 
 
-def changed_neighbors(root, gaps):
-    """Match folders conservatively. Never conflate two distinct existing files."""
-    names = set()
-    for name in gaps:
-        if name.casefold() == "evolution_inputs.json" or PurePosixPath(name).name.casefold() == "agents.md":
-            continue
+def reported_paths(root, files):
+    """Retain the reported spelling of deletions. Resolve only existing names."""
+    result = {}
+    for name in set(files):
         path = lc.path(root, name)
-        # Resolve the reported spelling on case-insensitive checkouts. Missing
-        # files may be deletions, so retain their spelling when comparing.
-        names.add(path.resolve().relative_to(root).as_posix() if path.exists() else name)
-    return names
+        result[name] = path.resolve().relative_to(root).as_posix() if path.exists() else name
+    return result
+
+
+def changed_files(root, spellings, rows):
+    """Match either spelling only when the checkout resolves it to a reported path."""
+    names = set(spellings) | set(spellings.values())
+    folded = {name.casefold() for name in names}
+    alternatives = {name for row in rows.values() for name in primary_files(row)
+                    if name not in names and name.casefold() in folded}
+    aliases = reported_paths(root, alternatives)
+    return names | {name for name, actual in aliases.items() if actual in names}
+
+
+def changed_neighbors(spellings, gaps):
+    return {spellings[name] for name in gaps if name.casefold() != "evolution_inputs.json"
+            and PurePosixPath(name).name.casefold() != "agents.md"}
+
+
+def review_paths(root, paths, rows, inputs, matches, proposed):
+    """Risk includes reviewed implementations. Test selection stays on the raw change list."""
+    risks = paths.copy()
+    reviewed = set()
+    for test, row in rows.items():
+        impl = row["implementation"]
+        if impl in paths or test in matches or test == proposed:
+            risks.update(inputs.get(test, ()))
+            if impl not in ("", "-"):
+                risks.add(impl)
+                # Cross-task alerts use declarations only, never historical files.
+                if matches.get(test) != "project" or test == proposed:
+                    reviewed.add(impl)
+        if test == proposed:
+            reviewed.update(primary_files(row) - {"", "-"})
+            reviewed.update(inputs.get(test, ()))
+    risks.update(reviewed)
+    risks.update(reported_paths(root, reviewed).values())
+    return risks
 
 
 def neighbor(row, extra, gaps):
@@ -298,7 +330,7 @@ def neighbor(row, extra, gaps):
 
 
 def scope(root, requested, files, rows, hits):
-    active, paused, legacy = None, False, False
+    active, paused, legacy, indexed = None, False, False, None
     if lc.path(root, "TASK_CONTEXT.md").exists() or lc.path(root, "TASK_INDEX.md").exists():
         # A historical scope may be reviewed but may never replace the active task.
         active = lc.brief(root, None, 512, None)["task"]
@@ -307,6 +339,8 @@ def scope(root, requested, files, rows, hits):
             need(issue["code"] == "missing_phase", issue["code"])
         legacy = bool(handoff["issues"])
         paused = handoff["blocked"]
+        need("task_ids" in handoff, "handoff_upgrade_required")
+        indexed = frozenset(handoff["task_ids"])
         if requested and requested != active:
             need(any(row["task"] == requested for row in rows.values()), "unknown_or_duplicate_task")
     task = requested or active
@@ -314,9 +348,7 @@ def scope(root, requested, files, rows, hits):
     paths = {r["implementation"] for test, r in rows.items()
              if (test in hits or r["task"] in (task, active) or r["case"].partition("#")[0] in changed)
              and r["implementation"] not in ("", "-")}
-    for name in paths:
-        lc.path(root, name)
-    return task, active, paused, legacy, paths | changed
+    return task, active, paused, legacy, indexed, paths | changed
 
 
 def saved_reports(root, names, observations, now):
@@ -380,6 +412,26 @@ def source_summary(ledger, alerts, today):
     return summary
 
 
+def practice_advice(item, row, prior, *, adjacent, conflict):
+    """Choose a reusable practice only after the current basis is available."""
+    if not prior:
+        item["action"] = "regress" if item["occurrences"] else "evaluate"
+    elif prior["action"] == "withdraw":
+        item["action"] = "withdrawn"
+    else:
+        reasons = item.get("reasons", [])
+        if adjacent:
+            reasons.append("unmapped_neighbor")
+        if conflict:
+            reasons.append("policy_conflict")
+        if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
+            reasons.append("basis_changed")
+        if reasons:
+            item.update(action="recheck", reasons=reasons)
+        else:
+            item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
+
+
 def evolve(root, data):
     need(getattr(lc, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
     fields = {"task", "files", "risk", "limit", "offset", "proposal", "observations", "source_reports", "source_review"}
@@ -394,8 +446,7 @@ def evolve(root, data):
     need("task" not in data or (lc.ROUTE_ID.fullmatch(task) and task.startswith(("TASK-", "KIT-"))),
          "evolution_task")
     need(isinstance(files, list) and all(isinstance(n, str) for n in files), "evolution_files")
-    for name in files:
-        lc.path(root, name)
+    spellings = reported_paths(root, files)
     need(isinstance(observations, dict) and all(k in SOURCES and HEX.fullmatch(v) for k, v in observations.items()),
          "evolution_observation")
     now = dt.datetime.now(dt.timezone.utc)
@@ -407,7 +458,7 @@ def evolve(root, data):
     # matching advice. The separate release gate still checks every verified row.
     rows = lc.roadmap(root, verify=False)
     inputs = practice_inputs(root, rows)
-    changed = set(files)
+    changed = changed_files(root, spellings, rows)
     records = optional(root, "IMPROVEMENTS.json", [])
     feedback = lc.lessons(root, rows)
     need(records == optional(root, "IMPROVEMENTS.json", []), "feedback_drift")
@@ -427,23 +478,25 @@ def evolve(root, data):
     def unresolved(test):
         return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
 
-    hits = dependency_hits(rows, inputs, files, ledger)
-    task, active, paused, legacy, paths = scope(root, task, files, rows, hits)
-    other_task = active is not None and task != active
+    hits = dependency_hits(rows, inputs, changed, ledger)
+    task, active, paused, legacy, indexed, paths = scope(root, task, changed, rows, hits)
+    proposal = data.get("proposal")
+    proposed = proposal.get("test") if isinstance(proposal, dict) else None
+    target = rows.get(proposed, {}).get("task")
+    other_task = active is not None and (task != active or target not in (None, active))
     scoped = bool(paths or any(row["task"] == task for row in rows.values()))
     selected = lc.select_tests(root, data) if files else None
     gaps = set(selected["unmapped"]) if selected else set()
-    neighbors = changed_neighbors(root, gaps)
+    neighbors = changed_neighbors(spellings, gaps)
 
     def adjacent(test):
         return neighbor(rows[test], inputs.get(test, ()), neighbors)
 
     # Select signals before computing risk. An auxiliary input can raise the
     # floor, but never expands the paths eligible for local-only test selection.
-    proposal = data.get("proposal")
     scopes = {PurePosixPath(n).parent for n in paths} - {PurePosixPath(".")}
     alerts = source_alerts(ledger, tracking, observations, reports)
-    matches, risk_paths = {}, paths.copy()
+    matches = {}
     for test, row in rows.items():
         keys = by_test.get(test, [])
         prior = ledger.get(test)
@@ -454,6 +507,8 @@ def evolve(root, data):
             match = "input"
         elif task and row["task"] == task:
             match = "task"
+        elif test == proposed:
+            match = "proposal"
         elif impl in paths:
             match = "shared"
         elif PurePosixPath(impl).parent in scopes or (prior and adjacent(test)):
@@ -462,12 +517,9 @@ def evolve(root, data):
             match = "project"
         else:
             continue
-        if keys or prior or match in ("file", "input", "task"):
+        if keys or prior or match in ("file", "input", "task", "proposal"):
             matches[test] = match
-        if impl in paths or test in matches:
-            risk_paths.update(inputs.get(test, ()))
-    if isinstance(proposal, dict):
-        risk_paths.update(inputs.get(proposal.get("test"), ()))
+    risk_paths = review_paths(root, paths, rows, inputs, matches, proposed)
     project, sources, declaration, detected, policy_source = profile(root, risk_paths)
     floor = max(project["minimum_risk"], risk, detected)
     conflict = project.get("policy_conflict", False)
@@ -534,6 +586,7 @@ def evolve(root, data):
         test = proposal["test"]
         need(not pinned, "evolution_ledger_dependency")
         if proposal["action"] == "adopt":
+            need(indexed is None or target in indexed, "evolution_task_unindexed")
             need(rows[test]["status"] == "verified" and not unresolved(test), "evolution_pending")
             need(stats["marker"] == rows[test]["case"].partition("#")[2], "evolution_regression")
             need(not circular(test) and not is_ledger(proposal["practice"]["file"])
@@ -542,6 +595,8 @@ def evolve(root, data):
                  and not source_issues(proposal["source"], tracking, observations, reports),
                  "evolution_stale")
         assessment = dict(state="needs_review", test=test, action=proposal["action"], **stats)
+        if indexed is not None and target in indexed and target != active:
+            assessment["review_task"] = target
 
     withdrawing = assessment["test"] if assessment and assessment["action"] == "withdraw" else None
     signals = []
@@ -552,13 +607,18 @@ def evolve(root, data):
                     input_count=len(inputs.get(test, ())))
         if keys:
             item["fix"] = (pending or keys)[-1]
+        unindexed = indexed is not None and row["task"] not in indexed
         if test in alerts:
-            item.update(review_task=row["task"], source=prior["source"]["id"], reasons=alerts[test].copy())
+            item.update(source=prior["source"]["id"], reasons=alerts[test].copy())
+            if not unindexed:
+                item["review_task"] = row["task"]
+        if unindexed:
+            item.setdefault("reasons", []).append("unindexed_task")
         alert_only = match == "project" and test in alerts
         if row["status"] == "verified" and not alert_only and circular(test):
             item["action"] = "resolve"
             item.setdefault("reasons", []).append("ledger_dependency")
-        elif pending or row["status"] != "verified":
+        elif pending or unindexed or row["status"] != "verified":
             item["action"] = "resolve"
         elif test == withdrawing:
             item["action"] = "resolve"
@@ -573,25 +633,10 @@ def evolve(root, data):
             item.setdefault("reasons", []).append("review_separately")
         else:
             item["basis"] = basis(test)
-            if not prior:
-                item["action"] = "regress" if keys else "evaluate"
-            elif prior["action"] == "withdraw":
-                item["action"] = "withdrawn"
-            else:
-                reasons = item.get("reasons", [])
-                if adjacent(test):
-                    reasons.append("unmapped_neighbor")
-                if conflict:
-                    reasons.append("policy_conflict")
-                if prior["basis"] != item["basis"] or prior["marker"] != row["case"].partition("#")[2]:
-                    reasons.append("basis_changed")
-                if reasons:
-                    item.update(action="recheck", reasons=reasons)
-                else:
-                    item.update(action="consult", practice=prior["practice"]["file"], source=prior["source"]["id"])
+            practice_advice(item, row, prior, adjacent=adjacent(test), conflict=conflict)
         signals.append(item)
     order = ("resolve", "recheck", "withdrawn", "consult", "regress", "evaluate")
-    relevance = ("file", "input", "task", "shared", "directory", "project")
+    relevance = ("file", "input", "task", "proposal", "shared", "directory", "project")
     signals.sort(key=lambda i: (order.index(i["action"]), relevance.index(i["match"]), -i["occurrences"], i["test"]))
     blocked = sum(s["action"] in ("resolve", "recheck") for s in signals)
     need(not offset or offset < len(signals), "evolution_offset")

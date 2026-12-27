@@ -23,6 +23,8 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 
 [跨任务来源复核](docs/verification/KIT-750-sources-review.md)完成，[策略实践](docs/verification/KIT-750-policy3-review.md)在 2037879 追加。随后发现[循环依据](docs/verification/KIT-750-ledger-before.md)，见 [KIT-750H](docs/tasks/KIT-750H.md)。
 
+[账本别名及撤回复核](docs/verification/KIT-750-ledger-review.md)已在 7b4e0c8 关闭三条反馈。[跨任务复核](docs/tasks/KIT-750I.md)继续处理范围风险。保留四笔决定，新增实践只在合并复核后审查。无新依赖或持久变量。
+
 ## v7.4.2 本地修订候选
 
 [修订范围](docs/archive/KIT-742.md)涵盖阶段、签收、重复键及 npm 清单身份。参见[迁移](README_AI_KIT.md#v742-回执校验迁移)。v7.4.1 仍为正式基线。无新增依赖或持久变量。真实现场验收、签收日期策略及人员工时收益仍待证。
