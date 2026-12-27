@@ -1242,13 +1242,13 @@
       "file": "docs/verification/KIT-750-scope-revision.md",
       "sha256": "4a2d8fcc1854c61496b3eb25f1d38ce4538b1ee5028920e959a2cc81dc49f93d"
     },
-    "cause": "从已筛选的历史建议推断风险，漏掉无反馈和间接受影响的实现",
-    "prevention": "按每条路线的相邻变更独立计算实现风险，保持按需读取。",
+    "cause": "用建议范围估算风险，漏掉无反馈的相邻变更以及没有声明辅助输入的上级目录规则",
+    "prevention": "分别按真实邻项和上级规则核对对应实现风险，正文仍按需读取。",
     "rollback": "恢复同批可信助手及原清单，手工核实邻近实现、测试与依赖。",
     "result": "PASS",
     "after": {
-      "file": "docs/verification/KIT-750-scope-retest.md",
-      "sha256": "4fc53b58f2eeaaf413a84ce573b764ca1002ad67c589eafc33d51925fc098e9d"
+      "file": "docs/verification/KIT-750-scope-guides.md",
+      "sha256": "2e4c5d0d34d90723a4f2d259bbe0448c88755efab63b260ea7dd74a35f6a0e5b"
     }
   }
 ]

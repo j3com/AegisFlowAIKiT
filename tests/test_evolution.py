@@ -555,6 +555,27 @@ class Evolution(unittest.TestCase):
             unrelated = ev.evolve(self.root, dict(files=["elsewhere/unknown.py"]))
             self.assertEqual((unrelated["risk_floor"], unrelated["local"]), ("L2", "full"))
 
+        # AGENTS.md is an inherited input, not an ordinary unmapped neighbor.
+        self.write("EVOLUTION_INPUTS.json", {})
+        for guide in ("AGENTS.md", "src/AGENTS.md", "tests/AGENTS.md"):
+            self.write(guide, "local rule")
+            for history in ([], [self.note]):
+                with self.subTest(guide=guide, history=len(history)):
+                    self.write("IMPROVEMENTS.json", history)
+                    with patch.object(ev.lc, "raw", wraps=ev.lc.raw) as reads:
+                        result = ev.evolve(self.root, dict(files=[guide]))
+                    self.assertEqual((result["risk_floor"], result["local"]), ("L4", "full"))
+                    if not history:
+                        self.assertFalse({"tests/t.py", motor} & {call.args[1] for call in reads.call_args_list})
+        for guide in ("src/AGENTS.md", "tests/AGENTS.md"):
+            (self.root/guide).unlink()
+            self.assertEqual(ev.evolve(self.root, dict(files=[guide]))["risk_floor"], "L4")
+        self.assertEqual(ev.evolve(self.root, dict(files=["src/other/AGENTS.md"]))["risk_floor"], "L1")
+        self.args = dict(files=[motor])
+        trial = self.example()
+        active = ev.evolve(self.root, dict(files=["AGENTS.md"], proposal=trial))
+        self.assertEqual((active["proposal"]["state"], active["risk_floor"]), ("needs_review", "L4"))
+
     def test_unindexed_review(self):
         from templates import evolution as ev
         from unittest.mock import patch

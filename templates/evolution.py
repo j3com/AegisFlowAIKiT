@@ -268,12 +268,16 @@ def dependency_hits(rows, inputs, files, ledger):
         # The old list may be gone. Recompute known practices from the ledger.
         hits.update(inputs.keys() | ledger.keys())
     guides = {n for n in folded if PurePosixPath(n).name == "agents.md"}
+    affected = set()
     if guides:
-        for test in ledger.keys() | inputs.keys():
-            related = primary_files(rows[test]).union(inputs.get(test, ()))
+        for test, row in rows.items():
+            related = primary_files(row).union(inputs.get(test, ())) - {"", "-"}
             if any(rule.casefold() in guides for rule in rules_for(related)):
-                hits.add(test)
-    return hits
+                affected.add(test)
+        # Rules affect risk even before the first practice. Do not select
+        # additional historical files merely to classify a guide change.
+        hits.update(affected.intersection(ledger.keys() | inputs.keys()))
+    return hits, affected
 
 
 def reported_paths(root, files):
@@ -316,18 +320,18 @@ def adjacent_tests(spellings, gaps, rows, inputs):
     return affected
 
 
-def review_paths(root, paths, rows, inputs, matches, proposed, adjacent):
+def review_paths(root, paths, rows, inputs, matches, proposed, affected):
     """Risk includes reviewed implementations. Test selection stays on the raw change list."""
     risks = paths.copy()
     reviewed = set()
     for test, row in rows.items():
         impl = row["implementation"]
-        if impl in paths or test in matches or test == proposed or test in adjacent:
+        if impl in paths or test in matches or test == proposed or test in affected:
             risks.update(inputs.get(test, ()))
             if impl not in ("", "-"):
                 risks.add(impl)
                 # Cross-task alerts use declarations only, never historical files.
-                if matches.get(test) != "project" or test == proposed or test in adjacent:
+                if matches.get(test) != "project" or test == proposed or test in affected:
                     reviewed.add(impl)
         if test == proposed:
             reviewed.update(primary_files(row) - {"", "-"})
@@ -487,7 +491,7 @@ def evolve(root, data):
     def unresolved(test):
         return [k for k in by_test.get(test, []) if feedback[k]["state"] != "closed"]
 
-    hits = dependency_hits(rows, inputs, changed, ledger)
+    hits, rule_hits = dependency_hits(rows, inputs, changed, ledger)
     task, active, paused, legacy, indexed, paths = scope(root, task, changed, rows, hits)
     proposal = data.get("proposal")
     proposed = proposal.get("test") if isinstance(proposal, dict) else None
@@ -525,7 +529,7 @@ def evolve(root, data):
             continue
         if keys or prior or match in ("file", "input", "task", "proposal"):
             matches[test] = match
-    risk_paths = review_paths(root, paths, rows, inputs, matches, proposed, adjacent)
+    risk_paths = review_paths(root, paths, rows, inputs, matches, proposed, adjacent | rule_hits)
     project, sources, declaration, detected, policy_source = profile(root, risk_paths)
     floor = max(project["minimum_risk"], risk, detected)
     conflict = project.get("policy_conflict", False)
