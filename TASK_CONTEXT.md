@@ -168,10 +168,11 @@
 
 - [x] KIT-750G [跨任务来源复核](docs/tasks/KIT-750G.md)完成，后继实践已追加。360 项回归、81 项工具、29 份恢复通过。无新增依赖或持久变量。
 
-- [跨任务复核](docs/tasks/KIT-750I.md)补充项目范围与风险盲测。账本修订已通过[两轴复审](docs/verification/KIT-750-ledger-review.md)。累计回归、后继实践和恢复合并核对。
-
-- KIT-750J [两轴审查](docs/verification/KIT-750-bound-review.md)及[后继实践](docs/verification/KIT-750-policy4-review.md)已核对。六类项目各 27 步，39 份临时副本恢复。累计候选仍在复验。
+- [x] KIT-750H [账本复审](docs/verification/KIT-750-ledger-review.md)完成。自引用阻止采纳，保留原件及撤回。
+- [x] KIT-750I [跨任务风险复审](docs/verification/KIT-750-scope-review.md)完成。按目标和相邻实现核对风险，缺少任务索引不给出依据。
+- [x] KIT-750J [来源回执复审](docs/verification/KIT-750-bound-review.md)和[后继实践](docs/verification/KIT-750-policy4-review.md)完成。保留四笔决定，新增一笔。39 份临时副本恢复，六类生成项目各完成 27 步复验。
+- [x] KIT-750K [当前提交复算](docs/verification/KIT-750-current-review.md)经修订后通过独立复审。3bc219c 的 103 组对照无偏差，新增 18 项工具专项通过。见[本轮归档](docs/archive/KIT-750HIJK.md)。没有新增依赖或持久变量。
 
 ## 唯一下一步
 
-- [ ] KIT-750K 按[任务卡](docs/tasks/KIT-750K.md)复算当前提交的实践及累计候选。仅限本地。
+- [ ] KIT-750L 按[任务卡](docs/tasks/KIT-750L.md)核对累计候选及真实验证条件。当前仅本地，未授权托管、外部访问、实测模型、发布、全局切换或业务项目试点。

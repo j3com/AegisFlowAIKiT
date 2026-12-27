@@ -9,3 +9,5 @@
 - AC-5 固定本地提交，执行非归档完整回归、维护工具、升级恢复、不同项目配置、双换行检出及只读预演。恢复同批可信工具和项目自管文件，保留手改。离线合成试验不能证明技术领先、真实用量、工时或现场验收。
 
 [改前对照](../verification/KIT-750-ledger-before.md) · [项目改进循环](../../templates/LIFECYCLE.md#项目改进循环)
+
+已完成本地修订，保留 [独立审查](../verification/KIT-750-ledger-review.md)及原始决定。参见[合并归档](../archive/KIT-750HIJK.md)。

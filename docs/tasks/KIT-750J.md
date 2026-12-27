@@ -9,3 +9,5 @@
 - AC-5 在固定提交对照 12 种回执、两种任务和升级前后。按任务登记，独立审查通过后关闭反馈。与 H、I 一同完成最终 TEST-115 复算、提案独立审查和新旧决定复核，避免把中间过渡版本写入项目实践。保留四份历史决定。执行非归档回归、维护专项、临时副本恢复、双换行检出、严格交接和只读预演。正式发布、实际使用、节省工时与在线来源新鲜度仍待单独核实。
 
 最小复验使用 `python -B -X utf8 -m unittest discover -s tests -p test_evolution.py -v` 和 `python -B templates/lifecycle.py evolve`。以新增路线的实际结果为准。回退时还原配套工具和原登记，保留回执、审查与全部历史。不自动批准或撤回项目决定。
+
+已完成[回执复核](../verification/KIT-750-bound-review.md)和[后继实践审查](../verification/KIT-750-policy4-review.md)。参见[合并归档](../archive/KIT-750HIJK.md)。

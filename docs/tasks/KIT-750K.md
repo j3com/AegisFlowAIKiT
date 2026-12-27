@@ -10,3 +10,5 @@
 回退时保留实践原件，恢复既有固定工具并按[手工复算](../verification/KIT-750-policy4-practice.md)明确指定实际代码，按当前依据和项目要求核验。历史复算不能替代本版的实际验证。
 
 本地入口为 `python -I -B -X utf8 tools/replay_current.py`，专项用 `python -B -X utf8 tools/test_replay_current.py -v`。参见[复验记录](../verification/KIT-750-current-after.md)。
+
+已完成[独立复审与反例实测](../verification/KIT-750-current-review.md)。未改变既有实践及交付输入。参见[合并归档](../archive/KIT-750HIJK.md)。
