@@ -170,6 +170,8 @@
 
 - [跨任务复核](docs/tasks/KIT-750I.md)补充项目范围与风险盲测。账本修订已通过[两轴复审](docs/verification/KIT-750-ledger-review.md)。累计回归、后继实践和恢复合并核对。
 
+- KIT-750J [两轴审查](docs/verification/KIT-750-bound-review.md)及[后继实践](docs/verification/KIT-750-policy4-review.md)已核对。六类项目各 27 步，39 份临时副本恢复。累计候选仍在复验。
+
 ## 唯一下一步
 
-- [ ] KIT-750J 按[任务卡](docs/tasks/KIT-750J.md)核对项目级来源回执、恢复与累计候选。仍限本地。
+- [ ] KIT-750K 按[任务卡](docs/tasks/KIT-750K.md)复算当前提交的实践及累计候选。仅限本地。
