@@ -157,3 +157,8 @@
 |7.5.0|REQ-149|KIT-750N|verified|同人扣除暂停并集，检查跨任务跨侧重叠与人员并行|templates/lifecycle.py|TEST-149|tests/test_measurement.py#test_audit_windows|
 |7.5.0|REQ-150|KIT-750N|verified|逐侧合计后取整，保留旧分钟精度与未知状态|templates/lifecycle.py|TEST-150|tests/test_measurement.py#test_audit_precision|
 |7.5.0|REQ-151|KIT-750N|verified|生成项目离线执行只读对账，拒绝无效选项和重复键|templates/lifecycle.py|TEST-151|tests/test_measurement.py#test_audit_cli|
+|7.6.0|REQ-152|KIT-760|verified|按核验时刻的站点偏移核对跨日、闰年和历史补录|templates/deploy/acceptance.py|TEST-152|tests/test_site_clock.py#test_clock_calendar|
+|7.6.0|REQ-153|KIT-760|verified|拒绝无效偏移、时间、用途、标识和部署绑定|templates/deploy/acceptance.py|TEST-153|tests/test_site_clock.py#test_clock_contract|
+|7.6.0|REQ-154|KIT-760|verified|严格签收绑定三份原件，拒绝重复键、缺项与改写|templates/deploy/quality_gate.py|TEST-154|tests/test_site_clock.py#test_clock_binding|
+|7.6.0|REQ-155|KIT-760|verified|保留旧签收与未通过项，严格预览不落盘|templates/deploy/acceptance.py|TEST-155|tests/test_site_clock.py#test_clock_compatibility|
+|7.6.0|REQ-156|KIT-760|verified|启用前只读核对签收脚本登记，保留手改并提醒缺项|common/registration.py|TEST-156|tests/test_kit.py#test_registration_signoff|

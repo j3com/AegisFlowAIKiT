@@ -4,10 +4,12 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.5.0 维护源码
+## v7.6.0 本地候选
 
-<!-- handoff-phase: source -->
-<!-- project-version: 7.5.0 -->
+<!-- handoff-phase: candidate -->
+<!-- project-version: 7.6.0 -->
+
+[KIT-760](docs/tasks/KIT-760.md) 增加可选的站点签收日期核验。正式版保持 v7.5.0，归档 a4417cf。无新增依赖或持久变量。时间与授权由项目独立核实，旧记录不改判。
 
 [KIT-750N](docs/archive/KIT-750N.md) 沿用 lifecycle.py 安装与登记。计量默认兼容，严格分组需显式选择。对账只读输入并按逐侧引用核对，实际收益仍待证。已独立复核并保留历史实践，累计范围仍需重评。无新依赖或持久变量。
 

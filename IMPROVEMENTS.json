@@ -1390,5 +1390,16 @@
       "file": "docs/verification/KIT-750-measure-review.md",
       "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
     }
+  },
+  {
+    "id": "FIX-760-152",
+    "owner": "kit-maintainer",
+    "test": "TEST-152",
+    "symptom": "仅凭有效日历格式接受晚于站点核验日的签收",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-760-before.md",
+      "sha256": "240c48e509dda5deae8249ef418aa8cda8d1aca296573ac39da7a4312c55dc13"
+    }
   }
 ]

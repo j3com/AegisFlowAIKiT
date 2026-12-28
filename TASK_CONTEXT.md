@@ -177,6 +177,8 @@
 
 - [x] KIT-750O 完成双平台托管验证，KIT-750P 完成[源码发布](docs/verification/BASELINE-7.5.0.md)及归档准备。正式提交为 e51739e。
 
+- [x] KIT-750Q 确认归档 a4417cf 和正式 v7.5.0。KIT-750R 已确认 EV-25 仅做可选严格核验。
+
 ## 唯一下一步
 
-- [ ] KIT-750Q 归档合入后按[步骤](docs/archive/KIT-750-archive.md)复核正式清单、项目内历史和维护追溯。
+- [ ] KIT-760 按[任务卡](docs/tasks/KIT-760.md)完成本地独立候选和复核。禁止联网、发布及全局切换。

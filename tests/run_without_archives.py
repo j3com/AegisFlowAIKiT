@@ -13,6 +13,11 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_kit.KitTest.test_registration_signoff",
+    "test_site_clock.SiteClock.test_clock_compatibility",
+    "test_site_clock.SiteClock.test_clock_binding",
+    "test_site_clock.SiteClock.test_clock_contract",
+    "test_site_clock.SiteClock.test_clock_calendar",
     "test_lifecycle.Lifecycle.test_review_pairing",
     "test_lifecycle.Lifecycle.test_review_names",
     "test_evolution.Evolution.test_practice_reviewers",

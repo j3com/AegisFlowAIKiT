@@ -383,7 +383,10 @@ def promote(data, stage):
 
 
 def deployment_proof(release, data, path):
-    report = read_json(path)
+    return validate_deployment(release, data, read_json(path))
+
+
+def validate_deployment(release, data, report):
     checks = report.get("checks")
     require(isinstance(checks, list) and all(isinstance(item, str) for item in checks)
             and set(checks).intersection({"http", "tcp", "process", "systemd", "compose", "nginx", "device"}),

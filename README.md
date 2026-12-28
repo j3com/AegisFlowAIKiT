@@ -40,6 +40,8 @@ python -B -X utf8 manage_ai_kit.py --scope project --project-root "~/AegisFlow-d
 
 ## 按需查阅
 
+[站点签收迁移](README_AI_KIT.md#v760-站点签收迁移)说明如何核对跨日和离线补录的日期依据。
+
 [回执校验与迁移](README_AI_KIT.md#v742-回执校验迁移)说明如何复核阶段状态、测试统计、签收原件和 npm 旧清单。
 
 [计时口径](README_AI_KIT.md#v741-计时口径迁移)说明如何分开核算机器耗时和人员工时，避免合计时混用两类记录。

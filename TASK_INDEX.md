@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-750Q 发布后复核 | 待复核 | [步骤](docs/archive/KIT-750-archive.md) |
+| KIT-760 站点签收日期核验 | 进行中 | [任务卡](docs/tasks/KIT-760.md) |
+| KIT-750R 日期口径评审 | 已完成 | [对照](docs/verification/KIT-760-before.md) |
+| KIT-750Q 发布后复核 | 已完成 | [步骤](docs/archive/KIT-750-archive.md) |
 | KIT-750P 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.5.0.md) |
 | KIT-750O 累计候选托管复核 | 已完成 | [证据](docs/verification/BASELINE-7.5.0.md) |
 | KIT-750N 配对用量只读对账 | 已完成 | [任务卡](docs/tasks/KIT-750N.md) · [本地结果](docs/archive/KIT-750N.md) |
