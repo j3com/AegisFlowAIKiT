@@ -1396,7 +1396,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-152",
     "symptom": "仅凭有效日历格式接受晚于站点核验日的签收",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-760-before.md",
       "sha256": "240c48e509dda5deae8249ef418aa8cda8d1aca296573ac39da7a4312c55dc13"
@@ -1408,6 +1408,11 @@
     "after": {
       "file": "docs/verification/KIT-760-after.md",
       "sha256": "d76e7e0e0f60a2f1d180838538c6b9568d4a642ffffe42c747b14d3953a5a509"
+    },
+    "reviewer": "review760_spec + review760_standards",
+    "review": {
+      "file": "docs/verification/KIT-760-review.md",
+      "sha256": "83d82ddd41d7989e9013929a32317a5f67eb896936c8a4982c49ad51ee8f686c"
     }
   }
 ]
