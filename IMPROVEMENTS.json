@@ -1318,5 +1318,77 @@
       "file": "docs/verification/KIT-750-bound-review.md",
       "sha256": "01fe50154df0b44197fd50052258ababbf936ed439581da2684b8a2e0c142a7c"
     }
+  },
+  {
+    "id": "FIX-750-145",
+    "owner": "kit-maintainer",
+    "test": "TEST-145",
+    "symptom": "单独计数无法核对九组冲突的显式分组",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "旧计数命令不校验分组，内部汇总丢失批次声明",
+    "prevention": "要求分组时显式启用 --require-cohort，内部汇总传递分组，保留默认兼容",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
+  },
+  {
+    "id": "FIX-750-147",
+    "owner": "kit-maintainer",
+    "test": "TEST-147",
+    "symptom": "人工汇总相同用量的两批记录可重复计入，成功投影会漏掉失败成本",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "缺少任务登记、逐侧用量与独立时钟的联合核查入口",
+    "prevention": "对账按任务、侧和唯一回执绑定核对，人机时钟分开，全观测和成功配对分列",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
+  },
+  {
+    "id": "FIX-750-151",
+    "owner": "kit-maintainer",
+    "test": "TEST-151",
+    "symptom": "只读对账误收无关的读取预算参数",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "共用 CLI 解析器接收了未使用的 budget",
+    "prevention": "对账拒绝显式预算，在生成项目复核负值和默认值",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
   }
 ]
