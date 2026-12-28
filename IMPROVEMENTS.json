@@ -1420,7 +1420,7 @@
     "owner": "kit-maintainer",
     "test": "TEST-153",
     "symptom": "Python 3.14 将 24 时当作次日零点放行",
-    "state": "review",
+    "state": "closed",
     "before": {
       "file": "docs/verification/KIT-760-utc-before.md",
       "sha256": "a76b39536d7c402f206a32a9a853822ad0eecf111e3819980be3d86b6ed78231"
@@ -1432,6 +1432,11 @@
     "after": {
       "file": "docs/verification/KIT-760-utc-after.md",
       "sha256": "388f20f0a135b5f78fc3ae2877f557be6166679ea878ffa8add5fc17727d5c2a"
+    },
+    "reviewer": "review760_spec + review760_standards",
+    "review": {
+      "file": "docs/verification/KIT-760-utc-review.md",
+      "sha256": "1731b43d90b63d23d70ee3afabdda497533c4a8eb901d9041357c0c995b9b62b"
     }
   }
 ]

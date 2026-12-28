@@ -1,0 +1,21 @@
+{
+  "test": "TEST-108",
+  "basis": "50fa6693b0947058a5894634b48a4aa11ce637bd86ba661a7bcb2cb20e0e5544",
+  "source": {
+    "id": "harness",
+    "checked": "2026-12-26",
+    "sha256": "20c9aa541850f96abf5db354ded9e1dee16fb40c3043f9bd498ee862a626284e"
+  },
+  "previous": "2e50acc6c73a8448fec61408f083fd98e03fc3376b5b57ea5611b71daf0197aa",
+  "action": "adopt",
+  "practice": {
+    "file": "docs/verification/KIT-760-utc-practice.md",
+    "sha256": "d2cbed478af67d57c5b24995fb34493630c67d509d21e10f3cd69b098d687671"
+  },
+  "evaluation": {
+    "file": "docs/verification/KIT-760-utc-eval.json",
+    "sha256": "79fcafb8fc2d8ddef40c00a1beef9550bb0184c94ce49d25e8edf245fb2d691c"
+  },
+  "owner": "kit-maintainer",
+  "reviewer": "review760_spec + review760_standards"
+}
