@@ -22,6 +22,106 @@ PUBLISHED = dict(commit=RELEASE,
 
 
 class TraceTests(unittest.TestCase):
+    def test_practice_replay(self):
+        from replay_practice import replay
+        self.assertEqual(replay(), dict(pairs=85, false_allow=25, false_block=20, remaining=0))
+
+    def test_practice_replay_drift(self):
+        from unittest.mock import patch
+        import replay_practice as trial
+        with patch.object(trial, "run", return_value=["allow"] * 85):
+            with self.assertRaisesRegex(ValueError, "trial_mismatch"):
+                trial.replay()
+
+    def test_policy_replay(self):
+        from replay_policy import replay
+        self.assertEqual(replay(), dict(pairs=18, false_allow=9, false_block=0, remaining=0))
+
+    def test_policy_worker_directory(self):
+        from unittest.mock import patch
+        import replay_policy as policy
+
+        # A noncanonical spelling also exercises this on volumes without 8.3 aliases.
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home).resolve(strict=True)
+            (root / "nested").mkdir()
+            with patch.object(tempfile, "TemporaryDirectory") as temp, \
+                    patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
+                temp.return_value.__enter__.return_value = str(root / "nested" / "..")
+                actual = policy.run(policy.AFTER)
+            self.assertEqual(actual, {key: step for key, _, _, step in policy.CASES})
+            self.assertEqual(Path(invoke.call_args.kwargs["cwd"]), root)
+            self.assertEqual(Path(invoke.call_args.kwargs["env"]["CODEX_HOME"]), root)
+
+    def test_policy_outcomes(self):
+        from unittest.mock import patch
+        import replay_policy as trial
+        expected = {key: step for key, _, _, step in trial.CASES}
+        for broken in ({}, dict.fromkeys(expected, "verify_full"), dict.fromkeys(expected, "test_first"),
+                       dict(expected, directory="missing_or_large_file")):
+            with patch.object(trial, "run", side_effect=[expected, broken]):
+                with self.assertRaisesRegex(ValueError, "policy_outcome"):
+                    trial.compare()
+        with patch.object(trial, "run", side_effect=[expected, expected]):
+            with self.assertRaisesRegex(ValueError, "trial_mismatch"):
+                trial.replay()
+
+    def test_policy_evidence(self):
+        from unittest.mock import patch
+        import replay_policy as trial
+        stored = json.loads(trial.REPORT.read_bytes())
+        with tempfile.TemporaryDirectory() as home:
+            local = Path(home)/"report.json"
+            with patch.object(trial, "REPORT", local), patch.object(trial, "compare", return_value=stored["cases"]):
+                with self.assertRaisesRegex(ValueError, "trial_file"):
+                    trial.replay()
+                local.write_text(json.dumps(dict(stored, verdict="test_effective_quality FAIL")), "utf8")
+                with self.assertRaisesRegex(ValueError, "trial_mismatch"):
+                    trial.replay()
+
+    def test_policy_fixture_guard(self):
+        import replay_policy as trial
+        from templates.lifecycle import HEADER
+
+        def advice(root, data):
+            (root/"AGENTS.md").write_text("different", "utf8")
+            return dict(status="ADVISORY", full_gate_required=True, next_step="test_first",
+                        local="targeted", task="TASK-1")
+
+        with tempfile.TemporaryDirectory() as home:
+            with self.assertRaisesRegex(ValueError, "fixture_changed"):
+                trial.observe(Path(home)/"write", advice, HEADER)
+            with self.assertRaisesRegex(ValueError, "unexpected_advice"):
+                trial.observe(Path(home)/"bypass",
+                              lambda r, data: dict(advice(r, data), full_gate_required=False), HEADER)
+
+    def test_policy_directory_guard(self):
+        from unittest.mock import patch
+        import replay_policy as trial
+        from templates.lifecycle import HEADER
+
+        def remove_input(root, data):
+            path = root/"deploy/config/quality.json"
+            self.assertTrue(path.is_dir())
+            path.rmdir()
+            return dict(status="ADVISORY", full_gate_required=True, next_step="verify_full",
+                        local="full", task="TASK-1")
+
+        directory, = (case for case in trial.CASES if case[0] == "directory")
+        with tempfile.TemporaryDirectory() as home, patch.object(trial, "CASES", (directory,)):
+            with self.assertRaisesRegex(ValueError, "fixture_changed"):
+                trial.observe(Path(home)/"projects", remove_input, HEADER)
+
+    def test_evolution_trace(self):
+        check_trace(ROOT, "7.5.0", "971682b4a78fda95a7efbebf140bbdfbbac8229f")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.5.0", "847fa4962870d8a1d342946b3f98a150ab0e8adf")
+
+    def test_evidence_trace(self):
+        check_trace(ROOT, "7.4.2", "971682b4a78fda95a7efbebf140bbdfbbac8229f")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "7.4.2", "563970be858e08d1ae829ce465aca4cc6a7d7e91")
+
     def test_time_basis_trace(self):
         check_trace(ROOT, "7.4.1", "f36581bc286237c5dc7788ff49999c8b6d9cc8af")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):

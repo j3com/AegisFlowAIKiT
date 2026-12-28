@@ -306,6 +306,7 @@ def inspect(root, *, strict=False, expect_phase=None, expect_version=None,
                   phase=phase, strict=strict, issues=issues)
     if reading:
         # Only the active index row contributes reading obligations. Do not follow nested links.
+        result["task_ids"] = sorted(tasks)
         result["blocked"] = active is not None and tasks[active][0] in BLOCKED
         result["cards"] = sorted({p.resolve().relative_to(root.resolve()).as_posix()
                                   for p in read_details.get(active, [])})

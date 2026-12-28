@@ -230,6 +230,99 @@ class KitTest(unittest.TestCase):
         self.assertNotIn("missing_phase", str(preview))
         self.assertNotIn("missing_link", str(preview))
 
+    def test_evolution_profiles(self):
+        for main, extra, topics in (("web", "backend", ["web", "backend"]),
+                                    ("android", "robot", ["android", "ros2"]),
+                                    ("robot", "android", ["ros2", "android"]),
+                                    ("embedded", "robot", ["embedded", "ros2"])):
+            with self.subTest(stack=main, profile=extra):
+                root = self.root/(main + "-project")
+                self.kit(INIT, "--project-root", root, "--stack", main, "--profile", extra, "--all")
+                registered = self.registration(True, "--project-root", root, "--require-evolution")[0]
+                self.assertEqual((registered["status"], registered["covered"]), ("PASS", 17))
+                # Simulate a teammate without the private manifest.
+                (root/".ai-kit/manifest.json").unlink()
+                result = json.loads(self.cmd(sys.executable, "-B", root/"scripts/lifecycle.py",
+                                             "evolve", "--root", root))
+                self.assertEqual(result["sources"], topics+["agent-evals", "harness", "ssdf"])
+                self.assertEqual(result["profile"]["stack"], main)
+                self.assertEqual(result["profile"]["profile"], extra)
+                if main in ("robot", "embedded") or extra == "robot":
+                    self.assertGreaterEqual(result["risk_floor"], "L3")
+                if main == "web":
+                    self.compare_quality_preview(root)
+        self.kit(INIT, "--stack", "android", "--role", "robot-edge", "--all")
+        declaration = self.root/"deploy/config/governance.json"
+        role = json.loads(declaration.read_bytes())
+        self.assertEqual(role["roles"], ["robot-edge"])
+        self.assertEqual(self.registration(True, "--require-evolution")[0]["status"], "PASS")
+        (self.root/"docs/engineering/PROFILE.md").write_text("Local notes", encoding="utf-8")
+        profile = json.loads(self.cmd(sys.executable, "-B", "scripts/lifecycle.py", "evolve"))["profile"]
+        self.assertEqual(profile["roles"], ["robot-edge"])
+        self.assertEqual(profile["profile"], "robot")
+        del role["profile"]
+        declaration.write_text(json.dumps(role), encoding="utf-8")
+        self.assertEqual(self.registration(False, "--require-evolution")[0]["status"], "FAIL")
+
+    def compare_quality_preview(self, root):
+        config = root/"deploy/config"
+        example, custom = config/"quality.example.json", config/"quality.json"
+        gate = [sys.executable, "-B", root/"deploy/quality_gate.py", "--stage", "development"]
+        advice = [sys.executable, "-B", root/"scripts/lifecycle.py", "evolve", "--root", root]
+        example.write_text(json.dumps(dict(mode="strict", minimum_risk="L4")), encoding="utf-8")
+        custom.mkdir()
+        planned, suggested = json.loads(self.cmd(*gate)), json.loads(self.cmd(*advice))
+        self.assertEqual((planned["status"], planned["policy_source"], planned["risk"]),
+                         ("PLAN", "quality.example.json", "L4"))
+        self.assertEqual((planned["policy_source"], planned["risk"], planned["mode"]),
+                         (suggested["policy_source"], suggested["risk_floor"], suggested["profile"]["mode"]))
+        custom.rmdir()
+        custom.write_text(json.dumps(dict(mode="standard", minimum_risk="L0", commands=[])), encoding="utf-8")
+        for cmd in (gate, advice):
+            self.assertEqual(json.loads(self.cmd(*cmd, ok=False))["reason"], "commands 需要对象")
+
+    def test_registration_evolution(self):
+        self.kit(INIT, "--stack", "backend", "--all")
+        flag = "--require-evolution"
+        self.assertEqual(self.registration()[0]["required"], 15)
+        result = self.registration(True, flag)[0]
+        self.assertEqual((result["status"], result["required"], result["covered"]), ("PASS", 17, 17))
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            with self.subTest(path=name):
+                path = self.root/name
+                original = path.read_bytes()
+                path.write_bytes(original.replace(b"\n", b"\r\n"))
+                self.assertEqual(self.registration(True, flag)[1]["template"], "eol")
+                path.write_bytes(b"raise RuntimeError('private-marker')\n")
+                rows = self.registration(False, flag)
+                self.assertNotIn("private-marker", str(rows))
+                self.assertEqual((rows[1]["path"], rows[1]["template"]), (name, "different"))
+                path.unlink()
+                self.assertEqual(self.registration(False, flag)[1]["template"], "missing")
+                path.write_bytes(original)
+
+    def test_registration_evolution_collision(self):
+        flag = "--require-evolution"
+        self.kit("install_handover_skill", "--scope", "project")
+        self.assertEqual(self.registration(False, flag)[0]["status"], "FAIL")
+        self.kit(MANAGE, "--upgrade", flag, ok=False)
+        root = self.root/"fresh"
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            path = root/name
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(b"# custom local file\n")
+        self.kit(INIT, "--stack", "general", "--project-root", root, "--all")
+        default = self.registration(True, "--project-root", root)
+        self.assertEqual(default[0]["required"], 15)
+        rows = self.registration(False, flag, "--project-root", root)
+        self.assertEqual((rows[0]["registration"], rows[0]["required"], rows[0]["covered"]), ("partial", 17, 15))
+        self.assertEqual({row["path"] for row in rows[1:] if row.get("record")=="unregistered"},
+                         {"scripts/evolution.py", "scripts/frontier.py"})
+        preview = self.kit(MANAGE, "--upgrade", "--project-root", root, "--dry-run")
+        for name in ("scripts/evolution.py", "scripts/frontier.py"):
+            self.assertTrue(any(name in row["message"] and flag in row["message"] for row in preview))
+            self.assertEqual((root/name).read_bytes(), b"# custom local file\n")
+
     def test_registration_absent_and_empty(self):
         self.assertEqual(self.registration(False)[0]["registration"], "absent")
         self.kit(INIT, "--stack", "general", "--all")

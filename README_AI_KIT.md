@@ -1,8 +1,8 @@
-# AI Kit 7.4.1 · AI 全生命周期软件工程治理套件
+# AI Kit 7.5.0 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.4.1 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.5.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
 ## 从这里开始
 
@@ -292,7 +292,7 @@ python -B "$Kit\sync_ai_rules.py" --project-root "$Project" --check-project --js
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.4.1 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.5.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -380,7 +380,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v7.4.1 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v7.5.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'
@@ -389,6 +389,38 @@ python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 ## 按版本迁移
+
+## v7.5.0 项目改进迁移
+
+配对计量新增 metrics --require-cohort 与 reconcile --input audit.json。详见[分组和对账示例](templates/LIFECYCLE.md#计量分组与回执对账)。旧批次可继续使用默认 metrics，不补造历史精度或分组。先备份 scripts/lifecycle.py、LIFECYCLE.md、登记清单及自定义技能，在副本预览升级并比对手改。运行 --registration 核对脚本及 --help 核对选项。旧工具不识别时停止，手改冲突先人工合并。恢复时使用原快照及独立备份，保留原始回执。
+
+每次开始任务和复盘时运行 `python -B scripts/lifecycle.py evolve`，先看建议处理的用例和风险下限，再按[项目改进循环](templates/LIFECYCLE.md#项目改进循环)对照正反例。技术来源默认离线，仅经授权才检查指定站点。没有试验和独立审查时，建议不能作为采纳依据。
+
+从正式 v7.4.1 升级时，同时执行下方回执迁移。先按第六节预览，在副本备份升级，保留定制内容。检查 scripts/lifecycle.py、deploy/risk.py、路线技能和项目指引，再单独比对新增的 scripts/evolution.py、scripts/frontier.py 与 templates 同名文件。启用前从可信套件执行[增强登记检查](REGISTRATION.md#v750-项目改进检查) `python -B manage_ai_kit.py --registration --require-evolution --project-root /absolute/path/to/project --json`，核实 PASS 和 17/17。默认 15 项不覆盖新增助手。未登记或不匹配时先停。核实后运行 evolve 及 `python -B scripts/frontier.py --list`，按原项目跑门禁。旧项目缺少可选台账也可使用。命令缺失、版本混用或证据异常时停止复用，按第六节恢复快照。单独备份并保留项目自管的经验、决策与试验文件。
+
+启用前确认 scripts/lifecycle.py、scripts/portfolio.py 和 scripts/evolution.py 同批更新。evolve、claims 报 review_upgrade_required 时停止，按副本核对三份脚本和登记，手改保留后再合并。整套旧版无法识别新约束，勿用旧版验证新记录。对已存在的联合署名和不可见符号先在副本检查。原始记录不改写，冲突时暂停复用，留存原件、人工复审后按项目变更流程迁移。
+
+项目可自管根目录 EVOLUTION_INPUTS.json，详见[辅助文件](templates/LIFECYCLE.md#绑定影响实践的辅助文件)。先将关键辅助实现、规则及试验资料纳入项目自己的备份，再按 TEST 逐项核对 input_count 和 basis。未启用时无须建空文件。升级或回退不自动接管该清单。依据变化后重新对照并取得独立复核，保留原有决定。
+
+先[区分决定和依据](templates/LIFECYCLE.md#把决定和实践依据分开)。根目录 EVOLUTION.json 及同一文件的别名不能作为实践输入。旧候选可能接受这样的草稿，追加决定后却立即失效。遇到 ledger_dependency 应保留历史，纠正映射或按原前驱独立复核撤回。回退时还原配套工具与项目自管资料，人工排查同类循环。根目录未映射的邻项仍需完整核对。
+
+已有 v7.5.0 早期候选也要预览同版本升级。核对 deploy/config/governance.json 中的主栈、可选 profile 与 roles。早期声明无法还原全部叠加栈，先向维护者确认配置，团队只共享已审核的声明，保留各自的本机登记。手改文件须单独比对并按项目流程合并。缺少原始依据时停止复用。
+
+对照 policy_source 和开发门禁。quality.json 不是常规文件时采用 quality.example.json，治理降级时按 review_policy 核实。生效配置和读取依据变化时，先重新评估旧实践。技术来源回执可用 source_reports 在项目内离线交接，见[示例与时效](templates/LIFECYCLE.md#评估来源与时效)。手工观察和登记异常同样会提示其他任务。按需用 [source_review](templates/LIFECYCLE.md#按项目安排来源复核) 核对到期日和受影响数量。有 review_task 时按当前路线切换核对范围，保留本次全部变化和观测，缺少 basis 时不要生成采纳草稿。
+
+成套更新 scripts/context_check.py、scripts/evolution.py 和 scripts/lifecycle.py。出现 handoff_upgrade_required 时停止并复核登记，不能用早期候选的检查器补位。按[跨任务复核与风险下限](templates/LIFECYCLE.md#跨任务复核与风险下限)核对大小写变体、邻项与提案目标。遇到 unindexed_task，先核实原始任务、当前路线和索引。回退旧版时手工核对这些范围，跨任务仍须完整验证。
+
+需要跨会话保留观察时，按[项目回执登记步骤](templates/LIFECYCLE.md#跨会话保留来源回执)在 FRONTIER.json 绑定已核对的本地回执。登记的回执必须是独立的项目内普通文件，禁止软硬链接。新旧格式可按来源混用。用 evolve 核对 pinned_checks、临时 source_checks 及相关实践的处理原因。未启用时无额外输出。升级前备份登记、来源回执和决定链，核对副本与手改。手改过的 LIFECYCLE.md 会保留，升级日志可能不单列。运行增强登记检查，按 WARN 对照新旧指引，手工合并需要的部分。关键脚本不一致显示 FAIL 时先停用。早期候选读取新对象可能报 TypeError。回退时还原配套脚本和旧格式登记，保留每份回执，恢复逐次传入并人工核对。未经复核不得清除异常。
+
+旧候选不识别 source_review 时可能返回 evolution_request，默认用法也可能漏报其他任务。核对增强登记 17/17、实际脚本和来源提交，不可只看版本号。回退时使用升级前的工具和原有输入，不向旧命令传递新增字段。保留完整决定链，手工逐项核实来源和时效。
+
+## v7.4.2 回执校验迁移
+
+1. 保留历史原件。build 至 operate 五个阶段可省略 purpose 和 result。显式填写时分别限 completed 和 PASS。遇到 stage_receipt 时停止放行，把计划与失败记录另存，核实真实结果后重新出具。退役、风险和纠正沿用原规则。
+2. 从原始文本核查 AI_KIT_TEST_RESULT 和签收 --record。每层 JSON 对象内字段名必须唯一，同值也会拒绝。请修正生成器后重出，勿先转字典覆盖冲突。签收 PASS 与 NOT PASS、NOT OK、PASS=0、验收不通过或 ERROR 等证据矛盾时拒绝保存。日期仍只校验日历格式，人工复核站点日期。
+3. npm 的 previous 应从可信旧提交独立取出。与 lock 同路径或互为硬链接会报 dependency_baseline。独立副本即使内容相同也需核对来源。
+4. 按[升级与恢复](#六升级恢复和卸载)先预演再备份。逐项比对 scripts/lifecycle.py、scripts/portfolio.py、deploy/kit_core.py、deploy/test_counts.py 和 deploy/acceptance.py 及其对应模板。保留手改，人工合并后在副本复跑正反例。登记 15/15 不覆盖 acceptance.py，旧脚本可能误放行，不能仅凭版本号或 --require-contracts 判定已升级。
+5. 失败时暂停审批，保留原始资料及自定义文件，在副本恢复升级前快照并核对摘要。恢复旧工具不会补上新校验，需继续人工核查。历史签收不会自动重判。
 
 ## v7.4.1 计时口径迁移
 
@@ -583,7 +615,7 @@ python -B -X utf8 ./manage_ai_kit.py --registration --project-root "$Project" --
 
 ### 从 v4.2、v4.3、v5.0、v5.1 或 v5.2.x 迁移
 
-先保留原版本目录，完整复制 v7.4.1。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
+先保留原版本目录，完整复制 v7.4.2。已有 .ai-kit/manifest.json 的项目可以从新目录执行以下命令。管理器会继续使用原技术栈和主题，已登记的多工具同步目标会随之更新。
 
 ```powershell
 $Kit = (Resolve-Path -LiteralPath (Read-Host "请输入套件根目录")).Path

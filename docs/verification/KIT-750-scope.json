@@ -1,0 +1,7 @@
+{
+  "task": "KIT-750",
+  "files": [
+    "templates/deploy/acceptance.py"
+  ],
+  "limit": 30
+}

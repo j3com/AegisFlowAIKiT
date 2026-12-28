@@ -4,7 +4,25 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-741D 发布后复核 | 待复核 | [步骤](docs/archive/KIT-741-archive.md) |
+| KIT-750O 累计候选复核与托管边界 | 待确认 | [任务卡](docs/tasks/KIT-750O.md) |
+| KIT-750N 配对用量只读对账 | 已完成 | [任务卡](docs/tasks/KIT-750N.md) · [本地结果](docs/archive/KIT-750N.md) |
+| KIT-750M 计量契约评审 | 已完成 | [确认范围](docs/tasks/KIT-750N.md) |
+| KIT-750L 本地候选与真实验证条件 | 已完成 | [任务卡](docs/tasks/KIT-750L.md) |
+| KIT-750K 复算当前提交的实践 | 已完成 | [任务卡](docs/tasks/KIT-750K.md) · [归档](docs/archive/KIT-750HIJK.md) |
+| KIT-750J 跨会话保留来源观察 | 已完成 | [任务卡](docs/tasks/KIT-750J.md) · [归档](docs/archive/KIT-750HIJK.md) |
+| KIT-750I 跨任务复核和风险下限 | 已完成 | [任务卡](docs/tasks/KIT-750I.md) · [归档](docs/archive/KIT-750HIJK.md) |
+| KIT-750H 实践与决定账本 | 已完成 | [任务卡](docs/tasks/KIT-750H.md) · [归档](docs/archive/KIT-750HIJK.md) |
+| KIT-750G 跨任务来源复核 | 已完成 | [任务卡](docs/tasks/KIT-750G.md) |
+| KIT-750F 审核标识和实践依赖 | 已完成 | [任务卡](docs/tasks/KIT-750F.md) |
+| KIT-750E 项目策略复算与实践复用 | 已完成 | [任务卡](docs/tasks/KIT-750E.md) |
+| KIT-750D 项目建议与生效策略 | 已完成 | [任务卡](docs/tasks/KIT-750D.md) |
+| KIT-750C 累计候选后续范围 | 已完成 | [任务卡](docs/tasks/KIT-750C.md) |
+| KIT-750B 项目改进与技术评估独立复核 | 已完成 | [任务卡](docs/tasks/KIT-750B.md) |
+| KIT-750A 盲测和按需读取 | 已完成 | [试验复算及边界](docs/archive/KIT-750A.md) |
+| KIT-750 项目改进与技术评估 | 已完成 | [候选实施](docs/archive/KIT-750.md) |
+| KIT-742B 候选复核与托管范围 | 已完成 | [任务卡](docs/tasks/KIT-742B.md) |
+| KIT-742 回执与依赖基线校验 | 已完成 | [修订范围](docs/archive/KIT-742.md) |
+| KIT-741D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-741-archive.md) |
 | KIT-741C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.4.1.md) |
 | KIT-741B 托管复核 | 已完成 | [证据](docs/verification/BASELINE-7.4.1.md) |
 | KIT-741 计时口径 | 已完成 | [任务范围](docs/archive/KIT-741.md) |

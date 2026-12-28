@@ -12,6 +12,21 @@ $LASTEXITCODE
 
 省略 `--json` 可阅读文字结果。命令只检查项目，不运行项目脚本，不备份、修改或接管文件。支持 `--dry-run`，拒绝 `--backup`、`--force` 及全局或双作用域。其他管理操作需单独执行。恢复请完整拼写 `--restore`，旧版可识别的 `--r` 和 `--re` 现在有歧义。
 
+## v7.5.0 项目改进检查
+
+启用 evolve 或 frontier 前，在可信套件根目录执行以下只读检查。先确认 Project 是目标绝对路径。默认的 15 项不证明两个助手已就绪。
+
+```powershell
+python -B -X utf8 ./manage_ai_kit.py --registration --require-evolution --project-root "$Project" --json
+$LASTEXITCODE
+```
+
+新范围固定为 17 项。在常规 15 项上增加 scripts/evolution.py 和 scripts/frontier.py。核对退出码 0、汇总 PASS、registration 为 covered 且 covered 与 required 均为 17。下方默认脚本示例用于 15 项，启用新范围时请在调用和判断中同时切换，不能接受任一范围混用。若有 WARN 或 FAIL 先核实原件。跨任务查询还依赖常规范围内的 scripts/context_check.py。报 handoff_upgrade_required 时核对同批检查器及所有保留的手改。旧工具无法识别开关时停止并升级工具。仅组件安装不具备此能力。
+
+组合栈应另核对共享的 deploy/config/governance.json。初始化和升级会从项目配置写入可选的 profile 和 roles。早期候选缺少这些字段时，先预览同版本升级，保留原始声明和手改。团队检出可读取已审核的声明，但不能代替安装端登记。17 项通过也不保证质量策略有效，另核对 evolve 的 policy_source 及开发门禁。
+
+保留同名定制脚本。升级预览中的警告不能代替登记检查。未登记文件需独立备份，按升级说明在隔离副本合并，重新核对并完成回归后再运行助手。脚本与模板一致也须登记。此选项不联网、不运行项目代码、不修改文件。
+
 ## v7.0.0 诊断范围
 
 完整项目从 13 项改为 15 项，新增 scripts/lifecycle.py 和 scripts/portfolio.py。所有者应按配套工具核实预期范围。旧版固定要求 13 项的脚本会拒绝新版结果，新版示例也拒绝 13 项结果。不要放宽为只比较 covered 与 required 相等。单独组件的 2、4、5 项范围不变。
@@ -34,7 +49,7 @@ $LASTEXITCODE
 |absent|缺少本机清单，registered 为 0，不返回 covered 或 required。团队新检出目录常见这种情况。|
 |empty|已有项目配置，登记文件数为零。|
 |partial|登记文件数大于零，关键路径未全部登记。|
-|covered|15 个关键路径均有登记。模板有差异时仍会返回 FAIL。|
+|covered|所选范围内的关键路径均有登记。模板有差异时仍会返回 FAIL。|
 |components_only|仅检查独立组件。components 是组件名数组。完整匹配也只返回 WARN，缺项或模板变化会返回 FAIL。|
 
 `registered` 是整体登记路径数。`covered` 是已登记的关键路径数，`required` 是检查范围内的关键路径总数。三个计数均为整数。完整项目的 15 个关键路径包括以下文件。

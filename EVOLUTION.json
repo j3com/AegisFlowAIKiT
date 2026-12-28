@@ -1,0 +1,30 @@
+[
+  {
+    "file": "docs/verification/KIT-750-decision.json",
+    "sha256": "c41fc3784c5793a587af5739bdc4f63ee0bd502cc7766f81299667f811af101f"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy-decision.json",
+    "sha256": "fe5aa3b5c4f6ce3b780f6442e45d849011f7a71d90e6e753aed766afd8b56877"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy2-decision.json",
+    "sha256": "59f4d2e04854c90f177dede2a8ce96ab16d9308f5a49e07ed0fbbd7b3059f50a"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy3-decision.json",
+    "sha256": "7e2a19c98db2bf14ff7f395da330e2d9ad09e565e79a7407494784a75e3e6d58"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy4-decision.json",
+    "sha256": "3435194a8cbc52d7c7f06d8ed8b8f729f686dfd58a8c4097b6479181758f8d7b"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy5-decision.json",
+    "sha256": "5afc5c676f10f39f22f0d35ae444f9cd2eb104119cfdc05cc928742d51e9b9a5"
+  },
+  {
+    "file": "docs/verification/KIT-750-policy6-decision.json",
+    "sha256": "a36f3dfb8589221f902cbb7976959a45cb1690966b43325ea80667f68f11b8cc"
+  }
+]

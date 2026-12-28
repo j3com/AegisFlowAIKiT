@@ -9,6 +9,56 @@ from kit_core import OUTPUT, child, main, moment, read_json, release_dir, requir
 from quality_gate import deployment_proof, promote
 
 
+def contradictory(evidence):
+    zero = r"(?:零|0+(?:\.0+)?(?!\d|\.\d))"
+    # A trailing zero in a reference such as LAB-0 is not a count.
+    count = rf"(?<![a-z0-9._/-]){zero}"
+    passed = r"(?<![a-z0-9])pass(?:ed)?(?![a-z0-9])"
+    pass_label = rf"{passed}(?:\s+rate)?"
+    failed = r"(?<![a-z0-9])(?:fail(?:ed|ures?)?|errors?)(?![a-z0-9])"
+    units = r"(?:(?:of\s+)?(?:tests?|(?:test\s+)?cases?)\s+)?"
+    cn_units = r"(?:[次项个例]\s*)?(?:(?:测试(?:用例)?|用例)\s*)?"
+    # Bind adjacent counts before stripping zero failures. Compare the zero in
+    # "Passed 0 Failed 10" with the zero in "10 passed 0 failed".
+    label = rf"(?:{pass_label}|{failed}|通过(?:次数|项数|数|率)?|失败(?:次数|数)?)"
+    number = r"(?<![a-z0-9._/-])(?:零|[0-9]+(?:\.[0-9]+)?)(?!\d|\.\d)(?:\s*(?:/\s*\d+|[%％]))?"
+    label_first = rf"({label})\s+({number})"
+    count_first = rf"({number})\s*{units}{cn_units}(?:已)?({label})(?!\s*[:：=])"
+
+    def bind_counts(match):
+        if match[1]:
+            first, value, second, other = match.groups()[:4]
+        else:
+            value, first, other, second = match.groups()[4:]
+        return f"{first}={value} {second}={other}"
+
+    separator = r"(?:\s+|\s*[,，;；]\s*|(?<=[过败])(?=[0-9零]))"
+    evidence = re.sub(rf"{label_first}{separator}{label_first}|{count_first}{separator}{count_first}",
+                      bind_counts, evidence, flags=re.I)
+    # Explicit labels take precedence over adjacent counts, e.g. PASS=0 failures.
+    if re.search(rf"(?:{pass_label}|通过(?:次数|项数|数|率)?)\s*(?:为|[:：=])\s*{zero}"
+                 r"|(?:不|未能|没有|没能|未)\s*通过", evidence, re.I):
+        return True
+    # Treat "Failed 0" as a separate field so "1 failed 0 passed" stays contradictory.
+    text = re.sub(rf"(?:失败|阻塞|错误)(?:次数|数)?\s*(?:为|[:：=])?\s*{zero}"
+                  rf"|{failed}\s*[:：=]\s*{zero}"
+                  rf"|(?:^|(?<=[,，;；。]))\s*failed\s+{zero}(?=\s*(?:[,，;；。.]|$))"
+                  rf"|{count}\s*(?:次|项|个)\s*(?:失败|阻塞|错误)"
+                  rf"|{count}(?:\s*[%％])?\s+{units}{failed}(?!\s*[:：=])"
+                  r"|(?<=[a-z]-)error-\d+(?![a-z0-9])"
+                  r"|(?:^|(?<=[\s，,。；;]))无阻塞项?(?=$|[\s，,。；;])", " ", evidence, flags=re.I)
+    # Check unlabelled counts only after removing explicit zero failures.
+    measure = rf"{count}(?:\s*(?:/\s*\d+|[%％]))?"
+    return bool(re.search(rf"通过(?:次数|项数|数|率)?\s*{zero}"
+                          rf"|{pass_label}\s+{zero}"
+                          rf"|{measure}\s*{cn_units}(?:已)?通过"
+                          rf"|{measure}\s*{units}{passed}"
+                          rf"|{failed}|(?<![a-z0-9])(?:not[\s_-]*(?:pass(?:ed)?|ok|run|tested|executed|applicable)"
+                          r"|blocked|skipped|pending|n/a)(?![a-z0-9])"
+                          r"|错误|未(?:执行|运行|测试|实测|开展|进行|验证|验收|完成|登录)"
+                          r"|失败|跳过|待(?:验证|执行|验收|测试)|阻塞|受阻|不适用", text, re.I))
+
+
 def validate_results(record, ids):
     try:
         valid_date = date.fromisoformat(record["date"]).isoformat() == record["date"]
@@ -22,14 +72,7 @@ def validate_results(record, ids):
         evidence = row["evidence"].strip()
         require(row["status"] in ("PASS", "FAIL", "NOT_RUN", "BLOCKED", "SKIPPED", "NOT_APPLICABLE") and evidence, "每项需明确结论和证据")
         if row["status"] == "PASS":
-            # Only remove explicit zero counts or a standalone no-blocker phrase.
-            text = re.sub(r"(?:失败|阻塞)(?:次数|数)?\s*(?:为|[:：=])?\s*(?:零|0(?![\d.]))"
-                          r"|(?<![\d.])(?:零|0)\s*次(?:失败|阻塞)"
-                          r"|(?:^|(?<=[\s，,。；;]))无阻塞项?(?=$|[\s，,。；;])", "", evidence)
-            conflict = re.search(r"(?<![a-z0-9])(?:not[ _-]?(?:run|tested|executed)|fail(?:ed)?|blocked|skipped|pending|not[ _-]?applicable|n/a)"
-                                 r"(?![a-z0-9])|未(?:执行|运行|测试|实测|通过|开展|进行|验证|验收|完成|登录)|失败|跳过|待(?:验证|执行|验收|测试)|阻塞|受阻|不适用",
-                                 text, re.I)
-            require(not conflict, "通过结论与证据冲突 " + key)
+            require(not contradictory(evidence), "通过结论与证据冲突 " + key)
     return all(row["status"] == "PASS" for row in results.values())
 
 
@@ -45,7 +88,7 @@ def entry():
     gate = promote(data, "production")
     report = deployment_proof(directory, data, args.report)
     require(report["stage"] == "production", "客户验收需要生产部署或复检报告")
-    record = read_json(args.record)
+    record = read_json(args.record, receipt=True)
     require(record["deployment_id"] == report["deployment_id"] and
             record["manifest_sha256"] == report["manifest_sha256"], "验收单与实际部署不匹配")
     ids = {x.get("criterion") or x["requirement"] for x in gate["trace"]}

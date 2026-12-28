@@ -19,10 +19,15 @@ def require(ok, message):
         raise ValueError(message)
 
 
-def visual(root, name, policy, base=None):
-    path = name.lower().replace("\\", "/")
+def visual_patterns(policy):
     patterns = policy.get("visual_paths", [])
     require(isinstance(patterns, list) and all(isinstance(p, str) for p in patterns), "visual_paths 需要路径模式数组")
+    return patterns
+
+
+def visual(root, name, policy, base=None):
+    path = name.lower().replace("\\", "/")
+    patterns = visual_patterns(policy)
     if any(fnmatch.fnmatchcase(path, p.lower()) for p in patterns):
         return True
     if path.endswith(VISUAL_SUFFIXES + (".tsx", ".jsx", ".vue", ".svelte", ".html", ".less")):
@@ -167,16 +172,8 @@ def policy_issues(declared, policy):
     return issues
 
 
-def declaration(root, policy):
-    path = root/"deploy/config/governance.json"
-    require(path.is_file() and not path.is_symlink(), "缺少治理声明，请升级并提交 deploy/config/governance.json")
-    declared = json.loads(path.read_text(encoding="utf-8-sig"))
-    require(isinstance(declared, dict) and declared.get("format") == 52, "需要 v5.2 治理声明")
-    issues = policy_issues(declared, policy)
-    verifier = root/"scripts/verify.py"
-    if (verifier.is_symlink() or not verifier.is_file() or
-            hashlib.sha256(verifier.read_text(encoding="utf-8").encode()).hexdigest() != declared["verify_sha256"]):
-        issues.append("scripts/verify.py 与治理声明不匹配，请将自定义检查移入 verification.json 并合并 v5.2 入口")
+def command_issues(policy):
+    issues = []
     commands = policy.get("commands", {})
     require(isinstance(commands, dict), "commands 需要对象")
     test = commands.get("test")
@@ -189,6 +186,20 @@ def declaration(root, policy):
     ids = policy.get("required_tests", [])
     if not isinstance(ids, list) or not all(isinstance(s, str) and s.strip() for s in ids):
         issues.append("required_tests 须为通过用例 ID 数组")
+    return issues
+
+
+def declaration(root, policy):
+    path = root/"deploy/config/governance.json"
+    require(path.is_file() and not path.is_symlink(), "缺少治理声明，请升级并提交 deploy/config/governance.json")
+    declared = json.loads(path.read_text(encoding="utf-8-sig"))
+    require(isinstance(declared, dict) and declared.get("format") == 52, "需要 v5.2 治理声明")
+    issues = policy_issues(declared, policy)
+    verifier = root/"scripts/verify.py"
+    if (verifier.is_symlink() or not verifier.is_file() or
+            hashlib.sha256(verifier.read_text(encoding="utf-8").encode()).hexdigest() != declared["verify_sha256"]):
+        issues.append("scripts/verify.py 与治理声明不匹配，请将自定义检查移入 verification.json 并合并 v5.2 入口")
+    issues.extend(command_issues(policy))
     return declared, issues
 
 

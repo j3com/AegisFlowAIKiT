@@ -6,7 +6,7 @@ import re
 from common.file_ops import Plan, STATE, digest, safe
 from common.governance import MODES
 from common.shipping import governance_declaration
-from common.kit import gate_assets, template
+from common.kit import EVOLUTION_HELPERS, gate_assets, template
 from common.profiles import compose
 from templates.ui import STACKS
 
@@ -26,9 +26,13 @@ def expected_files(config):
     mode = settings.get("governance", "standard")
     if mode not in tuple(MODES):
         raise ValueError("项目治理模式无效")
-    keys, _ = compose(stack, profile, [])
+    roles = settings.get("roles", [])
+    if (not isinstance(roles, list) or not all(isinstance(role, str) for role in roles)
+            or len(set(roles)) != len(roles)):
+        raise ValueError("项目角色配置无效")
+    keys, _ = compose(stack, profile, roles)
     assets = gate_assets(stack, keys)
-    declaration = governance_declaration(stack, mode, profile)
+    declaration = governance_declaration(stack, mode, profile, roles)
     assets["deploy/config/governance.json"] = json.dumps(declaration, indent=2)
     for name in ("quality_gate.py", "risk.py", "test_counts.py", "kit_core.py"):
         assets["deploy/" + name] = template("deploy/" + name)
@@ -88,7 +92,12 @@ def registration(args):
     blocks = []
     if "project" in plan.config:
         expected = expected_files(plan.config)
+        if args.require_evolution:
+            for helper in EVOLUTION_HELPERS:
+                expected["scripts/" + helper] = (template(helper).rstrip() + "\n").encode()
     else:
+        if args.require_evolution:
+            raise ValueError("--require-evolution 需要完整项目登记，不能用于独立组件")
         expected, blocks = component_files(plan)
     for name, item in plan.files.items():
         path = Path(name)

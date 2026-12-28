@@ -4,10 +4,40 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.4.1 维护源码
+## v7.5.0 本地累计候选
 
-<!-- handoff-phase: source -->
-<!-- project-version: 7.4.1 -->
+<!-- handoff-phase: candidate -->
+<!-- project-version: 7.5.0 -->
+
+[KIT-750N](docs/archive/KIT-750N.md) 沿用 lifecycle.py 安装与登记。计量默认兼容，严格分组需显式选择。对账只读输入并按逐侧引用核对，实际收益仍待证。已独立复核并保留历史实践，累计范围仍需重评。无新依赖或持久变量。
+
+[项目改进与来源评估](docs/archive/KIT-750.md)新增只读建议、前沿技术入口和可撤回的项目实践。已在套件自身验证签收计数修订。见[使用与迁移](README_AI_KIT.md#v750-项目改进迁移)。仅限本地，正式 v7.4.1 未变。无新增依赖或持久变量。交付门禁、实际收益和现场验收单独核实。
+
+[第二轮盲测](docs/archive/KIT-750A.md)补充交接冲突、共用文件风险、分页和按需读取。原试验保留，可用本地工具独立复算。
+
+[本地项目复核](docs/tasks/KIT-750B.md)验证两种合成项目，发现旧脚本同名碰撞后增加显式 17 项登记。启用前核实 [增强检查](REGISTRATION.md#v750-项目改进检查)。累计候选已包含 v7.4.2 修订，无新依赖或持久变量。
+
+[本地复核](docs/tasks/KIT-750C.md)发现风险下限、资料有效性和叠加栈的[新反例](docs/verification/KIT-750-effective-before.md)。[KIT-750D](docs/tasks/KIT-750D.md) 已核对生效配置和组合栈，复验规则、实践材料及离线回执。参见[独立审查](docs/verification/KIT-750-effective-review.md)。[KIT-750E](docs/tasks/KIT-750E.md) 在本地追加首份策略实践，保留签收实践与所有技术评审。
+
+[再验证](docs/verification/KIT-750-inputs-before.md)发现审核标识和辅助文件遗漏。[本地任务](docs/tasks/KIT-750F.md)按测试声明辅助输入，严格核对独立审核标识。无新增依赖或持久变量。
+
+[后继实践](docs/verification/KIT-750-policy2-review.md)已在 9888794 追加。随后复现[跨任务来源遗漏](docs/verification/KIT-750-sources-before.md)，见 [KIT-750G](docs/tasks/KIT-750G.md)。无新增依赖或持久变量。
+
+[跨任务来源复核](docs/verification/KIT-750-sources-review.md)完成，[策略实践](docs/verification/KIT-750-policy3-review.md)在 2037879 追加。随后发现[循环依据](docs/verification/KIT-750-ledger-before.md)，见 [KIT-750H](docs/tasks/KIT-750H.md)。
+
+[账本别名及撤回复核](docs/verification/KIT-750-ledger-review.md)已在 7b4e0c8 关闭三条反馈。[跨任务复核](docs/tasks/KIT-750I.md)继续处理范围风险。保留四笔决定，新增实践只在合并复核后审查。无新依赖或持久变量。
+
+[跨任务风险](docs/verification/KIT-750-scope-review.md)在 603e3a3 关闭四项反馈。旧版单次回执在新会话中需要重复传入。[KIT-750J](docs/tasks/KIT-750J.md)核对每项来源可选的本地回执及迁移。保留历史，后继实践按最终依据复核。
+
+[项目回执审查](docs/verification/KIT-750-bound-review.md)已完成，仅在 6e56a4e 追加[后继决定](docs/verification/KIT-750-policy4-review.md)。保留此前四笔决定。[KIT-750K](docs/tasks/KIT-750K.md)把历史回放与当前提交的复算分开，不修改生成项目或已批准的试验。
+
+[当前提交复算](docs/verification/KIT-750-current-review.md)在 3bc219c 通过独立复审。完整可信检出可用 `python -I -B -X utf8 tools/replay_current.py` 区分当前行为与实践资格。无新增依赖或持久变量。交付输入保持 f294ff0 的内容和模式。见[本轮归档](docs/archive/KIT-750HIJK.md)及[后续验证条件](docs/tasks/KIT-750L.md)。正式基线仍为 v7.4.1。
+
+## v7.4.2 本地修订候选
+
+[修订范围](docs/archive/KIT-742.md)涵盖阶段、签收、重复键及 npm 清单身份。参见[迁移](README_AI_KIT.md#v742-回执校验迁移)。v7.4.1 仍为正式基线。无新增依赖或持久变量。真实现场验收、签收日期策略及人员工时收益仍待证。
+
+## v7.4.1 维护源码
 
 [任务范围](docs/archive/KIT-741.md)覆盖机器时间与人员工时的声明校验。见[旧批次与迁移](README_AI_KIT.md#v741-计时口径迁移)。[PR #34 正式发布](docs/verification/BASELINE-7.4.1.md)对应 563970b。克隆仓库不会自动升级已有项目或全局配置。未新增依赖或持久变量。真实人员工时收益仍待证。
 

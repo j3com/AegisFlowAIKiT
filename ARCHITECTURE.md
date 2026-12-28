@@ -107,3 +107,21 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 ## v7.3.3 发布与维护
 
 [正式发布记录](docs/verification/BASELINE-7.3.3.md) 对应 5a81b5b，按 LF 原始字节核验。维护检出沿用原发布的文件内容、模式及清单，另按[维护追溯](docs/verification/KIT-733D-trace.json)核对区间。
+
+## 项目自适应与技术评估
+
+lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。共享治理声明格式 52 增加可选 profile、roles。evolve 依据实际选中的质量配置和治理下限计算建议，按项目保留审查链。对最新有效决定逐条核对离线回执、观察、登记与期限，再按任务选取建议。跨任务提醒通过 context_check 的已解析索引定位当前路线，单纯提醒不展开历史实现。提案按实际目标合并风险，已有文件的拼写归一仅辅助识别，原始变化仍用于正式选择。项目可在 FRONTIER.json 同时登记批准的页面摘要和一份本地回执的文件引用。SourceChecks 分别核对已登记和本次提供的证据。汇总只读，正式检查独立运行。项目自管的 EVOLUTION_INPUTS.json 只按测试补充本地实践依据，未覆盖的改动仍须完整核验。根 EVOLUTION.json 只保存决定引用。实践输入按文件身份排除该账本。撤回依赖已核对的决定链，不用失效的当前材料生成新依据。lifecycle、portfolio 和 evolution 在对应命令核对审核协议，不自动推断人员身份。evolve 不触发网络或执行输入。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。
+
+## 复算套件当前提交的两项实践
+
+在可信、完整、干净的源码根目录执行。只核对本地 HEAD，不接受参数。推荐以 Python 隔离模式运行，避免继承其他工作目录、用户模块或 PYTHONPATH。入口只用标准库和本机 Git 预检，检出已提交原件后才在隔离子进程加载套件代码。先核对脚本和提交来源，运行会在临时目录使用已提交的代码和本地历史。脚本不联网，不执行回执内容，不写入原项目或自动批准决定。
+
+```sh
+python -I -B -X utf8 tools/replay_current.py
+```
+
+- 核对 revision。TEST-108 对照 85 组签收样例，TEST-115 对照 18 组项目策略。before 和 current 中的 false_allow、false_block 分别表示误放、误拒。outcome_differences 另按每个样例的准确处理结果计数。两种处理即使都不允许局部起步，也可能有不同去向。这些数字有交集，不能相加。策略样例触发预料之外的已知拒绝时，如实统计误拒和去向偏差。未识别的异常、结构错误或样例被改写都会中止复算。
+- 两组均通过且 action 都为 consult 才返回 PASS 和退出码 0。结果相符但 action 为 recheck 时，先核实来源、时效及输入变化。可分别运行 `python -B templates/lifecycle.py evolve --input docs/verification/KIT-750-scope.json` 和 `python -B templates/lifecycle.py evolve --input docs/verification/KIT-750-policy4-scope.json`。以 signals、当前任务及授权为准，保留完整验证。
+- FAIL 退出码为 1。dirty_source 和 shallow_history 需要完整的干净检出，保留原工作和全部证据。revision_changed 时核对执行期间的变更。replay_unavailable 时检查历史对象是否齐全、原件摘要、交接链接、有效脚本及超时。禁止通过改日期、跳过失败或覆写历史使复核通过。
+- `tools/replay_policy.py` 与 `tools/replay_practice.py` 分别复算两组**固定历史版本**，即使历史结果都正确，当前版本仍须另测。新命令核对相同的已审样本，增加或调整样本须先独立复核并更新相应检查。当前提交检查也不能代替完整回归、线上资料核实、正式门禁或现场验收。
+- 详见[当前提交复算任务](docs/tasks/KIT-750K.md)及[隔离对照](docs/verification/KIT-750-current-after.md)。运行 `python -B -X utf8 tools/test_replay_current.py -v` 复验维护工具。上述工具仅在源码维护区使用，不随生成项目或正式版本目录分发。

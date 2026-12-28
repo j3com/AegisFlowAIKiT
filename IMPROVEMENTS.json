@@ -598,5 +598,797 @@
       "file": "docs/verification/KIT-741-review.md",
       "sha256": "1b416b1f68dbfbcc64a85d800ecdd2b86832260dbd2bfd2448b0e78af4aa2d8a"
     }
+  },
+  {
+    "id": "FIX-742-93",
+    "owner": "kit-maintainer",
+    "test": "TEST-93",
+    "symptom": "失败或计划阶段可以推进",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-742-before.md",
+      "sha256": "007f8c09d2021c533cc71990b0ba7aa16afc4517712e3f4fb35bc9ec539b396f"
+    },
+    "cause": "阶段只检查顺序、范围和附件",
+    "prevention": "五阶段逐项验证显式用途与结果，并核对审批草稿",
+    "rollback": "保留原件和手改，在副本恢复旧快照并人工核对证据",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-742-after.md",
+      "sha256": "40176051ea3219681b6e541a0e153f4f00da616bfadc7a7696cdf311298f6f31"
+    },
+    "reviewer": "review742_spec + review742_standards",
+    "review": {
+      "file": "docs/verification/KIT-742-review.md",
+      "sha256": "01f747e1b2b8e2a5fa005f64c0b5d87fdd34f8fe8b81c7bdb140d4caf60c396c"
+    }
+  },
+  {
+    "id": "FIX-742-97",
+    "owner": "kit-maintainer",
+    "test": "TEST-97",
+    "symptom": "签收 PASS 与明确否定或零通过数并存",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-742-before.md",
+      "sha256": "007f8c09d2021c533cc71990b0ba7aa16afc4517712e3f4fb35bc9ec539b396f"
+    },
+    "cause": "证据词表未涵盖常见否定和计数",
+    "prevention": "以中英文计数、正常编号及多条件签收做对照",
+    "rollback": "保留原件和手改，在副本恢复旧快照并人工核对证据",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-742-after.md",
+      "sha256": "40176051ea3219681b6e541a0e153f4f00da616bfadc7a7696cdf311298f6f31"
+    },
+    "reviewer": "review742_spec + review742_standards",
+    "review": {
+      "file": "docs/verification/KIT-742-review.md",
+      "sha256": "01f747e1b2b8e2a5fa005f64c0b5d87fdd34f8fe8b81c7bdb140d4caf60c396c"
+    }
+  },
+  {
+    "id": "FIX-742-98",
+    "owner": "kit-maintainer",
+    "test": "TEST-98",
+    "symptom": "测试和签收重复字段可覆盖失败",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-742-before.md",
+      "sha256": "007f8c09d2021c533cc71990b0ba7aa16afc4517712e3f4fb35bc9ec539b396f"
+    },
+    "cause": "普通字典解析会丢失前一个值",
+    "prevention": "只在两类原始回执解码时逐层拒绝重名字段",
+    "rollback": "保留原件和手改，在副本恢复旧快照并人工核对证据",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-742-after.md",
+      "sha256": "40176051ea3219681b6e541a0e153f4f00da616bfadc7a7696cdf311298f6f31"
+    },
+    "reviewer": "review742_spec + review742_standards",
+    "review": {
+      "file": "docs/verification/KIT-742-review.md",
+      "sha256": "01f747e1b2b8e2a5fa005f64c0b5d87fdd34f8fe8b81c7bdb140d4caf60c396c"
+    }
+  },
+  {
+    "id": "FIX-742-95",
+    "owner": "kit-maintainer",
+    "test": "TEST-95",
+    "symptom": "npm 当前清单兼任历史基线",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-742-before.md",
+      "sha256": "007f8c09d2021c533cc71990b0ba7aa16afc4517712e3f4fb35bc9ec539b396f"
+    },
+    "cause": "仅 Python 清单比对文件身份",
+    "prevention": "比较两类文件身份并保留独立同内容对照",
+    "rollback": "保留原件和手改，在副本恢复旧快照并人工核对证据",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-742-after.md",
+      "sha256": "40176051ea3219681b6e541a0e153f4f00da616bfadc7a7696cdf311298f6f31"
+    },
+    "reviewer": "review742_spec + review742_standards",
+    "review": {
+      "file": "docs/verification/KIT-742-review.md",
+      "sha256": "01f747e1b2b8e2a5fa005f64c0b5d87fdd34f8fe8b81c7bdb140d4caf60c396c"
+    }
+  },
+  {
+    "id": "FIX-750-100",
+    "owner": "kit-maintainer",
+    "test": "TEST-100",
+    "symptom": "早期建议将 API 路径评为 L0",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-before.md",
+      "sha256": "81cb76dfc8afd9d493bd5d0d9034b8c9b7f51cab990a1ba1f1da435b51c0ce5f"
+    },
+    "cause": "只取声明等级，遗漏路径规则",
+    "prevention": "合并路径、策略和角色风险，变更配置必须重评",
+    "rollback": "保留原件和手改，副本恢复快照后人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-after.md",
+      "sha256": "ae9e119b049aafae8040d5daaa465ca780e2483f9cd228f705640ba8fa3edfbc"
+    },
+    "reviewer": "project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-review.md",
+      "sha256": "41d6f82c57fb10e65291fbf24883ad68a22b5686a97290989b7da7894538fd57"
+    }
+  },
+  {
+    "id": "FIX-750-108",
+    "owner": "kit-maintainer",
+    "test": "TEST-108",
+    "symptom": "百分比和相邻计数可漏判零通过或误拒零失败",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-before.md",
+      "sha256": "81cb76dfc8afd9d493bd5d0d9034b8c9b7f51cab990a1ba1f1da435b51c0ce5f"
+    },
+    "cause": "相邻标签与数量关联不稳定，清零时误吞相邻计数",
+    "prevention": "签收变更同时验证否定、正常、百分比、单位和相邻字段",
+    "rollback": "保留原件和手改，副本恢复快照后人工复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-after.md",
+      "sha256": "ae9e119b049aafae8040d5daaa465ca780e2483f9cd228f705640ba8fa3edfbc"
+    },
+    "reviewer": "project_loop + frontier",
+    "review": {
+      "file": "docs/verification/KIT-750-review.md",
+      "sha256": "41d6f82c57fb10e65291fbf24883ad68a22b5686a97290989b7da7894538fd57"
+    }
+  },
+  {
+    "id": "FIX-750-110",
+    "owner": "kit-maintainer",
+    "test": "TEST-110",
+    "symptom": "指定任务可跳过当前焦点冲突和阻塞",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "仅自动模式读取交接",
+    "prevention": "始终核实当前交接，回看历史保留当前任务，阻塞先等恢复",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
+  },
+  {
+    "id": "FIX-750-111",
+    "owner": "kit-maintainer",
+    "test": "TEST-111",
+    "symptom": "共用电机实现或测试时可能低估风险",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "仅检查手工列出的路径",
+    "prevention": "合并已登记实现与用例对应路径，忽略围栏内角色示例",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
+  },
+  {
+    "id": "FIX-750-112",
+    "owner": "kit-maintainer",
+    "test": "TEST-112",
+    "symptom": "读取无关实现且建议无法翻页",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-blind-before.md",
+      "sha256": "d67450f2f2bb8751d9ee0aca88882c21a49022dfd3d5b3746fb15550873d6a10"
+    },
+    "cause": "建议阶段全量展开实现并在输出时截断",
+    "prevention": "限定建议读取范围，缓存不跨调用，分页并保留完整门禁",
+    "rollback": "暂停复用，恢复原文件并按完整范围核实交接、风险与回归",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-blind-after.md",
+      "sha256": "03635522869bb545b847a4cababa361885180441f1978e7ff4b8b2ca635ea5df"
+    },
+    "reviewer": "candidate_evidence + project_loop",
+    "review": {
+      "file": "docs/verification/KIT-750-blind-review.md",
+      "sha256": "772490afbc8d7f960a7e18fc4cb59b161df6d405ff57bac5726ea95693e00699"
+    }
+  },
+  {
+    "id": "FIX-750-114",
+    "owner": "kit-maintainer",
+    "test": "TEST-114",
+    "symptom": "同名助手受保护但常规登记不能确认可用",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-register-before.md",
+      "sha256": "51db6dc171df933c19f05e416ebb79f0e1e21aebc7a869b8988a1c3b108b7c07"
+    },
+    "cause": "两个项目改进助手不在默认 15 项范围",
+    "prevention": "升级预览提示，启用前强制核对增强登记结果和 17 项",
+    "rollback": "保留同名原件并独立备份，在副本恢复旧快照，停用助手",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-register-after.md",
+      "sha256": "4f1e273e390749bbb245407e5d40a002613cf4afaf2216c7765474044eaac48f"
+    },
+    "reviewer": "project_loop + frontier",
+    "review": {
+      "file": "docs/verification/KIT-750-register-review.md",
+      "sha256": "cd9d1360fb9660dd0cf1c362ffdeb2c05c0ce818b454fe1310056afd1a191b0f"
+    }
+  },
+  {
+    "id": "FIX-750-115",
+    "owner": "kit-maintainer",
+    "test": "TEST-115",
+    "symptom": "生效示例提高风险后仍给局部建议",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "只读取显式质量配置，漏掉生效示例",
+    "prevention": "比对正式配置优先级、路径规则、风险与重评。",
+    "rollback": "恢复原质量文件，核对完整开发门禁。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
+    }
+  },
+  {
+    "id": "FIX-750-116",
+    "owner": "kit-maintainer",
+    "test": "TEST-116",
+    "symptom": "叠加栈技术入口缺失",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "治理声明遗漏叠加栈和角色",
+    "prevention": "部署声明与登记共用配置，另在无私人清单的检出核对来源。",
+    "rollback": "保留旧声明和配置，人工核对叠加栈与下限。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
+    }
+  },
+  {
+    "id": "FIX-750-117",
+    "owner": "kit-maintainer",
+    "test": "TEST-117",
+    "symptom": "无效规则和映射材料仍可作为依据",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "依据路径只判普通文件存在，未验证文本",
+    "prevention": "拒绝目录同名规则和无效映射材料，恢复原件后复测。",
+    "rollback": "从已知副本核对规则、实现和用例，暂停旧建议。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
+    }
+  },
+  {
+    "id": "FIX-750-118",
+    "owner": "kit-maintainer",
+    "test": "TEST-118",
+    "symptom": "空实践或矛盾回执可进入复用",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-effective-before.md",
+      "sha256": "4784bc929a250fe0e5fd382908250e929e076e7a76806c34f8f778019b4b233c"
+    },
+    "cause": "原始摘要未证明实践可读或结论唯一",
+    "prevention": "核实 UTF-8 正文和单一明确的用例通过记录。",
+    "rollback": "保留原始试验，复测后追加新决定。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-effective-after.md",
+      "sha256": "1e6f813dd8eb224d384ccffff2a5cac6631ff4d86704dd866e83ebe9e48e8ee1"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-effective-review.md",
+      "sha256": "25aeb3f732c8c9aacd07fc5e0f273862a405b868a44e68db3b388d6645d7540e"
+    }
+  },
+  {
+    "id": "FIX-750-122",
+    "owner": "kit-maintainer",
+    "test": "TEST-122",
+    "symptom": "不可见和等价标识可被当成独立技术审查",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "只比较去首尾空格和大小写的文本",
+    "prevention": "以独立审核标识检查覆盖采纳、撤回、反馈、认领和经验交换。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
+    }
+  },
+  {
+    "id": "FIX-750-123",
+    "owner": "kit-maintainer",
+    "test": "TEST-123",
+    "symptom": "实践没有绑定影响业务结果的辅助实现",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "实践指纹只记录主实现、测试和规则",
+    "prevention": "按 TEST 明确辅助输入、祖先规则和风险，相关变化重评。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
+    }
+  },
+  {
+    "id": "FIX-750-126",
+    "owner": "kit-maintainer",
+    "test": "TEST-126",
+    "symptom": "未登记的同目录实现变化仍显示旧实践可参考",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-inputs-before.md",
+      "sha256": "87c1ed85b29a23b8973bcb85e99fa329428427381b977f1ac4a50ba623695330"
+    },
+    "cause": "完整测试建议未同步暂停旧实践",
+    "prevention": "未映射的同目录变化暂停参考并阻止提交采纳。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
+    }
+  },
+  {
+    "id": "FIX-750-127",
+    "owner": "kit-maintainer",
+    "test": "TEST-127",
+    "symptom": "混用旧助手仍能放行同名审核或忽略实践输入",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-pairing-before.md",
+      "sha256": "34885bd580cefafde97970bc40a01be8c2b50347cb897123902a72c3710966f3"
+    },
+    "cause": "不一致的入口和助手可忽略新增约束",
+    "prevention": "单独替换入口或助手，相关命令必须报告配套升级。",
+    "rollback": "保留原始决定和自管资料，恢复整套已确认脚本，完整核查后重新评估。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-inputs-after.md",
+      "sha256": "f43e615eb030a83215778b7c98f5653650c1271887f325dedbe6ef231cb605ac"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-inputs-review.md",
+      "sha256": "0e6269fb337c0b206b88267374d65d96ee4b7fa26ba7445194ff35f7ed9cebb6"
+    }
+  },
+  {
+    "id": "FIX-750-128",
+    "owner": "kit-maintainer",
+    "test": "TEST-128",
+    "symptom": "手工观测不符和登记失效在其他任务漏提醒",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "只允许异常回执越过任务范围，忽略手工观察和登记异常",
+    "prevention": "比较登记、观察和回执，异常来源统一提示相关任务。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-sources-review.md",
+      "sha256": "a744bbf2128e905173767eb9589ddcfe02428bd9dd257316c22813b4afd4b51b"
+    }
+  },
+  {
+    "id": "FIX-750-129",
+    "owner": "kit-maintainer",
+    "test": "TEST-129",
+    "symptom": "实践超过九十天时在其他任务漏提醒",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "选定任务后才核对实践的有效天数",
+    "prevention": "先核对最后决定的 UTC 日期，再按任务筛选，覆盖边界和撤回。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-sources-review.md",
+      "sha256": "a744bbf2128e905173767eb9589ddcfe02428bd9dd257316c22813b4afd4b51b"
+    }
+  },
+  {
+    "id": "FIX-750-130",
+    "owner": "kit-maintainer",
+    "test": "TEST-130",
+    "symptom": "跨任务来源提醒读取其他任务的旧实现与辅助输入",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-sources-before.md",
+      "sha256": "f9706ed006498705c461e20ac3cc9135a694185189eb84edc5c3f3c789cb9c9d"
+    },
+    "cause": "项目级提醒与当前任务共用依据重算",
+    "prevention": "先按项目提示来源和原任务，相关任务再展开实现和用例。",
+    "rollback": "保留原始决定，恢复旧版成套工具，人工按来源和期限逐项核对。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-sources-after.md",
+      "sha256": "1b2a7813cff30b4db86f7a4396268d10b06f8690c64444ec7a707840b738ac74"
+    },
+    "reviewer": "review750d_standards + review750d_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-sources-review.md",
+      "sha256": "a744bbf2128e905173767eb9589ddcfe02428bd9dd257316c22813b4afd4b51b"
+    }
+  },
+  {
+    "id": "FIX-750-132",
+    "owner": "kit-maintainer",
+    "test": "TEST-132",
+    "symptom": "实践将自身决定账本当作依据，采纳后立即失效",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-before.md",
+      "sha256": "1f7f0c8e273ba0eb5b9602acee97b09f624f65a19477acd3c40f244976ea9e5c"
+    },
+    "cause": "把可追加的决定索引列为决定自身的稳定输入，撤回又重算当前实践依据",
+    "prevention": "排除根账本及其别名，保留历史核对，撤回不依赖新的实践依据。",
+    "rollback": "恢复同批可信工具和自管原件，保留决定链，手工排查循环，暂停旧实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-after.md",
+      "sha256": "997458285bad29461e534c5908b92dcc5b5f98487b41392dc304a3cbc3055841"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
+    }
+  },
+  {
+    "id": "FIX-750-135",
+    "owner": "kit-maintainer",
+    "test": "TEST-135",
+    "symptom": "项目档案、反馈或提案原件与账本同一文件",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-revision.md",
+      "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
+    },
+    "cause": "只比对路线和上级规则，遗漏项目档案、反馈与提案原件",
+    "prevention": "按文件身份隔离项目档案、反馈、实践原件和可追加的决定。",
+    "rollback": "恢复可信的成套工具与独立的原件，保留所有历史，另行核对实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-retest.md",
+      "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
+    }
+  },
+  {
+    "id": "FIX-750-136",
+    "owner": "kit-maintainer",
+    "test": "TEST-136",
+    "symptom": "其他路线的共享输入缺失时，无法核对正确的撤回请求",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-ledger-revision.md",
+      "sha256": "249b71b9944f50350160f88bca02fa87c5c39f0ad57811db249d05feab95e592"
+    },
+    "cause": "撤回时其他路线仍重算同一组失效的输入",
+    "prevention": "单独复核撤回，其他路线须另行核对，未通过前不发放依据。",
+    "rollback": "恢复可信的成套工具与独立的原件，保留所有历史，另行核对实践。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-ledger-retest.md",
+      "sha256": "daffd02fae4f252bc53b04fe1ab0e0a9984d2cdbd0372e0dbfd9bd629ec17fcd"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-ledger-review.md",
+      "sha256": "f39cb429ce9c651b35b056048777e728c6891aede89486f7ef06c27f437023fe"
+    }
+  },
+  {
+    "id": "FIX-750-137",
+    "owner": "kit-maintainer",
+    "test": "TEST-137",
+    "symptom": "跨任务采纳低估风险并建议局部起步",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "仅按当前交接与变更路径计算风险，遗漏提案目标及跨任务确认",
+    "prevention": "合并采纳与撤回目标的实现、测试和辅助输入风险，先确认跨任务范围。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-after.md",
+      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
+    }
+  },
+  {
+    "id": "FIX-750-138",
+    "owner": "kit-maintainer",
+    "test": "TEST-138",
+    "symptom": "同一文件不同拼写漏重评，邻项低估风险",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "原路径与实际拼写匹配不对称，排除自身时仅使用登记拼写，邻项的实现风险不完整",
+    "prevention": "按文件系统确认的路径逐条排除自身，保留原始选择和其他邻项，核对实际实现风险。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-retest.md",
+      "sha256": "4fc53b58f2eeaaf413a84ce573b764ca1002ad67c589eafc33d51925fc098e9d"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
+    }
+  },
+  {
+    "id": "FIX-750-139",
+    "owner": "kit-maintainer",
+    "test": "TEST-139",
+    "symptom": "来源变化时建议跳转未登记的任务",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-before.md",
+      "sha256": "8c1929abf753c163496b406798892b0bab2633a9a50fa8542ab9d2ec682fcc37"
+    },
+    "cause": "来源提醒直接使用路线的任务号，未核实当前索引",
+    "prevention": "按当前解析的任务索引校验定位，缺项暂停复用，允许核对独立撤回。",
+    "rollback": "恢复同批可信脚本与项目原件，保留决定链，手工核对跨任务风险和索引。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-after.md",
+      "sha256": "0f8887c0aad9ca2f71c962d2d40480e763c7ed8db142f33f8d0912db98517bf2"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
+    }
+  },
+  {
+    "id": "FIX-750-140",
+    "owner": "kit-maintainer",
+    "test": "TEST-140",
+    "symptom": "尚无实践时，相邻测试和辅助文件变更未计入对应实现风险",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-scope-revision.md",
+      "sha256": "4a2d8fcc1854c61496b3eb25f1d38ce4538b1ee5028920e959a2cc81dc49f93d"
+    },
+    "cause": "用建议范围估算风险，漏掉无反馈的相邻变更以及没有声明辅助输入的上级目录规则",
+    "prevention": "分别按真实邻项和上级规则核对对应实现风险，正文仍按需读取。",
+    "rollback": "恢复同批可信助手及原清单，手工核实邻近实现、测试与依赖。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-scope-guides.md",
+      "sha256": "2e4c5d0d34d90723a4f2d259bbe0448c88755efab63b260ea7dd74a35f6a0e5b"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-scope-review.md",
+      "sha256": "31c82bd652ed79341f19e86445b7954c32e3a1176d457f5f90a2d9b5e1cb9c78"
+    }
+  },
+  {
+    "id": "FIX-750-141",
+    "owner": "kit-maintainer",
+    "test": "TEST-141",
+    "symptom": "新会话漏传单次回执时，项目无法保留已有的来源异常提示",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-bound-before.md",
+      "sha256": "c2c3628a05d7349c7f2e093cfdd9cc10c7f344d0ed9558f2a8113e82ba5ef407"
+    },
+    "cause": "项目只能登记页面摘要，传给单次命令的回执在新会话中没有可复核的项目引用",
+    "prevention": "自愿绑定项目内回执原件，逐次核对登记及单次观察，两处冲突均须复核。",
+    "rollback": "保留全部回执和历史，恢复旧字符串登记和同批工具，每次显式传入回执并手工复核。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-bound-after.md",
+      "sha256": "56e413fbfd072586657f034002d3190ab174133355e1ef6e76b372e6c3f4ed9e"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-bound-review.md",
+      "sha256": "01fe50154df0b44197fd50052258ababbf936ed439581da2684b8a2e0c142a7c"
+    }
+  },
+  {
+    "id": "FIX-750-143",
+    "owner": "kit-maintainer",
+    "test": "TEST-143",
+    "symptom": "持久回执的第二个硬链接未在读取前被识别",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-binding-before.md",
+      "sha256": "60b3162b689e57e451bfea147b63572a4671e08c9c8e3bcc8cc576c38fa4208a"
+    },
+    "cause": "原有路径检查未核对硬链接数量，且单次回执先于项目登记读取。",
+    "prevention": "先核对登记回执身份再处理单次观察。拒绝多处硬链接，保留独立文件及原始摘要核验。",
+    "rollback": "保留全部原件，在稳定副本恢复可信的独立文件及登记，复核来源与摘要。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-binding-after.md",
+      "sha256": "ab5c0cc489a846148021a9319332c16b6c9ed4c2e7ece05dd3313d4ec85a02e7"
+    },
+    "reviewer": "review750h_standards + review750h_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-bound-review.md",
+      "sha256": "01fe50154df0b44197fd50052258ababbf936ed439581da2684b8a2e0c142a7c"
+    }
+  },
+  {
+    "id": "FIX-750-145",
+    "owner": "kit-maintainer",
+    "test": "TEST-145",
+    "symptom": "单独计数无法核对九组冲突的显式分组",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "旧计数命令不校验分组，内部汇总丢失批次声明",
+    "prevention": "要求分组时显式启用 --require-cohort，内部汇总传递分组，保留默认兼容",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
+  },
+  {
+    "id": "FIX-750-147",
+    "owner": "kit-maintainer",
+    "test": "TEST-147",
+    "symptom": "人工汇总相同用量的两批记录可重复计入，成功投影会漏掉失败成本",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "缺少任务登记、逐侧用量与独立时钟的联合核查入口",
+    "prevention": "对账按任务、侧和唯一回执绑定核对，人机时钟分开，全观测和成功配对分列",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
+  },
+  {
+    "id": "FIX-750-151",
+    "owner": "kit-maintainer",
+    "test": "TEST-151",
+    "symptom": "只读对账误收无关的读取预算参数",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-750-measure-before.md",
+      "sha256": "8afe8e15a5713af6dce3b1c840b7b13392deabf2d9c8c3dfba29e79497fded85"
+    },
+    "cause": "共用 CLI 解析器接收了未使用的 budget",
+    "prevention": "对账拒绝显式预算，在生成项目复核负值和默认值",
+    "rollback": "在副本恢复旧快照和独立备份。停用新命令，按原始登记人工复核，不改历史回执。",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-750-measure-after.md",
+      "sha256": "ed35183b1d2705cc3f42cfd0e0cee7f0c4d17761241d0411419bf41c883669ba"
+    },
+    "reviewer": "review750n_standards + review750n_spec",
+    "review": {
+      "file": "docs/verification/KIT-750-measure-review.md",
+      "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
+    }
   }
 ]

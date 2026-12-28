@@ -15,6 +15,175 @@ python -B scripts/lifecycle.py status
 - `select --input changes.json` 接受 `{"files":["src/api.py"]}`，按路径匹配，focus 保留测试编号，cases 按文件和标识去重。未映射、状态非 verified、缺实现或失效用例时 local=full。invalid 列出无效映射。标识仅做文本核对，必须实际执行用例。影响分析仍用 deploy/quality_gate.py --impact。不得用局部结果跳过已有门禁。复用已通过的结果前核对提交、环境、命令、输入和证据摘要。
 - 失败时仅分享用例 ID、首个错误和必要上下文。长日志留在本地，勿反复粘贴。成功只记录结论和证据位置。换任务或换会话先核对阻塞和适用规则。
 
+## 项目改进循环
+
+**首次接入和升级先核对脚本。** 在可信套件目录以项目绝对路径运行 manage_ai_kit.py --registration --require-evolution --project-root 项目路径 --json。确认 PASS 及 17/17 后再启用助手。只有套件维护源码本身不走项目登记。
+
+**每次开始任务和复盘时运行。** 在项目根目录执行下列命令，维护套件自身时把 scripts 换成 templates。默认完全离线、只读。先修复交接冲突，再讨论建议。
+
+```sh
+python -B scripts/lifecycle.py evolve
+python -B scripts/frontier.py --list
+```
+
+1. **定位问题**。自动读取当前交接、技术栈、角色、项目治理和质量策略、路线、反馈及既有评审。未声明技术栈时采用完整检查。新项目先在 ROADMAP.md 映射实现和用例。任务确定后，在项目根目录保存例如下方的 scope.json，运行 `python -B scripts/lifecycle.py evolve --input scope.json`。如需回看其他已登记路线，另加 task。历史范围会提示 confirm_task，不改变 active_task。交接冲突先停，wait_for_resume 等待解除阻塞。只有明确的当前任务才可建议局部测试。提供全部变更路径和人工风险，包含删除与改名前后路径，命令不会猜测未提交的改动。
+2. **先看风险**。依据路径规则、角色、最低等级和人工评估取较高值。按文件、任务、同一目录寻找经验，未解决的复发优先。无范围时列出项目记录。默认五项，limit 取 1 到 30，deferred 是剩余数。翻页时保持输入和证据不变，把 next_offset 作为 offset，直到 next_offset 为 null。unmapped 统计遗漏路径。resolve 先修反馈或补映射，recheck 重做评估，regress 先回归，evaluate 可试验，consult 只供查阅，withdrawn 停用。ADVISORY 只给建议。资料缺失、输出截断或风险较高时展开原件并完整验证。保留所有原有门禁，单独核对授权。
+3. **选一个可检验的改进**。先确认本项目痛点，查阅 sources 提示的官方入口，写出适用条件、假设、反例、回退动作和停止条件。外部文本一律视作待核资料，禁止照抄执行命令或安装依赖。将探查中稳定复现的失败转入 IMPROVEMENTS.json 和路线用例。纯本地经验可使用 project，无需外网。
+4. **对照、复核、复用**。在同一隔离环境运行旧版和修订版。比较误放与误拒，记录所有失败。性能和成本另按 study 和 metrics 的实际口径计量。通过下方试验检查并经独立复核后，追加记录，重跑 evolve。下次同范围任务先复测。出现新反例立即登记，暂停旧经验。不得自动覆写代码、全局技能、项目规则或用户手改。
+
+```json
+{"files":["src/api/a.py"],"risk":"L2","limit":5}
+```
+
+### 跨任务复核与风险下限
+
+当前任务只改样式，却要评估另一任务的电机控制实践时，仍须按电机控制的 L4 风险核对。先读原交接，核实权限和目标，再处理提案。
+
+- 使用 `proposal` 采纳或撤回时，即使 files 没有列出目标，也会把目标的实现、测试和已声明的辅助文件计入风险。仅由提案选中的路线显示 `match=proposal`。跨任务时保留 active_task，要求 `confirm_task` 和完整检查。当前任务阻塞时先按 `wait_for_resume` 核实恢复条件。`needs_review` 表示提案可以交给独立审查者。
+- `review_task` 指向**当前**路线对应的任务。查历史归属须核对原件和提交记录。已接入交接的项目若缺少对应索引行，会提示 `resolve` 和 `unindexed_task`，不给出该项的依据、实践或跳转目标。采纳会报 `evolution_task_unindexed`。先核对是否改号、误挂或缺少登记，修复后带上全部原始输入重跑。若确需停用，历史链和原件仍有效时可以单独提交撤回。
+- 按 Git 中的原始路径提供 files。仅当本地文件系统确认指向同一路径，助手才把已有实现或测试的大小写变体用于定位。原始路径继续参与测试选择，拼写不一致仍可能触发 unmapped 和完整核验。删除项用原路径，改名同时列出两端。在区分大小写的项目中，路径不同的两个文件应分别登记。同一路径的大小写变体不会单独触发 unmapped_neighbor。实现、测试或辅助文件同目录的其他未映射变更都要核对受影响实现的风险，即使尚无反馈或实践。根目录或上级目录的 AGENTS.md 更新与删除，也按其作用范围核对实现风险。它们是既有规则，单独变更不算普通邻项。
+
+### 核实项目特征
+
+对照输出的 profile 与项目实际配置。主栈、可选的 profile 叠加栈和 roles 设备角色来自 deploy/config/governance.json，旧项目另从 docs/engineering/PROFILE.md 识别已知角色。检查 sources 是否覆盖相关技术栈。例如 Android 与机器人组合应有 android 和 ros2。清单不代表项目实际安装了建议的技术。
+
+policy_source 显示本次生效的质量文件。优先读取常规文件 deploy/config/quality.json，否则按开发门禁读取同目录的 quality.example.json。若出现同名目录，另核对项目文件布局。治理声明、设备下限、质量策略、路径规则和人工风险取高值。strict 采用完整验证。按输入路径计算的下限不覆盖门禁从 Git 历史发现的额外变化。再用 `python -B deploy/quality_gate.py --stage development` 预览完整门禁。命令配置、必测项或路径规则格式错误时先处理配置。治理降级会标记 policy_conflict，按 review_policy 恢复一致性再提出采纳。
+
+生成项目缺少两份质量配置，或选中的文件损坏，先停止。无治理声明时核对项目接入情况。依据所用的实现、用例、目录指令和实践须为可读 UTF-8 文本，拒绝二进制控制字符。至少包含一个字母或文字、数字、标点或符号，只有空白、BOM、组合标记、空白盲文或韩文填充符时停止。这是内容格式检查，实际含义仍需人工核实。恢复无效的原件后重试，禁止重写原有试验和审查摘要。
+
+### 绑定影响实践的辅助文件
+
+例如 src/api/a.py 从 src/lib/limits.py 读取上限。只登记主实现时，上限单独改变不会改变主文件摘要。在项目根目录自管可选的 `EVOLUTION_INPUTS.json`，键为已有 TEST 编号，值为精确的辅助文件路径数组。
+
+```json
+{"TEST-1":["src/lib/limits.py"]}
+```
+
+- 每个测试 1 到 16 份。用项目内正斜杠相对路径，保持真实大小写，不用通配符、目录、软硬链接、重复路径或大小写别名。声明须与实际路径拼写一致。不要重列本路线的主实现、测试文件、AGENTS.md 或清单本身。只声明适合审查的 UTF-8 文本，每份最多 16 MiB，禁止放入秘密、个人资料或临时产物。对需跨平台核对的文件用 Git 属性固定 LF。
+- 用 `{"files":["src/lib/limits.py"]}` 作为 scope.json 运行 evolve。只改辅助文件也会提示对应路线，match 可为 input。核对 input_count 与声明数量。按共享依赖和路径取较高风险，正式测试选择仍以 ROADMAP.md 为准。只在辅助清单中出现的路径仍计入 unmapped，须完整核验。
+- 用到该实践时，额外核对辅助文件的原始字节和沿途的 AGENTS.md。增删声明、改变输入或规则会改变 basis，旧实践要重新评估。仅报告清单变化时，也会从已有决定重新核对各项实践。只报祖先规则也能定位受影响的实践。清单顺序不影响结果。缺失或不可读的相关文件先停止，修复后复核。清单不改变无关路线的依据。未声明时保留原有指纹算法。
+- 变更列表含与实现、用例或已声明输入同目录的未映射路径时，旧实践提示 recheck 和 unmapped_neighbor。采纳草稿也应先停。确认是否需要补充依赖或正式测试映射，再运行完整核验。只看得到本次提供的变更，不会扫描全仓推导调用关系。漏报变更、遗漏跨目录输入仍可能漏检。不要删减变更清单来消除提醒。
+- 这是实践的证据清单。质量策略中的 impact_paths 另用于开发影响提示，允许匹配模式。两者不自动同步，均不能替代正式测试。
+
+### 把决定和实践依据分开
+
+根目录 `EVOLUTION.json` 记录每次采纳和撤回。若某项实践用它作为依据，追加这项决定就会使原试验失效。把依据放在稳定的实现、用例和必要的辅助文件中。实际用来核对决定的测试仍可保留在正式路线中，可以单独建立以校验器源码为实现、以固定样例为输入的实践路线。
+
+- 在对应任务运行 `evolve`。输出 `resolve` 和 `ledger_dependency` 时先停下。这项测试不会返回 basis 或 practice，提交采纳草稿会报 `evolution_ledger_dependency`。逐项检查 ROADMAP.md 的实现和用例、EVOLUTION_INPUTS.json 及路径上的 AGENTS.md。根账本名称保留所有大小写拼写，同一文件的其他名称也不能作为依据。子目录里独立的同名文件仍可使用。原有链接和路径限制继续生效。
+- 一并核对 docs/engineering/PROFILE.md、IMPROVEMENTS.json 及其原件、拟提交的实践与试验。发现它们是账本的别名时，先从备份恢复到各自独立的文件，验证原始摘要。修改文件名或只检查内容相同都不能确认两者相互独立。若追加决定会破坏已核对的反馈，撤回也会停止。
+- 根目录有实现、测试或辅助输入时，未映射的 FRONTIER.json 或新账本变更同样可能触发 `unmapped_neighbor`。完整报告变更，核对影响，保留完整验证。若评估确实依赖整个来源登记，可将 `{"TEST-1":["FRONTIER.json"]}` 合入现有辅助清单。此后任何来源登记变化都会改变该项依据。不要为消除提醒绑定账本或删减变更。正常追加后，按实际工作区和提交范围分别复核。
+- 恢复前先备份自管清单、决定和所有原件。纠正映射，保留旧决定，用新的 basis 和最新 previous 重新试验。需要先停用时可按[撤回步骤](#从试验到撤回)提交 withdraw。出现 `withdrawal_pending` 或 `ledger_dependency` 时核对 proposal 是否为 needs_review，此时仍需独立审查。撤回仍需核验交接、项目配置、反馈和完整决定链，无需用已失效的当前输入制作新试验。此次不发放任何实践依据。其他受影响项提示 review_separately 或保留已有问题，请移除 proposal 后另行重评。损坏的原件、错误前驱或缺少独立审核仍会阻断对应操作。追加撤回后再核实历史和修正后的映射，禁止覆盖原记录。
+
+### 评估来源与时效
+
+`python -B scripts/frontier.py --source agent-evals` 仅显示固定网址。仅在获准访问外网后才可追加 `--online`，一次只访问选定公开来源，可用 `--previous` 传同一来源的上次 SHA-256。直连会暴露出口地址和请求目标。不发送项目内容、会话或凭据。超时、重定向或超限时保留旧证据，标明未确认。changed 只说明原始页面字节不同，页面布局和动态内容也会触发。阅读原文并核对版本、日期与适用范围。禁止把摘要相同视为实践仍然有效。
+
+将已核对的来源 ID 到正文摘要的映射保存在根目录 FRONTIER.json，例如 `{"agent-evals":"实际的小写64位摘要"}`。单次输入可加同格式 observations。任一记录与原审查不符均触发重评。外部来源须保留 FRONTIER.json 中该项，缺项即暂停。未提供新观测时只能沿用已登记声明。无后台轮询。按项目节奏复核，资料变化、依据变化或超过 90 天时暂停复用。
+
+也可直接交接已保存的 frontier 单来源 JSON 回执。以下示例完全离线，先将 JSON 示例保存为新的 scope.json。
+
+```json
+{"files":["src/api/a.py"],"source_reports":["source-report.json"]}
+```
+
+在项目根目录执行以下 Python 示例。回执已存在时停止，保留原件。
+
+```python
+import subprocess
+import sys
+
+cli = [sys.executable, "-B"]
+report = subprocess.check_output(cli + ["scripts/frontier.py", "--source", "agent-evals"])
+with open("source-report.json", "xb") as file:
+    file.write(report)
+subprocess.run(cli + ["scripts/lifecycle.py", "evolve", "--input", "scope.json"], check=True)
+```
+
+离线回执显示 offline，关联的外部实践应暂停。使用已获准采集的回执时直接传入原文件，无须手抄摘要。每项使用项目内相对路径，同一来源只能出现一次，也不能在 observations 重复。仅接受固定 id、url、status 和该状态的原始字段。在线结果须带 UTC 秒级 checked_at，格式为 YYYY-MM-DDTHH:MM:SS+00:00。baseline、unchanged 和 changed 还须有小写 sha256。未来时间、多余字段和重复键都拒绝。
+
+查看 source_checks 和各建议的 reasons。来源未登记、摘要不符、changed、失败、离线或核对日期早于采纳依据时重评。手工观察、来源登记与回执按同一规则提示其他任务。新回执不刷新 90 天期限。该命令只检查文件中的声明，不能证明来源真实性。单次回执每次复核都要传入，也可按下节固定到项目。发现变化先在项目中登记反馈，人工复核后再更新来源、重做试验并独立审查。
+
+### 跨会话保留来源回执
+
+如果上次核对返回了 `changed`，下一位开发者不一定知道要再次传入那份回执。可在项目根目录的 `FRONTIER.json` 中，为这项来源登记一份已核对的本地回执。此后每次运行 `evolve` 都会核验原件，跨任务和跨会话生效。未登记的回执仅在显式传入时参与判断。
+
+**先在隔离副本试验。** 以下示例沿用上节的 source-report.json。假设 agent-evals 已经按旧格式登记了可信的页面摘要。先执行 `python -B scripts/lifecycle.py evolve`，确认原有登记和决定链可读。下方代码只打印该键的新写法，保留其余来源。按项目审查流程核对回执来源和原始字节，再决定是否修改该键。没有获准使用的页面摘要时，先保留单次核对。
+
+```python
+import hashlib
+import json
+from pathlib import Path
+
+key = "agent-evals"
+approved = json.loads(Path("FRONTIER.json").read_text("utf-8-sig"))[key]
+if not isinstance(approved, str):
+    raise SystemExit("已登记回执，请先复核原件和历史")
+file = Path("source-report.json")
+receipt = {"file": file.as_posix(), "sha256": hashlib.sha256(file.read_bytes()).hexdigest()}
+print(json.dumps({key: {"sha256": approved, "report": receipt}}, indent=2))
+```
+
+- 外层 sha256 对应已审核的技术页面，report.sha256 对应本地回执文件的原始字节。两者各用 64 位小写十六进制。每项最多绑定一份回执，可与其他来源的旧格式字符串并存。请将原件保存为项目内独立的普通文件，使用正斜杠相对路径。登记回执拒绝符号链接、重解析点和多处硬链接，出现 link 时核对文件身份，从可信原件恢复，勿删除其他位置的文件。保留原始换行并防止版本管理更改字节。
+- 再运行 `python -B scripts/lifecycle.py evolve`。查看 `pinned_checks` 中的登记状态。上例的离线回执显示 offline，已采纳的相关外部实践应暂停。临时回执仍显示在 `source_checks`。状态是回执的原始声明，实际处理以 signals、reasons 和 proposal 为准。没有对应采纳时，登记本身不会产生虚构的实践。
+- 同一来源的登记回执和单次观察分别核对。任一方异常都暂停相关复用和采纳。原件核对通过后仍可独立审查撤回。匹配的新观察不会清除旧冲突或延长期限。若下一次仍须关注本次异常，先登记反馈，把新回执另存为独立文件，经审核更新引用，保留旧文件和版本历史。程序不改写登记，不扫描目录，也不后台联网。
+- 文件缺失、摘要漂移、来源与键不符、未来时间或字段异常时，整个命令停止。优先从可信备份还原原件和登记，禁止直接重算新摘要掩盖漂移。跨版本恢复时，保留原件和证据链，旧脚本恢复原有字符串登记并逐次带上回执人工核对。审核材料不含口令、客户资料或对话正文。
+
+**评估一项新技术时**，把项目栈和实际依赖版本、现有问题、资料版本与变更点、预期改善、停止条件、反例、回退办法写进实践草稿。例如评估分层测试策略时，先用同一组历史缺陷和正常变更比较漏检与误报，再按相同任务与验收口径记录耗时和用量。若出现新漏检就停止采用。若只有页面摘要，先查原始资料，不得把一次观察当作通过试验的证明。
+
+### 按项目安排来源复核
+
+在正常范围输入里添加可选布尔值 `source_review`，例如将下例保存为项目内的新文件 source-scope.json。files 换成本次实际变更，无变更可省略。已取得的回执或观察照常一起提供。
+
+```json
+{"files":["web/style.css"],"source_review":true,"limit":5}
+```
+
+```sh
+python -B scripts/lifecycle.py evolve --input source-scope.json
+```
+
+- 先看交接和风险，再看 `attention` 和建议。即使当前只改样式，另一项实践的来源登记缺失、手工摘要冲突、异常回执或时限已过时，也会要求完整核验。按 `source`、测试编号和可用的 `review_task` 定位受影响的路线，`reasons` 说明原因。未解决的反馈仍优先 `resolve`。
+- 仅由项目范围提醒的 `recheck` 不提供 practice 或 basis。此时已核对历史决定及其证据，未为提醒打开旧实现、用例和辅助文件。将 review_task 的值填入同一输入的 task，保留观察、回执和实际变化，重跑以复查原件。遇到 confirm_task 先确认范围，勿改当前交接。重测、独立审查并追加新决定前暂停复用。
+- 输出的 `source_review` 按来源 ID 汇总，包括本地来源 project。只数每项测试的最后一笔未撤回采纳。active 是记录数，due 是因来源或时效需重评的测试数，一项同时命中两种原因只计一次。first_expiry 是组内最早失效的 UTC 日期，可早于今天。核对日为第 0 天，第 90 天仍在时限内，第 91 天开始重评。新回执不能改变日期。
+- 汇总不受分页影响，未采纳任何实践时为 `{}`。省略开关或设为 false 不返回汇总。due 为 0 也要核对反馈、策略和项目文件，不能推断技术仍然先进、来源真实、实践可复用或批准发布。跨日或输入有变时从第一页重查。
+
+### 从试验到撤回
+
+以下为结构示意。用实际文件、日期、用例和小写 SHA-256 替换示意值。证据使用项目内 UTF-8 原件，固定 LF 和路径，保留历史。不得用示例冒充实测。basis、previous 从相应 signal 复制，首次 previous 为 null。用 `python -B -c "import hashlib,pathlib,sys; print(hashlib.sha256(pathlib.Path(sys.argv[1]).read_bytes()).hexdigest())" practice.md` 分别计算各文件的实际摘要。
+
+先写 practice.md，描述适用范围、例外、验证办法和恢复步骤。再保存 eval.json。外部来源将 project 改为目录内的 ID，sha256 换成来源原始字节摘要。checked 为实际核对的 UTC 日期。纯本地试验使用 basis 作为来源摘要。须同时包含允许和阻断案例，ID 唯一，改后全部符合预期且至少修正一项，最多 1000 组。verdict 只写一行实际用例标识和明确的通过结论。保存完整日志供独立审查，失败、重复或矛盾结论须先核实。
+
+```json
+{
+  "test":"TEST-1","marker":"test_ok","basis":"本次依据","previous":null,
+  "source":{"id":"project","checked":"2026-12-26","sha256":"本次依据"},
+  "practice":"规则摘要","verdict":"test_ok PASS",
+  "cases":[
+    {"id":"valid","expect":"allow","before":"allow","after":"allow"},
+    {"id":"invalid","expect":"block","before":"allow","after":"block"}
+  ]
+}
+```
+
+保存 trial.json 后执行 `python -B scripts/lifecycle.py evolve --input trial.json`。结果 needs_review 表示还需独立审查。若有未解决的相关记录，先闭环并重新生成依据。试验绑定来源和前一笔决定，更新来源或撤回后不能直接复用旧试验。
+
+```json
+{"proposal":{
+  "test":"TEST-1","action":"adopt","previous":null,"basis":"本次依据",
+  "source":{"id":"project","checked":"2026-12-26","sha256":"本次依据"},
+  "practice":{"file":"practice.md","sha256":"规则摘要"},
+  "evaluation":{"file":"eval.json","sha256":"试验摘要"}
+}}
+```
+
+由独立人员核对来源、原始结果、身份、适用范围和回退。批准后将 proposal 内层对象另存为 decision.json，增加 owner 和 reviewer 两个不同的审核标识。将 `{"file":"decision.json","sha256":"决定摘要"}` 追加到根目录 EVOLUTION.json 数组，用版本管理保护旧记录。校验器只能核对声明、链条和文件，不能证明身份、实跑或整份台账未被移除。对需要强制执行的规则另建正式用例与门禁。
+
+反馈关闭、跨项目经验、协作认领和实践采纳或撤回都要核对独立审核标识。使用可辨认的人员或账户名，至少包含文字或数字。联合署名用两侧有空格的 ` + ` 分隔，各成员须互不重复，且不能包含作者。仅单边留空的加号和空成员会被拒绝，邮箱内部的加号保留。比较时统一兼容字符、大小写和多余空格，拒绝控制、零宽、填充和变体选择字符。正常中文和带音标名称可用。不同账号、同形文字或别名仍需人工核实。
+
+采纳后以不含 proposal 的范围文件复查，勿重放首轮草稿。历史 previous 已失效时会报 evolution_chain。重评时重新读取当前 previous、basis 和来源。暂停按 TEST 判断，同一文件其他测试的未决反馈仍需优先处理。
+
+停用时先提交 `{"proposal":{"test":"TEST-1","action":"withdraw","previous":"该测试上一笔决定摘要"}}` 复核，审批后同样追加内层对象及双方标识。保留原始文件。依据包含配置、实现、用例、已声明的辅助输入、目录指令和对应反馈。旧反馈仍引用的用例标识须保留或按原协议补证，禁止删除失败记录。发生复发先登记新的 run_id，再用新证据评估。
+
 ## 多模块规则变化
 
 在同一项目的可信工作副本内，准备 modules.json。例如两个模块共享根规则，另一个独立维护规则。
@@ -169,6 +338,151 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 - 无声明的旧批次默认保持原输出。--require-time-basis 缺批次声明报 time_basis_required，用于其他命令报 time_basis_option。此开关不要求毫秒或非空数据，已声明的空批仍未知。另加 --require-elapsed-ms 才要求观测及精细耗时。
 - 只校验声明一致性，不能识别错标或在未标注的明细中推断计时方式。逐条核对实际回执，合并前保留各来源标注。同一任务两侧 scope 必须一致，跨任务允许不同，工具不会从该文本猜测口径。
 
+### 计量分组与回执对账
+
+已有 study.json 可先执行 `python -B scripts/lifecycle.py metrics --input study.json --require-cohort`。此开关仅用于 metrics，要求批次 cohort 为 kit 或 project。任务与两侧可省略分组，显式声明必须一致。study 始终校验分组，包含失败和缺侧。metrics 默认保留旧行为，不能证明同组或完整性。两个原有时间开关仍各自独立。
+
+**需要独立核查登记和回执时**，把下面的合成示例保存为项目内的 audit.json，运行 `python -B scripts/lifecycle.py reconcile --input audit.json`。预期 status 为 PASS，total_tokens 为 170，paired_saved_tokens 为 30，benefit 为 unknown。只读取指定文件，引用不会被打开。不要把个人信息、会话或凭据放入文件。输入文件留在本地。
+
+<!-- audit-example -->
+```json
+{
+  "register": {
+    "comparison_id": "C1",
+    "source": "synthetic",
+    "cohort": "kit",
+    "usage_owner": "human",
+    "conditions_ref": "R1",
+    "tasks": [
+      {
+        "task": "T0",
+        "order": "AB",
+        "model": "M",
+        "scope": "S",
+        "acceptance": "A"
+      }
+    ]
+  },
+  "outcomes": {
+    "T0": {
+      "before": "U0",
+      "after": "U1"
+    }
+  },
+  "receipts": {
+    "U0": {
+      "task": "T0",
+      "side": "before",
+      "input_tokens": 90,
+      "output_tokens": 10,
+      "cached_input_tokens": 20,
+      "reads": 2,
+      "rework": 0,
+      "passed": true,
+      "acceptance_ref": "A0",
+      "read_plan_ref": "R0"
+    },
+    "U1": {
+      "task": "T0",
+      "side": "after",
+      "input_tokens": 60,
+      "output_tokens": 10,
+      "cached_input_tokens": 20,
+      "reads": 2,
+      "rework": 0,
+      "passed": true,
+      "acceptance_ref": "A1",
+      "read_plan_ref": "R1"
+    }
+  },
+  "clocks": {
+    "human-0": {
+      "usage_ref": "U0",
+      "time_basis": "human",
+      "work": [
+        [
+          "P1",
+          0,
+          40
+        ]
+      ],
+      "pauses": []
+    },
+    "human-1": {
+      "usage_ref": "U1",
+      "time_basis": "human",
+      "work": [
+        [
+          "P1",
+          40,
+          80
+        ]
+      ],
+      "pauses": []
+    }
+  },
+  "batches": [
+    {
+      "comparison_id": "C1",
+      "source": "synthetic",
+      "cohort": "kit",
+      "conditions_ref": "R1",
+      "time_basis": "human",
+      "precision": "ms",
+      "rounding": "ceil",
+      "origin": "O1",
+      "samples": [
+        {
+          "task": "T0",
+          "order": "AB",
+          "before": {
+            "model": "M",
+            "scope": "S",
+            "acceptance": "A",
+            "input_tokens": 90,
+            "output_tokens": 10,
+            "cached_input_tokens": 20,
+            "reads": 2,
+            "rework": 0,
+            "passed": true,
+            "acceptance_ref": "A0",
+            "read_plan_ref": "R0",
+            "usage_ref": "U0",
+            "clock_ref": "human-0",
+            "minutes": 1,
+            "elapsed_ms": 40
+          },
+          "after": {
+            "model": "M",
+            "scope": "S",
+            "acceptance": "A",
+            "input_tokens": 60,
+            "output_tokens": 10,
+            "cached_input_tokens": 20,
+            "reads": 2,
+            "rework": 0,
+            "passed": true,
+            "acceptance_ref": "A1",
+            "read_plan_ref": "R1",
+            "usage_ref": "U1",
+            "clock_ref": "human-1",
+            "minutes": 1,
+            "elapsed_ms": 40
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 以示例为完整字段表。每次只核一项比较，所有对象拒绝未知字段与重复键。匿名编号区分大小写，限 1 至 64 个 ASCII 字母、数字、下划线或连字符，首位为字母或数字。模型、范围及验收用登记代号。事前独立留存条件、授权、选择规则、时间窗口和任务计划，conditions_ref 指向该记录。order 为 AB 或 BA，A 指 before，B 指 after，登记和实际声明应一致。声明的真实性、来源及实际执行顺序仍需人工核实。
+- register.tasks 每项对应 outcomes 一条。用量引用必须独占，失败照录 passed 为 false，单侧未执行时在 outcomes 和所有批次中将该侧设为 null。整项未执行或事前排除用 {"status":"not_run","reason":"R2"} 或 {"status":"excluded","reason":"R3"}，不填样本或回执。计数为 0 至 10^15 的整数，缓存属于输入。receipts 按任务和侧逐项核对，acceptance_ref 与 read_plan_ref 是验收和读计划代号。
+- batches 允许一个 human 或 machine 批次，也允许两者各一个。双批次共享相同登记、样本集合、用量及验收，逐侧使用独立 clock_ref。usage_owner 指定唯一计入用量的批次。time_basis 为 machine 时人员位写 machine。机器时间按观测单列，不推算工时。
+- 毫秒批次使用同一相对零点 origin。work 和 pauses 按人员 P1、P2 等与非负整数毫秒的左闭右开区间列出。同人逐侧合并工作后扣除暂停并集，暂停越界、跨任务或跨侧重复分配须修正后重核。不同人员可以并行。逐侧合计后用 ceil 向上或 floor 向下取整为分钟。没有共同时间原点不能声明已核对重叠。
+- 历史分钟批次用 precision 为 minutes，origin 和 rounding 均为 null，去掉所有 elapsed_ms。每个时钟以 minutes 替换 work、pauses。重叠和毫秒保持未知，不反推精度。
+- total_tokens 包括失败和单侧实际消耗，空批为 null。paired_saved_tokens 仅为成功配对的前减后，负数保留，无配对为 null。顶层 excluded 为事前排除，times 各批次内 excluded 为观测中未能配对成功的任务数。错误返回非零及原因，停止汇总。即使来源为 measured，通过也仅证明内部一致，不能直接据此认定收益。
+
 ### 精细耗时与复读诊断
 
 下例是合成数据。在项目根运行 `python -B scripts/lifecycle.py study --input study.json --require-elapsed-ms`。metrics 只接收双方成功且可比的样本，完整成本使用 study。
@@ -238,3 +552,9 @@ python -B scripts/lifecycle.py dependencies --input deps.json --require-contract
 ```
 
 字段须齐全，拒绝多余字段。名称按小写并将连续的点、下划线和短横线合为一个短横线，规范名唯一。版本仅接受数字点分段及可选 a、b、rc、.post、.dev 数字后缀，不支持范围、epoch 或本地后缀。source 是项目独立维护的来源标识，1 至 128 位 ASCII 字母、数字、点、下划线或短横线，首位字母或数字。来源地址变化须同步更换标识。sha256 为 64 位小写十六进制，许可须在白名单内。changes 为排序后的规范名，首次全量审批，增删和任意条目变化均须审批。扫描回执始终绑定当前原件摘要。SBOM 包含摘要，省略来源。工具不下载依赖，不验证实体制品或扫描器的真实性。原 npm 输入默认保留。
+
+## 阶段回执和历史清单
+
+build、release、deploy、accept、operate 的事件可以省略 purpose 和 result。显式值必须分别是 completed、PASS，空值无效。stage_receipt 会阻断状态、带事件的追溯、发布检查和审批草稿。请将计划与失败证据留档，勿改写原件。风险、事故、纠正、退役仍按各自规则处理。
+
+npm 与 Python 的 previous 必须来自独立可信历史文件，不能与 lock 指向同一文件或硬链接。相同内容的独立文件允许比较，工具无法证明其历史来源。

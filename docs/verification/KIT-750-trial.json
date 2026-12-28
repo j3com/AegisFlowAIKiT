@@ -1,0 +1,26 @@
+{
+  "task": "KIT-750",
+  "files": [
+    "templates/deploy/acceptance.py"
+  ],
+  "limit": 30,
+  "proposal": {
+    "test": "TEST-108",
+    "basis": "0da6dd28a11f75f3aa4c40f5ee738e5eef95ea6d850a82830d87231be40a4bae",
+    "source": {
+      "id": "harness",
+      "checked": "2026-12-26",
+      "sha256": "20c9aa541850f96abf5db354ded9e1dee16fb40c3043f9bd498ee862a626284e"
+    },
+    "previous": null,
+    "action": "adopt",
+    "practice": {
+      "file": "docs/verification/KIT-750-practice.md",
+      "sha256": "74a421e87ae813792dc5decff0b815f7e07d3b991ea8eeb8322edb2377bdb625"
+    },
+    "evaluation": {
+      "file": "docs/verification/KIT-750-eval.json",
+      "sha256": "1cfdb8b4dc1b700567cc7ecbbd1db5f6586be1fa0395abc0773a123b215af796"
+    }
+  }
+}

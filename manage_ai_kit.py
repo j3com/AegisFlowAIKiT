@@ -5,6 +5,8 @@ from common.git_ops import git
 
 
 def main(args):
+    if args.require_evolution and not args.registration:
+        raise ValueError("--require-evolution 只能用于 --registration")
     if args.registration:
         from common.registration import registration
         return registration(args)
@@ -47,6 +49,7 @@ def main(args):
 
 if __name__ == "__main__":
     parser = options("按清单维护已安装的 AI Kit", "project")
+    parser.add_argument("--require-evolution", action="store_true", help="登记检查同时核对项目改进及技术来源脚本")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--registration", action="store_true", help="只读核对项目登记与关键门禁模板")
     group.add_argument("--skills", action="store_true")

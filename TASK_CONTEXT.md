@@ -148,6 +148,33 @@
 
 - [x] KIT-741B 完成双平台托管验证，KIT-741C 完成[源码发布](docs/verification/BASELINE-7.4.1.md)及归档准备。正式提交为 563970b。
 
+- [x] KIT-741D 已核对正式归档 971682b。KIT-741E 已确认本地修订范围。
+- [x] KIT-742 [新增专项](docs/verification/KIT-742-after.md)覆盖阶段、签收、测试统计及 npm 历史文件。[独立复核](docs/verification/KIT-742-review.md)与临时迁移恢复通过，未新增依赖或持久变量。
+
+- [x] KIT-742B 本地复核完成。保留原候选 847fa49，托管未授权。
+- [x] KIT-750 新增[项目改进和技术评估](docs/archive/KIT-750.md)。修订误判，完成[新增专项](docs/verification/KIT-750-after.md)及[技术审查](docs/verification/KIT-750-review.md)。无新增依赖或持久变量。
+
+- [x] KIT-750A 完成[项目建议盲测](docs/archive/KIT-750A.md)、反馈复测及独立审查。首次试验已入账，复查请用 scope。无新增依赖或持久变量。
+
+- [x] KIT-750B 完成[项目复核及显式登记](docs/tasks/KIT-750B.md)，正常项目与冲突副本恢复通过。无新依赖或持久变量。
+
+- [x] KIT-750C 本地核对原累计候选 8c46246，复算历史试验和交接。保持仅本地，新增反例见[对照](docs/verification/KIT-750-effective-before.md)。
+
+- [x] KIT-750D 已按[任务卡](docs/tasks/KIT-750D.md)修订建议，[独立复核](docs/verification/KIT-750-effective-review.md)后关闭四项反馈。候选整体回归和自身实践复算另行核对。
+
+- [x] KIT-750E [本地策略实践](docs/verification/KIT-750-policy-review.md)首次采纳。非归档 349 项、工具 81 项，18 份副本恢复，18 组建议复算通过。
+
+- [x] KIT-750F 审核标识及辅助输入已核对。356 项非归档、81 项工具、25 份恢复通过。[后继决定](docs/verification/KIT-750-policy2-review.md)已追加。无新增依赖或持久变量。
+
+- [x] KIT-750G [跨任务来源复核](docs/tasks/KIT-750G.md)完成，后继实践已追加。360 项回归、81 项工具、29 份恢复通过。无新增依赖或持久变量。
+
+- [x] KIT-750H [账本复审](docs/verification/KIT-750-ledger-review.md)完成。自引用阻止采纳，保留原件及撤回。
+- [x] KIT-750I [跨任务风险复审](docs/verification/KIT-750-scope-review.md)完成。按目标和相邻实现核对风险，缺少任务索引不给出依据。
+- [x] KIT-750J [来源回执复审](docs/verification/KIT-750-bound-review.md)和[后继实践](docs/verification/KIT-750-policy4-review.md)完成。保留四笔决定，新增一笔。39 份临时副本恢复，六类生成项目各完成 27 步复验。
+- [x] KIT-750K [当前提交复算](docs/verification/KIT-750-current-review.md)经修订后通过独立复审。3bc219c 的 103 组对照无偏差，新增 18 项工具专项通过。见[本轮归档](docs/archive/KIT-750HIJK.md)。没有新增依赖或持久变量。
+
+- [x] KIT-750N [本地验证和复审](docs/archive/KIT-750N.md)通过。新计量选项兼容旧输入，保留失败成本及手改。未增加依赖或持久变量。缺少真实样本，收益未知。
+
 ## 唯一下一步
 
-- [ ] KIT-741D 归档合入后按[步骤](docs/archive/KIT-741-archive.md)复核正式清单、项目内历史和维护追溯。
+- [ ] KIT-750O 按[任务卡](docs/tasks/KIT-750O.md)核对累计候选、完整变更和托管边界。当前仅本地，未授权托管、外部访问、实测模型、发布、全局切换或业务项目试点。
