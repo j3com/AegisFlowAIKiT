@@ -95,7 +95,7 @@ class ReplayTests(unittest.TestCase):
 
     def test_approval_is_bound_to_matching_evaluation(self):
         with tempfile.TemporaryDirectory() as folder:
-            root = Path(folder)
+            root = Path(folder).resolve(strict=True)
             def put(name, obj):
                 data = json.dumps(obj).encode()
                 (root/name).write_bytes(data)
@@ -150,6 +150,15 @@ class ReplayTests(unittest.TestCase):
                     self.assertEqual(proc.returncode, 1)
                     self.assertEqual(proc.stderr, b"")
                     self.assertEqual(json.loads(proc.stdout), dict(status="FAIL", reason="dirty_source"))
+
+    def test_current_policy_directory(self):
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home).resolve(strict=True)
+            (root / "nested").mkdir()
+            with patch.object(tempfile, "TemporaryDirectory") as temp:
+                temp.return_value.__enter__.return_value = str(root / "nested" / "..")
+                answers = guard.observe_current()
+            self.assertEqual(answers, {key: step for key, _, _, step in policy.CASES})
 
     def test_known_policy_errors_count_on_the_wrong_case(self):
         real = evolution.evolve

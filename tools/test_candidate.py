@@ -37,6 +37,22 @@ class TraceTests(unittest.TestCase):
         from replay_policy import replay
         self.assertEqual(replay(), dict(pairs=18, false_allow=9, false_block=0, remaining=0))
 
+    def test_policy_worker_directory(self):
+        from unittest.mock import patch
+        import replay_policy as policy
+
+        # A noncanonical spelling also exercises this on volumes without 8.3 aliases.
+        with tempfile.TemporaryDirectory() as home:
+            root = Path(home).resolve(strict=True)
+            (root / "nested").mkdir()
+            with patch.object(tempfile, "TemporaryDirectory") as temp, \
+                    patch.object(subprocess, "run", wraps=subprocess.run) as invoke:
+                temp.return_value.__enter__.return_value = str(root / "nested" / "..")
+                actual = policy.run(policy.AFTER)
+            self.assertEqual(actual, {key: step for key, _, _, step in policy.CASES})
+            self.assertEqual(Path(invoke.call_args.kwargs["cwd"]), root)
+            self.assertEqual(Path(invoke.call_args.kwargs["env"]["CODEX_HOME"]), root)
+
     def test_policy_outcomes(self):
         from unittest.mock import patch
         import replay_policy as trial

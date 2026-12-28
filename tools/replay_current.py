@@ -53,8 +53,9 @@ def observe_current():
              "evolution_policy", "missing_or_large_file"}
     answers = {}
     with tempfile.TemporaryDirectory(prefix="kit-policy-current-") as directory:
+        root = Path(directory).resolve(strict=True)
         for key, example, override, _ in policy.CASES:
-            case = Path(directory) / key
+            case = root / key
             policy.fixture(case, lc.HEADER, example, override)
             before = policy.snapshot(case)
             try:

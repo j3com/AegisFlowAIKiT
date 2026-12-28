@@ -133,13 +133,16 @@ print(json.dumps(observe(Path.cwd() / "projects", evolve, HEADER)))
 
 def run(commit):
     with tempfile.TemporaryDirectory(prefix="kit750-policy-") as directory:
+        # A Windows TEMP value can use an 8.3 alias. Give the worker the same
+        # canonical root the lifecycle checker uses for its child paths.
+        root = Path(directory).resolve(strict=True)
         for name in MODULES:
-            path = Path(directory) / "templates" / name
+            path = root / "templates" / name
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_bytes(blob(commit, "templates/" + name))
         result = subprocess.run(
             [sys.executable, "-I", "-B", "-X", "utf8", "-c", WORKER, str(ROOT / "tools")],
-            cwd=directory, env=dict(os.environ, CODEX_HOME=directory), timeout=60, check=True,
+            cwd=root, env=dict(os.environ, CODEX_HOME=str(root)), timeout=60, check=True,
             encoding="utf-8", capture_output=True)
         return json.loads(result.stdout)
 
