@@ -338,6 +338,151 @@ scope 固定起点、工具、权限与计时口径。before 为完整读取，a
 - 无声明的旧批次默认保持原输出。--require-time-basis 缺批次声明报 time_basis_required，用于其他命令报 time_basis_option。此开关不要求毫秒或非空数据，已声明的空批仍未知。另加 --require-elapsed-ms 才要求观测及精细耗时。
 - 只校验声明一致性，不能识别错标或在未标注的明细中推断计时方式。逐条核对实际回执，合并前保留各来源标注。同一任务两侧 scope 必须一致，跨任务允许不同，工具不会从该文本猜测口径。
 
+### 计量分组与回执对账
+
+已有 study.json 可先执行 `python -B scripts/lifecycle.py metrics --input study.json --require-cohort`。此开关仅用于 metrics，要求批次 cohort 为 kit 或 project。任务与两侧可省略分组，显式声明必须一致。study 始终校验分组，包含失败和缺侧。metrics 默认保留旧行为，不能证明同组或完整性。两个原有时间开关仍各自独立。
+
+**需要独立核查登记和回执时**，把下面的合成示例保存为项目内的 audit.json，运行 `python -B scripts/lifecycle.py reconcile --input audit.json`。预期 status 为 PASS，total_tokens 为 170，paired_saved_tokens 为 30，benefit 为 unknown。只读取指定文件，引用不会被打开。不要把个人信息、会话或凭据放入文件。输入文件留在本地。
+
+<!-- audit-example -->
+```json
+{
+  "register": {
+    "comparison_id": "C1",
+    "source": "synthetic",
+    "cohort": "kit",
+    "usage_owner": "human",
+    "conditions_ref": "R1",
+    "tasks": [
+      {
+        "task": "T0",
+        "order": "AB",
+        "model": "M",
+        "scope": "S",
+        "acceptance": "A"
+      }
+    ]
+  },
+  "outcomes": {
+    "T0": {
+      "before": "U0",
+      "after": "U1"
+    }
+  },
+  "receipts": {
+    "U0": {
+      "task": "T0",
+      "side": "before",
+      "input_tokens": 90,
+      "output_tokens": 10,
+      "cached_input_tokens": 20,
+      "reads": 2,
+      "rework": 0,
+      "passed": true,
+      "acceptance_ref": "A0",
+      "read_plan_ref": "R0"
+    },
+    "U1": {
+      "task": "T0",
+      "side": "after",
+      "input_tokens": 60,
+      "output_tokens": 10,
+      "cached_input_tokens": 20,
+      "reads": 2,
+      "rework": 0,
+      "passed": true,
+      "acceptance_ref": "A1",
+      "read_plan_ref": "R1"
+    }
+  },
+  "clocks": {
+    "human-0": {
+      "usage_ref": "U0",
+      "time_basis": "human",
+      "work": [
+        [
+          "P1",
+          0,
+          40
+        ]
+      ],
+      "pauses": []
+    },
+    "human-1": {
+      "usage_ref": "U1",
+      "time_basis": "human",
+      "work": [
+        [
+          "P1",
+          40,
+          80
+        ]
+      ],
+      "pauses": []
+    }
+  },
+  "batches": [
+    {
+      "comparison_id": "C1",
+      "source": "synthetic",
+      "cohort": "kit",
+      "conditions_ref": "R1",
+      "time_basis": "human",
+      "precision": "ms",
+      "rounding": "ceil",
+      "origin": "O1",
+      "samples": [
+        {
+          "task": "T0",
+          "order": "AB",
+          "before": {
+            "model": "M",
+            "scope": "S",
+            "acceptance": "A",
+            "input_tokens": 90,
+            "output_tokens": 10,
+            "cached_input_tokens": 20,
+            "reads": 2,
+            "rework": 0,
+            "passed": true,
+            "acceptance_ref": "A0",
+            "read_plan_ref": "R0",
+            "usage_ref": "U0",
+            "clock_ref": "human-0",
+            "minutes": 1,
+            "elapsed_ms": 40
+          },
+          "after": {
+            "model": "M",
+            "scope": "S",
+            "acceptance": "A",
+            "input_tokens": 60,
+            "output_tokens": 10,
+            "cached_input_tokens": 20,
+            "reads": 2,
+            "rework": 0,
+            "passed": true,
+            "acceptance_ref": "A1",
+            "read_plan_ref": "R1",
+            "usage_ref": "U1",
+            "clock_ref": "human-1",
+            "minutes": 1,
+            "elapsed_ms": 40
+          }
+        }
+      ]
+    }
+  ]
+}
+```
+
+- 以示例为完整字段表。每次只核一项比较，所有对象拒绝未知字段与重复键。匿名编号区分大小写，限 1 至 64 个 ASCII 字母、数字、下划线或连字符，首位为字母或数字。模型、范围及验收用登记代号。事前独立留存条件、授权、选择规则、时间窗口和任务计划，conditions_ref 指向该记录。order 为 AB 或 BA，A 指 before，B 指 after，登记和实际声明应一致。声明的真实性、来源及实际执行顺序仍需人工核实。
+- register.tasks 每项对应 outcomes 一条。用量引用必须独占，失败照录 passed 为 false，单侧未执行时在 outcomes 和所有批次中将该侧设为 null。整项未执行或事前排除用 {"status":"not_run","reason":"R2"} 或 {"status":"excluded","reason":"R3"}，不填样本或回执。计数为 0 至 10^15 的整数，缓存属于输入。receipts 按任务和侧逐项核对，acceptance_ref 与 read_plan_ref 是验收和读计划代号。
+- batches 允许一个 human 或 machine 批次，也允许两者各一个。双批次共享相同登记、样本集合、用量及验收，逐侧使用独立 clock_ref。usage_owner 指定唯一计入用量的批次。time_basis 为 machine 时人员位写 machine。机器时间按观测单列，不推算工时。
+- 毫秒批次使用同一相对零点 origin。work 和 pauses 按人员 P1、P2 等与非负整数毫秒的左闭右开区间列出。同人逐侧合并工作后扣除暂停并集，暂停越界、跨任务或跨侧重复分配须修正后重核。不同人员可以并行。逐侧合计后用 ceil 向上或 floor 向下取整为分钟。没有共同时间原点不能声明已核对重叠。
+- 历史分钟批次用 precision 为 minutes，origin 和 rounding 均为 null，去掉所有 elapsed_ms。每个时钟以 minutes 替换 work、pauses。重叠和毫秒保持未知，不反推精度。
+- total_tokens 包括失败和单侧实际消耗，空批为 null。paired_saved_tokens 仅为成功配对的前减后，负数保留，无配对为 null。顶层 excluded 为事前排除，times 各批次内 excluded 为观测中未能配对成功的任务数。错误返回非零及原因，停止汇总。即使来源为 measured，通过也仅证明内部一致，不能直接据此认定收益。
+
 ### 精细耗时与复读诊断
 
 下例是合成数据。在项目根运行 `python -B scripts/lifecycle.py study --input study.json --require-elapsed-ms`。metrics 只接收双方成功且可比的样本，完整成本使用 study。

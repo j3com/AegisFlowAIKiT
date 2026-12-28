@@ -275,7 +275,7 @@ class Distribution(unittest.TestCase):
             pub.run(self.root, "publish")
 
     def test_evolution_routes_required(self):
-        self.check_omissions(range(100, 145))
+        self.check_omissions(range(100, 152))
 
     def test_evidence_routes_required(self):
         self.check_omissions(range(93, 100))

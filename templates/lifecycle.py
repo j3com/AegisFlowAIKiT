@@ -439,12 +439,23 @@ def add_seconds(counts):
         counts["elapsed_seconds"] = counts["elapsed_ms"] / 1000
 
 
-def metrics(data, *, require_elapsed=False, require_time_basis=False):
+def check_cohort(data):
+    cohort = data.get("cohort")
+    need(cohort in ("kit", "project"), "study_scope")
+    for row in data["samples"]:
+        for item in (row, row["before"], row["after"]):
+            if item is not None:
+                need(item.get("cohort", cohort) == cohort, "study_scope")
+
+
+def metrics(data, *, require_elapsed=False, require_time_basis=False, require_cohort=False):
     """Paired measurements only. No tokenizer guesses or timing extrapolation."""
     samples = data["samples"]
     source = data.get("source", "unspecified")
     need(source in ("unspecified", "synthetic", "measured"), "sample_source")
     need(isinstance(samples, list), "sample_format")
+    if require_cohort:
+        check_cohort(data)
     basis = time_basis(data, require_time_basis)
     timed = timed_batch(samples, require_elapsed)
     if not samples:
@@ -490,8 +501,9 @@ def study(data, *, require_elapsed=False, require_time_basis=False):
     """Report all observed work separately from comparable successful pairs."""
     from statistics import median
     cohort, source, samples = data["cohort"], data["source"], data["samples"]
-    need(cohort in ("kit", "project") and source in ("measured", "synthetic"), "study_scope")
+    need(source in ("synthetic", "measured"), "study_scope")
     need(isinstance(samples, list), "sample_format")
+    check_cohort(data)
     basis = time_basis(data, require_time_basis)
     sides = ("before", "after")
     keys = ("input_tokens", "output_tokens", "minutes", "reads", "cached_input_tokens", "rework")
@@ -509,7 +521,7 @@ def study(data, *, require_elapsed=False, require_time_basis=False):
         need(present, "empty_sample")
         baseline = sample[present[0]]
         for obj in [sample] + [sample[k] for k in present]:
-            need(obj.get("cohort", cohort) == cohort and obj.get("source", source) == source, "study_scope")
+            need(obj.get("source", source) == source, "study_scope")
             need(metrics_task(obj.get("task", task)) == task, "sample_tasks")
         for side in present:
             point = sample[side]
@@ -525,7 +537,7 @@ def study(data, *, require_elapsed=False, require_time_basis=False):
             unpaired += 1
         elif all(sample[k]["passed"] for k in sides):
             pairs.append(sample)
-            deltas.append(metrics(dict(source=source, samples=[sample], **basis))["saved"])
+            deltas.append(metrics(dict(cohort=cohort, source=source, samples=[sample], **basis), require_cohort=True)["saved"])
     for counts in observed.values():
         add_seconds(counts)
     middle = None
@@ -534,9 +546,195 @@ def study(data, *, require_elapsed=False, require_time_basis=False):
         add_seconds(middle)
     return dict(cohort=cohort, source=source if samples else "unknown", included=len(pairs),
                 excluded=len(samples)-len(pairs), unpaired=unpaired, failed=failed, observed=observed,
-                paired=metrics(dict(source=source, samples=pairs, **basis)), median_saved=middle, **basis,
+                paired=metrics(dict(cohort=cohort, source=source, samples=pairs, **basis), require_cohort=True), median_saved=middle, **basis,
                 benefit="unknown" if source != "measured" or not pairs or len(pairs) != len(samples)
                 else "review_required")
+
+
+AUDIT_SIDES = ("before", "after")
+AUDIT_CONDITIONS = ("model", "scope", "acceptance")
+AUDIT_USAGE = ("input_tokens", "output_tokens", "cached_input_tokens", "reads", "rework",
+               "passed", "acceptance_ref", "read_plan_ref")
+
+
+def audit_fields(row, fields):
+    need(isinstance(row, dict) and set(row) == set(fields), "audit_fields")
+
+
+def audit_id(value):
+    need(isinstance(value, str) and re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9_-]{0,63}", value), "audit_id")
+    return value
+
+
+def audit_plan(register, outcomes, receipts):
+    audit_fields(register, ("comparison_id", "cohort", "source", "conditions_ref", "usage_owner", "tasks"))
+    audit_id(register["comparison_id"])
+    audit_id(register["conditions_ref"])
+    need(register["cohort"] in ("kit", "project") and register["source"] in ("synthetic", "measured"),
+         "audit_scope")
+    need(isinstance(register["tasks"], list) and isinstance(outcomes, dict)
+         and isinstance(receipts, dict), "audit_plan")
+    counts = dict(not_run=0, excluded=0)
+    tasks, observed, used = set(), {}, set()
+    for spec in register["tasks"]:
+        audit_fields(spec, ("task", "order", *AUDIT_CONDITIONS))
+        task = audit_id(spec["task"])
+        need(task not in tasks and task in outcomes and spec["order"] in ("AB", "BA"), "audit_plan")
+        tasks.add(task)
+        for key in AUDIT_CONDITIONS:
+            audit_id(spec[key])
+        row = outcomes[task]
+        need(isinstance(row, dict), "audit_outcome")
+        if "status" in row:
+            audit_fields(row, ("status", "reason"))
+            need(row["status"] in counts, "audit_outcome")
+            audit_id(row["reason"])
+            counts[row["status"]] += 1
+            continue
+        audit_fields(row, AUDIT_SIDES)
+        need(any(row[s] is not None for s in AUDIT_SIDES), "audit_absent")
+        observed[task] = spec
+        for side in AUDIT_SIDES:
+            if row[side] is None:
+                continue
+            uid = audit_id(row[side])
+            need(uid in receipts and uid not in used, "audit_usage")
+            used.add(uid)
+            receipt = receipts[uid]
+            audit_fields(receipt, ("task", "side", *AUDIT_USAGE))
+            need((receipt["task"], receipt["side"]) == (task, side), "audit_binding")
+            need(type(receipt["passed"]) is bool and all(
+                type(receipt[k]) is int and 0 <= receipt[k] <= 10**15
+                for k in ("input_tokens", "output_tokens", "cached_input_tokens", "reads", "rework")),
+                "audit_counter")
+            audit_id(receipt["acceptance_ref"])
+            audit_id(receipt["read_plan_ref"])
+    need(tasks == outcomes.keys() and used == receipts.keys(), "audit_population")
+    return observed, counts
+
+
+def audit_work(clock, basis):
+    # Each worker's net time is the union of work minus the union of pauses.
+    from collections import defaultdict
+    events = defaultdict(lambda: defaultdict(lambda: [0, 0]))
+    for kind, field in enumerate(("work", "pauses")):
+        need(isinstance(clock[field], list), "audit_interval")
+        for span in clock[field]:
+            need(isinstance(span, list) and len(span) == 3, "audit_interval")
+            worker, start, end = span
+            need(worker == "machine" if basis == "machine" else
+                 isinstance(worker, str) and re.fullmatch(r"P[1-9][0-9]{0,15}", worker), "audit_worker")
+            need(type(start) is type(end) is int and 0 <= start < end <= 10**15, "audit_interval")
+            events[worker][start][kind] += 1
+            events[worker][end][kind] -= 1
+    need(clock["work"], "audit_interval")
+    for worker, changes in events.items():
+        working = paused = last = 0
+        for t, (dw, dp) in sorted(changes.items()):
+            need(not paused or working, "audit_pause")
+            if working and not paused:
+                yield worker, last, t
+            working += dw
+            paused += dp
+            last = t
+
+
+def audit_clock(batch, point, clock, windows):
+    basis = batch["time_basis"]
+    common = ("usage_ref", "time_basis")
+    timed = batch["precision"] == "ms"
+    audit_fields(clock, (*common, "work", "pauses") if timed else (*common, "minutes"))
+    need(clock["time_basis"] == basis and clock["usage_ref"] == point["usage_ref"], "audit_clock")
+    if timed:
+        elapsed = 0
+        for worker, a, b in audit_work(clock, basis):
+            elapsed += b - a
+            if basis == "human":
+                windows.setdefault(worker, []).append((a, b))
+        need(type(point["elapsed_ms"]) is int and point["elapsed_ms"] == elapsed, "audit_elapsed")
+        minutes = (elapsed + (59999 if batch["rounding"] == "ceil" else 0)) // 60000
+    else:
+        minutes = clock["minutes"]
+    need(type(minutes) is type(point["minutes"]) is int and 0 <= minutes <= 10**15
+         and point["minutes"] == minutes, "audit_minutes")
+
+
+def audit_batch(batch, data, observed, used_clocks):
+    audit_fields(batch, ("comparison_id", "conditions_ref", "cohort", "source", "time_basis", "precision",
+                         "rounding", "origin", "samples"))
+    need(all(batch[k] == data["register"][k] for k in ("comparison_id", "conditions_ref", "cohort", "source")), "audit_scope")
+    timed = batch["precision"] == "ms"
+    if timed:
+        audit_id(batch["origin"])
+        need(batch["rounding"] in ("floor", "ceil"), "audit_rounding")
+    else:
+        need(batch["precision"] == "minutes" and batch["rounding"] is None
+             and batch["origin"] is None, "audit_precision")
+    windows, seen = {}, set()
+    fields = (*AUDIT_CONDITIONS, *AUDIT_USAGE, "usage_ref", "clock_ref", "minutes")
+    need(isinstance(batch["samples"], list), "audit_samples")
+    for row in batch["samples"]:
+        audit_fields(row, ("task", "order", *AUDIT_SIDES))
+        task = audit_id(row["task"])
+        need(task in observed and task not in seen, "audit_tasks")
+        seen.add(task)
+        need(row["order"] == observed[task]["order"], "audit_order")
+        for side in AUDIT_SIDES:
+            uid, point = data["outcomes"][task][side], row[side]
+            if uid is None:
+                need(point is None, "audit_absent")
+                continue
+            audit_fields(point, (*fields, "elapsed_ms") if timed else fields)
+            need(point["usage_ref"] == uid and all(point[k] == observed[task][k]
+                 for k in AUDIT_CONDITIONS), "audit_comparison")
+            receipt = data["receipts"][uid]
+            need(all(type(point[k]) is type(receipt[k]) and point[k] == receipt[k]
+                     for k in AUDIT_USAGE), "audit_receipt")
+            cid = audit_id(point["clock_ref"])
+            need(cid not in used_clocks and cid in data["clocks"], "audit_clock")
+            used_clocks.add(cid)
+            audit_clock(batch, point, data["clocks"][cid], windows)
+    need(seen == observed.keys(), "audit_tasks")
+    for spans in windows.values():
+        spans.sort()
+        need(all(b <= c for (_, b), (c, _) in zip(spans, spans[1:])), "audit_overlap")
+
+
+def reconcile(data):
+    """Check one comparison bundle without opening evidence references or emitting identifiers."""
+    audit_fields(data, ("register", "outcomes", "receipts", "clocks", "batches"))
+    register, batches = data["register"], data["batches"]
+    observed, counts = audit_plan(register, data["outcomes"], data["receipts"])
+    need(isinstance(data["clocks"], dict) and isinstance(batches, list) and 1 <= len(batches) <= 2,
+         "audit_batches")
+    seen, clocks = set(), set()
+    for batch in batches:
+        need(isinstance(batch, dict) and batch.get("time_basis") in ("human", "machine")
+             and batch["time_basis"] not in seen, "audit_basis")
+        seen.add(batch["time_basis"])
+        audit_batch(batch, data, observed, clocks)
+    owner = register["usage_owner"]
+    need(owner in seen and clocks == data["clocks"].keys(), "audit_population")
+    times = {}
+    for batch in batches:
+        result = study(batch, require_time_basis=True)
+        basis = batch["time_basis"]
+        observed_cost = result["observed"]
+        if basis == owner:
+            total = sum(observed_cost[s]["total_tokens"] for s in AUDIT_SIDES) if observed else None
+            saved = result["paired"]["saved"]
+        times[basis] = dict(included=result["included"], excluded=result["excluded"],
+                            failed=result["failed"], unpaired=result["unpaired"],
+                            overlap="checked" if basis == "human" and observed and
+                            batch["precision"] == "ms" else "unknown")
+        for side in AUDIT_SIDES:
+            cost = observed_cost[side]
+            times[basis][side+"_minutes"] = cost["minutes"] if cost["points"] else None
+            times[basis][side+"_ms"] = cost.get("elapsed_ms") if cost["points"] else None
+    return dict(status="PASS", source=register["source"], benefit="unknown", usage_owner=owner,
+                registered=len(register["tasks"]), unique_receipts=len(data["receipts"]),
+                total_tokens=total, paired_saved_tokens=saved["total_tokens"] if saved else None,
+                times=times, **counts)
 
 
 READ_PLAN_BUDGET = 1200
@@ -739,10 +937,11 @@ def select_tests(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief status evolve propose metrics study read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief status evolve propose metrics study reconcile read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input")
     parser.add_argument("--release")
+    parser.add_argument("--require-cohort", action="store_true", help="metrics: require kit/project group")
     parser.add_argument("--require-time-basis", action="store_true",
                         help="metrics/study: require time_basis (machine or human) on the batch")
     parser.add_argument("--require-elapsed-ms", action="store_true",
@@ -760,6 +959,7 @@ def main():
     args = parser.parse_args()
     root = args.root.resolve()
     cmd = args.command
+    need(not args.require_cohort or cmd == "metrics", "cohort_option")
     need(not args.require_time_basis or cmd in ("metrics", "study"), "time_basis_option")
     need(not args.require_elapsed_ms or cmd in ("metrics", "study"), "elapsed_option")
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
@@ -776,6 +976,7 @@ def main():
             import evolution
         need(getattr(evolution, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
         return evolution.evolve(root, load(root, args.input) if args.input is not None else {})
+    need(cmd != "reconcile" or args.input is not None, "audit_input")
     if args.input is None:
         args.input = "LIFECYCLE.json"
     if cmd == "import-trace":
@@ -786,10 +987,14 @@ def main():
         return propose(root, load(root, args.input))
     if cmd == "exchange":
         return exchange(root, load(root, args.input))
+    if cmd == "reconcile":
+        return reconcile(load(root, args.input))
     if cmd in ("metrics", "study"):
-        measure = metrics if cmd == "metrics" else study
-        return measure(load(root, args.input), require_elapsed=args.require_elapsed_ms,
-                       require_time_basis=args.require_time_basis)
+        timing = dict(require_elapsed=args.require_elapsed_ms, require_time_basis=args.require_time_basis)
+        data = load(root, args.input)
+        if cmd == "metrics":
+            return metrics(data, require_cohort=args.require_cohort, **timing)
+        return study(data, **timing)
     if cmd == "read-plan":
         budget = READ_PLAN_BUDGET if args.budget is None else args.budget
         return read_plan(root, load(root, args.input), budget)

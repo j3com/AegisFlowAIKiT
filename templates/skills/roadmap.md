@@ -20,3 +20,5 @@ v7.3.2 起，先核对严格交接和 status。read-plan 自动保留当前索�
 v7.4 起，短任务在所有已执行点记录 elapsed_ms，保留 minutes，用 study --require-elapsed-ms 核对失败和单侧成本。配对差与全部观测分开。read-plan 看 reason 和 deferred_files、deferred_chars，字符差不作 Token 收益。不得为复用而省略必读、虚报同会话或降低风险。
 
 v7.4.1 起，将机器耗时和人员工时分批。按回执核对每项计时窗口，批次 time_basis 取 machine 或 human。metrics 和 study 用 --require-time-basis，精细计时另加 --require-elapsed-ms。声明冲突或旧工具不识别开关时停止。失败、单侧成本与成功配对分开，共用回执勿重复计入 Token。
+
+v7.5 起，需同组证明时用 metrics --require-cohort。按 LIFECYCLE.md 独立保留事前登记，使用 reconcile --input audit.json 核对用量、失败、缺侧及工时。回执冲突先停止，未验证的实际收益保持未知。

@@ -150,3 +150,10 @@
 |7.5.0|REQ-142|KIT-750J|verified|登记与临时证据均能暂停采纳与复用，保留撤回和原期限|templates/evolution.py|TEST-142|tests/test_evolution.py#test_report_conflicts|
 |7.5.0|REQ-143|KIT-750J|verified|核对登记文件、原始摘要、来源、字段与日期，失效停止|templates/evolution.py|TEST-143|tests/test_evolution.py#test_report_binding|
 |7.5.0|REQ-144|KIT-750J|verified|生成项目可用本地回执重复核对，保留项目自管原件|templates/evolution.py|TEST-144|tests/test_evolution.py#test_installed_reports|
+|7.5.0|REQ-145|KIT-750N|verified|严格分组校验批次、任务与两侧，保留无组旧输入及计时选项|templates/lifecycle.py|TEST-145|tests/test_measurement.py#test_strict_cohort|
+|7.5.0|REQ-146|KIT-750N|verified|study 传递分组并覆盖失败及缺侧|templates/lifecycle.py|TEST-146|tests/test_measurement.py#test_study_cohort|
+|7.5.0|REQ-147|KIT-750N|verified|按登记逐侧核对用量和凭据，人机两批只计一次|templates/lifecycle.py|TEST-147|tests/test_measurement.py#test_audit_receipts|
+|7.5.0|REQ-148|KIT-750N|verified|单批保留失败成本、缺侧及未运行原因，空批无收益|templates/lifecycle.py|TEST-148|tests/test_measurement.py#test_audit_partition|
+|7.5.0|REQ-149|KIT-750N|verified|同人扣除暂停并集，检查跨任务跨侧重叠与人员并行|templates/lifecycle.py|TEST-149|tests/test_measurement.py#test_audit_windows|
+|7.5.0|REQ-150|KIT-750N|verified|逐侧合计后取整，保留旧分钟精度与未知状态|templates/lifecycle.py|TEST-150|tests/test_measurement.py#test_audit_precision|
+|7.5.0|REQ-151|KIT-750N|verified|生成项目离线执行只读对账，拒绝无效选项和重复键|templates/lifecycle.py|TEST-151|tests/test_measurement.py#test_audit_cli|
