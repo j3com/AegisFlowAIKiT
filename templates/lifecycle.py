@@ -976,6 +976,7 @@ def main():
             import evolution
         need(getattr(evolution, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
         return evolution.evolve(root, load(root, args.input) if args.input is not None else {})
+    need(cmd != "reconcile" or args.budget is None, "budget_option")
     need(cmd != "reconcile" or args.input is not None, "audit_input")
     if args.input is None:
         args.input = "LIFECYCLE.json"

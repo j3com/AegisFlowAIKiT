@@ -225,6 +225,8 @@ class Measurement(unittest.TestCase):
         batch = data["batches"][0]
         run(json.dumps(batch).encode(), "metrics", "--require-cohort", "--require-time-basis",
             "--require-elapsed-ms")
+        for value in ("-1", "1200"):
+            self.assertEqual(run(raw, "reconcile", "--budget", value, status=1)["reason"], "budget_option")
         run(raw, "reconcile", "--require-cohort", status=1)
         run(raw, "reconcile", "--require-time-basis", status=1)
         del batch["cohort"]
