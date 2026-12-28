@@ -4,14 +4,14 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.5.0 本地累计候选
+## v7.5.0 维护源码
 
-<!-- handoff-phase: candidate -->
+<!-- handoff-phase: source -->
 <!-- project-version: 7.5.0 -->
 
 [KIT-750N](docs/archive/KIT-750N.md) 沿用 lifecycle.py 安装与登记。计量默认兼容，严格分组需显式选择。对账只读输入并按逐侧引用核对，实际收益仍待证。已独立复核并保留历史实践，累计范围仍需重评。无新依赖或持久变量。
 
-[项目改进与来源评估](docs/archive/KIT-750.md)新增只读建议、前沿技术入口和可撤回的项目实践。已在套件自身验证签收计数修订。见[使用与迁移](README_AI_KIT.md#v750-项目改进迁移)。仅限本地，正式 v7.4.1 未变。无新增依赖或持久变量。交付门禁、实际收益和现场验收单独核实。
+[项目改进与来源评估](docs/archive/KIT-750.md)新增只读建议、前沿技术入口和可撤回的项目实践。已在套件自身验证签收计数修订。见[使用与迁移](README_AI_KIT.md#v750-项目改进迁移)。[PR #36 正式发布](docs/verification/BASELINE-7.5.0.md)对应 e51739e。克隆仓库不会自动升级已有项目或全局配置。无新增依赖或持久变量。交付门禁、实际收益和现场验收单独核实。
 
 [第二轮盲测](docs/archive/KIT-750A.md)补充交接冲突、共用文件风险、分页和按需读取。原试验保留，可用本地工具独立复算。
 
