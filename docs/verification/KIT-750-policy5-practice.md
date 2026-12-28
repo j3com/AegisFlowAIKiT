@@ -1,6 +1,6 @@
 # TEST-115 · 配对计量修订后的策略复核
 
-[前次实践](KIT-750-policy4-practice.md)与原始决定均保留。候选 d95de4feabc7d5afb9f818f1864fc4c648d3a6ed 更新了七项辅助输入中的 lifecycle.py。原实践因 basis_changed 暂停，须在当前实现重新评估。此项仅检查策略选择，配对计量另按 [KIT-750N](../tasks/KIT-750N.md) 验收。
+[前次实践](KIT-750-policy4-practice.md)与原始决定均保留。候选 71b2e73975b4bbbc3f57dfb7d9670e84db1ff0fe 更新了七项辅助输入中的 lifecycle.py。原实践因 basis_changed 暂停，须在当前实现重新评估。此项仅检查策略选择，配对计量另按 [KIT-750N](../tasks/KIT-750N.md) 验收。
 
 ## 如何复算
 
@@ -15,7 +15,7 @@ import sys
 sys.path.insert(0, "tools")
 import replay_policy as q
 
-revision = "d95de4feabc7d5afb9f818f1864fc4c648d3a6ed"
+revision = "71b2e73975b4bbbc3f57dfb7d9670e84db1ff0fe"
 before = q.run(q.BEFORE)
 after = q.run(revision)
 target = {key: step for key, _, _, step in q.CASES}

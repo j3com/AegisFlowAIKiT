@@ -1,14 +1,14 @@
 {
   "test": "TEST-115",
-  "basis": "4e7b33853936cb820cdcb995151a5fd18721a9b5ecef956841542f030d1588d3",
+  "basis": "9de7587ba1e426e09db0c0982679e69cff386e202bb27bf530be574114256529",
   "source": {
     "id": "project",
     "checked": "2026-12-28",
-    "sha256": "4e7b33853936cb820cdcb995151a5fd18721a9b5ecef956841542f030d1588d3"
+    "sha256": "9de7587ba1e426e09db0c0982679e69cff386e202bb27bf530be574114256529"
   },
   "previous": "3435194a8cbc52d7c7f06d8ed8b8f729f686dfd58a8c4097b6479181758f8d7b",
   "marker": "test_effective_quality",
-  "practice": "4c535b043f28b2114c5335421757e238ab3160f2c4e143be1ead7d945fe5946b",
+  "practice": "e109ce9cfd084d5972b4a3925c94be112a9d8c426849b739bb2ad59855565241",
   "cases": [
     {
       "id": "default",
