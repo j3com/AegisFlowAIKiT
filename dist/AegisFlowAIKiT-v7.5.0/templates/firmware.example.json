@@ -1,0 +1,7 @@
+{
+  "toolchain": "cmake/arm-none-eabi.cmake",
+  "tool": "arm-none-eabi-size",
+  "elf": "build-target/firmware.elf",
+  "flash_max_bytes": null,
+  "ram_max_bytes": null
+}
