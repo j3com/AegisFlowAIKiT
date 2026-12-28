@@ -1420,10 +1420,18 @@
     "owner": "kit-maintainer",
     "test": "TEST-153",
     "symptom": "Python 3.14 将 24 时当作次日零点放行",
-    "state": "open",
+    "state": "review",
     "before": {
       "file": "docs/verification/KIT-760-utc-before.md",
       "sha256": "a76b39536d7c402f206a32a9a853822ad0eecf111e3819980be3d86b6ed78231"
+    },
+    "cause": "解释器升级改变了整点归一化规则",
+    "prevention": "严格模式先校验 00 至 23 时和 00 至 59 分秒，跨版本复测午夜相邻值",
+    "rollback": "保留原件和独立备份，在副本恢复旧快照，暂停自动签收并人工核对日期",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-760-utc-after.md",
+      "sha256": "388f20f0a135b5f78fc3ae2877f557be6166679ea878ffa8add5fc17727d5c2a"
     }
   }
 ]
