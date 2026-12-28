@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-750N 配对用量只读对账 | 进行中 | [任务卡](docs/tasks/KIT-750N.md) |
+| KIT-750O 累计候选复核与托管边界 | 待确认 | [任务卡](docs/tasks/KIT-750O.md) |
+| KIT-750N 配对用量只读对账 | 已完成 | [任务卡](docs/tasks/KIT-750N.md) · [本地结果](docs/archive/KIT-750N.md) |
 | KIT-750M 计量契约评审 | 已完成 | [确认范围](docs/tasks/KIT-750N.md) |
 | KIT-750L 本地候选与真实验证条件 | 已完成 | [任务卡](docs/tasks/KIT-750L.md) |
 | KIT-750K 复算当前提交的实践 | 已完成 | [任务卡](docs/tasks/KIT-750K.md) · [归档](docs/archive/KIT-750HIJK.md) |

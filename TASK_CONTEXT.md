@@ -173,6 +173,8 @@
 - [x] KIT-750J [来源回执复审](docs/verification/KIT-750-bound-review.md)和[后继实践](docs/verification/KIT-750-policy4-review.md)完成。保留四笔决定，新增一笔。39 份临时副本恢复，六类生成项目各完成 27 步复验。
 - [x] KIT-750K [当前提交复算](docs/verification/KIT-750-current-review.md)经修订后通过独立复审。3bc219c 的 103 组对照无偏差，新增 18 项工具专项通过。见[本轮归档](docs/archive/KIT-750HIJK.md)。没有新增依赖或持久变量。
 
+- [x] KIT-750N [本地验证和复审](docs/archive/KIT-750N.md)通过。新计量选项兼容旧输入，保留失败成本及手改。未增加依赖或持久变量。缺少真实样本，收益未知。
+
 ## 唯一下一步
 
-- [ ] KIT-750N 按[任务卡](docs/tasks/KIT-750N.md)验证严格分组、配对用量及工时对账。当前仅本地，未授权托管、外部访问、实测模型、发布、全局切换或业务项目试点。
+- [ ] KIT-750O 按[任务卡](docs/tasks/KIT-750O.md)核对累计候选、完整变更和托管边界。当前仅本地，未授权托管、外部访问、实测模型、发布、全局切换或业务项目试点。
