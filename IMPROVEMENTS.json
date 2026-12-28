@@ -1414,5 +1414,16 @@
       "file": "docs/verification/KIT-760-review.md",
       "sha256": "83d82ddd41d7989e9013929a32317a5f67eb896936c8a4982c49ad51ee8f686c"
     }
+  },
+  {
+    "id": "FIX-760-153",
+    "owner": "kit-maintainer",
+    "test": "TEST-153",
+    "symptom": "Python 3.14 将 24 时当作次日零点放行",
+    "state": "open",
+    "before": {
+      "file": "docs/verification/KIT-760-utc-before.md",
+      "sha256": "a76b39536d7c402f206a32a9a853822ad0eecf111e3819980be3d86b6ed78231"
+    }
   }
 ]

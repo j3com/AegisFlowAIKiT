@@ -87,8 +87,9 @@ def receipt_snapshot(path):
 
 
 def site_day(instant, offset):
+    # Python 3.14 normalizes 24:00 to the next day. Reject it before parsing.
     require(isinstance(instant, str) and re.fullmatch(
-        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", instant),
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z", instant),
         "核验时刻必须为 UTC YYYY-MM-DDTHH:MM:SSZ")
     require(isinstance(offset, str) and re.fullmatch(r"[+-][0-9]{2}:[0-5][0-9]", offset)
             and offset != "-00:00", "站点偏移无效")

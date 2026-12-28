@@ -61,6 +61,8 @@ class SiteClock(unittest.TestCase):
 
     def test_clock_calendar(self):
         for day, utc, offset, expected in (
+                ("2026-12-29", "2026-12-28T23:59:59Z", "+00:00", None),
+                ("2026-12-29", "2026-12-29T00:00:00Z", "+00:00", "2026-12-29"),
                 ("2026-12-29", "2026-12-28T16:30:00Z", "+08:00", "2026-12-29"),
                 ("2026-12-29", "2026-12-28T16:30:00Z", "-08:00", None),
                 ("2024-02-29", "2024-03-01T00:01:00Z", "-03:30", "2024-02-29"),
@@ -83,7 +85,8 @@ class SiteClock(unittest.TestCase):
         for key, invalid in {
                 "utc_offset": ["+14:01", "-12:01", "-00:00", "+08:60", "+8:00", "Z", "+０８:00", 8],
                 "verified_utc": ["2026-12-28", "2026-12-28T16:30:00", "2026-12-28T16:30:00+00:00",
-                                 "2026-02-29T00:00:00Z", "2026-12-28T24:00:00Z", None],
+                                 "2026-02-29T00:00:00Z", "2026-12-28T24:00:00Z",
+                                 "2026-12-28T23:60:00Z", "2026-12-28T23:59:60Z", None],
                 "authorized_by": [" ", False], "source": ["", None], "site": ["OTHER"],
                 "purpose": ["plan"], "extra": ["unexpected"], "deployment_id": ["OTHER"],
                 "manifest_sha256": ["0"*64], "record_sha256": ["0"*64], "report_sha256": ["0"*64],
