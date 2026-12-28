@@ -426,7 +426,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 ## v7.4.2 回执校验迁移
 
 1. 保留历史原件。build 至 operate 五个阶段可省略 purpose 和 result。显式填写时分别限 completed 和 PASS。遇到 stage_receipt 时停止放行，把计划与失败记录另存，核实真实结果后重新出具。退役、风险和纠正沿用原规则。
-2. 从原始文本核查 AI_KIT_TEST_RESULT 和签收 --record。每层 JSON 对象内字段名必须唯一，同值也会拒绝。请修正生成器后重出，勿先转字典覆盖冲突。签收 PASS 与 NOT PASS、NOT OK、PASS=0、验收不通过或 ERROR 等证据矛盾时拒绝保存。日期仍只校验日历格式，人工复核站点日期。
+2. 从原始文本核查 AI_KIT_TEST_RESULT 和签收 --record。每层 JSON 对象内字段名必须唯一，同值也会拒绝。请修正生成器后重出，勿先转字典覆盖冲突。签收 PASS 与 NOT PASS、NOT OK、PASS=0、验收不通过或 ERROR 等证据矛盾时拒绝保存。旧命令只校验日历格式，人工复核站点日期。需要自动核验日期上界时见[站点签收迁移](#v760-站点签收迁移)。
 3. npm 的 previous 应从可信旧提交独立取出。与 lock 同路径或互为硬链接会报 dependency_baseline。独立副本即使内容相同也需核对来源。
 4. 按[升级与恢复](#六升级恢复和卸载)先预演再备份。逐项比对 scripts/lifecycle.py、scripts/portfolio.py、deploy/kit_core.py、deploy/test_counts.py 和 deploy/acceptance.py 及其对应模板。保留手改，人工合并后在副本复跑正反例。登记 15/15 不覆盖 acceptance.py，旧脚本可能误放行，不能仅凭版本号或 --require-contracts 判定已升级。
 5. 失败时暂停审批，保留原始资料及自定义文件，在副本恢复升级前快照并核对摘要。恢复旧工具不会补上新校验，需继续人工核查。历史签收不会自动重判。
