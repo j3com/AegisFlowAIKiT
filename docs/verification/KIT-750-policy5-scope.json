@@ -1,0 +1,8 @@
+{
+  "task": "KIT-750D",
+  "files": [
+    "tools/replay_policy.py"
+  ],
+  "limit": 30,
+  "source_review": true
+}
