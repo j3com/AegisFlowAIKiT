@@ -13,6 +13,13 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_documents.Documents.test_legacy_delivery_tools",
+    "test_documents.Documents.test_project_records",
+    "test_documents.Documents.test_tool_ownership",
+    "test_documents.Documents.test_reimport",
+    "test_documents.Documents.test_payload_audience",
+    "test_documents.Documents.test_external_pins",
+    "test_documents.Documents.test_receipt_fields",
     "test_documents.Documents.test_profiles",
     "test_documents.Documents.test_ownership",
     "test_documents.Documents.test_registration",

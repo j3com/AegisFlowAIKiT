@@ -175,3 +175,10 @@
 |7.7.0|REQ-167|KIT-770|verified|同版异内容或占用时保留原件|templates/documents/catalog.py|TEST-167|tests/test_documents.py#test_frozen_identity|
 |7.7.0|REQ-168|KIT-770|verified|接收端核验独立摘要及新增文件|templates/deploy/verify_package.py|TEST-168|tests/test_documents.py#test_receiving|
 |7.7.0|REQ-169|KIT-770|verified|严格规格核对追溯、影响和恢复说明|templates/documents/catalog.py|TEST-169|tests/test_documents.py#test_strict|
+|7.7.0|REQ-170|KIT-770B|verified|拒绝自有资料误登记、路径别名和重复字段，预览及写入均停止|common/file_ops.py|TEST-170|tests/test_documents.py#test_project_records|
+|7.7.0|REQ-171|KIT-770B|verified|增强登记与升级共用所有权和原始摘要，卸载保留手改并允许重新接入|common/documents.py|TEST-171|tests/test_documents.py#test_tool_ownership|
+|7.7.0|REQ-172|KIT-770B|verified|客户附件拒绝未选分册、图片和生成页副本，预留交付中心路径|templates/documents/catalog.py|TEST-172|tests/test_documents.py#test_reimport|
+|7.7.0|REQ-173|KIT-770B|verified|制品也不得收录受众外原文副本|templates/deploy/delivery.py|TEST-173|tests/test_documents.py#test_payload_audience|
+|7.7.0|REQ-174|KIT-770B|verified|接收强制独立双摘要，复验内置资料，容许跨平台排序但拒绝重复|templates/deploy/verify_package.py|TEST-174|tests/test_documents.py#test_external_pins|
+|7.7.0|REQ-175|KIT-770B|verified|严格解析构建及部署证据重复字段并固定审阅日期格式|templates/deploy/quality_gate.py|TEST-175|tests/test_documents.py#test_receipt_fields|
+|7.7.0|REQ-176|KIT-770B|verified|未启用分册的预览兼容原有单参数制品核验入口|templates/deploy/delivery.py|TEST-176|tests/test_documents.py#test_legacy_delivery_tools|

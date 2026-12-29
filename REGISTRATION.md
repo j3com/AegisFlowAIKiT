@@ -120,4 +120,6 @@ def project_registration_ok(exit_code, stdout):
 
 从受信套件运行 `python -B -X utf8 manage_ai_kit.py --project-root ./sample --registration --require-docs --json`。按项目原有登记追加 7 项，检查三个 CMD、主入口、分册工具、交付与接收脚本，并复核共用门禁和核心工具。基础项目应为 22/22，叠加 --require-evolution 和 --require-signoff 应为 25/25。要求总状态 PASS，不能只看数量。
 
+启用文档后，工具必须由预期模块独占登记且原始字节与登记匹配。仅换行漂移也须先复核，避免诊断通过后升级又被阻断。项目正文、冻结目录和项目声明不得写入套件 files。若发现误登记，暂停升级和卸载，保全登记及资料原件并由项目维护者复核。卸载会保留已手改的自管入口并解除其文档工具登记。
+
 该检查核对私有登记、当前模板、磁盘内容和声明头。完整分册与受众检查另用 [build 及 check](README_AI_KIT.md#v770-产品交付文档)。未启用、旧版不支持或工具不匹配时停止。私有登记不随交付分发，接收端独立检查外部摘要。

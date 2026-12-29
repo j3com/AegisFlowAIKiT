@@ -72,6 +72,12 @@ def occupied(root, rel):
     return False
 
 
+def managed(name, raw, record):
+    expected_owner = "shipping" if name in {"deploy/"+f for f in DEPLOY} else "documents"
+    return (record is not None and record["owner"] == expected_owner and not record.get("shared")
+            and raw is not None and digest(raw) == record["sha"])
+
+
 def configure(plan):
     requested = getattr(plan.args, "docs_profile", None)
     old = plan.config.get("documents")
@@ -80,7 +86,8 @@ def configure(plan):
             raise ValueError("文档配置丢失，停止以防降级")
         return
     if "documents" in plan.config:
-        if not isinstance(old, dict) or old != settings(old.get("profile")):
+        if (not isinstance(old, dict) or type(old.get("schemaVersion")) is not int
+                or old != settings(old.get("profile"))):
             raise ValueError("文档登记损坏")
         if requested and requested != old["profile"]:
             raise ValueError("变更既有文档规格需要单独迁移")
@@ -93,7 +100,7 @@ def configure(plan):
     for rel, value in tools(requested).items():
         raw = plan.get(rel)
         record = plan.files.get(rel)
-        if raw is not None and (not record or digest(raw) != record["sha"] or record.get("shared")):
+        if (raw is not None or record is not None) and not managed(rel, raw, record):
             raise ValueError(f"保留未登记或手改的 {rel}，文档接入停止，请独立复核")
         if rel not in {"deploy/"+name for name in DEPLOY}:
             plan.put(rel, value, "documents")

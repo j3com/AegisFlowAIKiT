@@ -9,7 +9,8 @@ import tempfile
 import unicodedata
 from urllib.parse import quote, unquote
 
-from kit_core import ROOT, OUTPUT, child, checked_path, files, require, sha, token, verify_release
+from kit_core import ROOT, OUTPUT, child, checked_path, files, require, sha, token
+from verify_package import document_release
 
 CATALOG = "docs/engineering/delivery-docs.json"
 CENTER = "06_使用说明书/交付中心"
@@ -213,7 +214,7 @@ input.addEventListener('input',()=>{
 
 def page(title, identity, content, home=None):
     brand = f'<a href="{home}">← 交付中心</a> · ' if home else ""
-    return (f'<!doctype html><html lang="zh-CN"><meta charset="utf-8">'
+    return (f'<!doctype html><html lang="zh-CN" data-aegis-docs="1"><meta charset="utf-8">'
             '<meta name="viewport" content="width=device-width, initial-scale=1">'
             '<meta http-equiv="Content-Security-Policy" content="default-src \'none\'; '
             'img-src \'self\' file:; style-src \'unsafe-inline\'; script-src \'unsafe-inline\'; base-uri \'none\'">'
@@ -223,19 +224,50 @@ def page(title, identity, content, home=None):
             + ("" if home else SEARCH) + '</html>\n').encode()
 
 
+def visible(row, audience):
+    return row["applicability"] != "na" and (
+        audience == "restricted" or row["classification"] in ("customer", audience))
+
+
+def excluded_hashes(projection, product):
+    # Only the packaging authority computes fingerprints of excluded local sources.
+    # Neither the fingerprints nor the source names go in the public projection.
+    cat, digest = catalog(projection["profile"], product)
+    require(digest == projection["catalog_sha256"], "DOC_DRIFT 目录已变化")
+    blocked = {digest}
+    for row in cat["documents"]:
+        if visible(row, projection["audience"]):
+            continue
+        for rel in [row["source"], *row["assets"]]:
+            path = child(ROOT, rel)
+            if row["applicability"] == "na" and not path.exists():
+                continue
+            require(path.is_file() and path.stat().st_nlink == 1 and path.stat().st_size <= MAX_SOURCE,
+                    "DOC_SCOPE 无法核验未选资料指纹")
+            blocked.add(sha(path))
+    return blocked
+
+
+def check_import(path, digest, blocked):
+    require(digest not in blocked, "DOC_SCOPE 附件或制品含非授权资料副本")
+    with path.open("rb") as stream:
+        prefix = stream.read(4096)
+    require(not (prefix.startswith("# 交付中心".encode()) or b'data-aegis-docs="1"' in prefix or
+                 (b'<html lang="zh-CN">' in prefix and CSS.encode() in prefix)),
+            "DOC_SCOPE 不允许重复收录生成的交付中心")
+
+
 def compile_set(profile, release, audience, kind):
     from delivery import CONTENT
     require(audience in AUDIENCES and (kind == "internal" or audience == "customer"),
             "DOC_AUDIENCE 外部交付仅允许客户资料")
-    release_hash = sha(release/"manifest.json")
-    data = verify_release(release)
+    release_hash = sha(child(release, "manifest.json"))
+    data = document_release(release)
     cat, digest = catalog(profile, data["product"])
     reader = {"internal": "内部", "restricted": "受限", "customer": "客户"}[audience]
     usage = {"internal": "内部核对", "demo": "演示", "customer": "客户交付", "offline": "离线交付", "upgrade": "升级"}[kind]
     identity = f'{data["product"]} · v{data["version"]} · 文档 {cat["edition"]} · {reader}读者 · {usage}'
-    permitted = {"customer": {"customer"}, "internal": {"customer", "internal"}, "restricted": set(AUDIENCES)}
-    rows = [r for r in cat["documents"] if r["classification"] in permitted[audience]
-            and r["applicability"] != "na"]
+    rows = [r for r in cat["documents"] if visible(r, audience)]
     require(rows, "DOC_EMPTY 没有适用的授权分册")
     outputs, headings, bodies, by_id = {}, {}, {}, {}
     size = 0
@@ -284,7 +316,7 @@ def compile_set(profile, release, audience, kind):
     outputs["README.md"] = ("\n".join(index)+"\n").encode()
     tools = ["deploy/"+f for f in ("delivery.py", "document_set.py", "verify_package.py",
                                    "kit_core.py", "quality_gate.py")] + ["scripts/documents/main.py"]
-    require(release_hash == sha(release/"manifest.json"), "DOC_DRIFT 构建清单变化")
+    require(release_hash == sha(child(release, "manifest.json")), "DOC_DRIFT 构建清单变化")
     projection = dict(schemaVersion=1, edition=cat["edition"], profile=profile, audience=audience,
                       type=kind, release_sha256=release_hash, catalog_sha256=digest,
                       generator_sha256=sha_bytes(stable([sha(child(ROOT, p)) for p in tools])),
@@ -347,6 +379,7 @@ def approve(args, pin, profile):
         require(all(texts([record[k]]) for k in ("impact", "recovery")), "DOC_REVIEW 缺影响或恢复依据")
     require(isinstance(record, dict) and set(record) == fields and record["decision"] == "APPROVED"
             and record["documents_sha256"] == pin and texts([record["reviewer"]])
+            and re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}", record["date"])
             and date.fromisoformat(record["date"]) <= datetime.now(timezone.utc).date(),
             "DOC_REVIEW 复核未通过、日期无效或资料已变化")
     return args.review_sha256

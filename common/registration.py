@@ -92,9 +92,10 @@ def registration(args):
     blocks = []
     docs = {}
     if getattr(args, "require_docs", False):
-        from common.documents import settings, tools, CATALOG, validate_catalog
+        from common.documents import settings, tools, CATALOG, validate_catalog, managed
         policy = plan.config.get("documents")
         if ("project" not in plan.config or not isinstance(policy, dict)
+                or type(policy.get("schemaVersion")) is not int
                 or policy != settings(policy.get("profile")) or not plan.get(CATALOG)):
             raise ValueError("未启用产品文档或登记不完整")
         profile = policy["profile"]
@@ -143,9 +144,10 @@ def registration(args):
             current = compare(raw, digest(expected[name])) if name in expected else "unchecked"
         if current == "changed":
             current = "different"
-        if record == "match" and current in ("match", "unchecked"):
+        invalid_owner = name in docs and not managed(name, raw, plan.files.get(name))
+        if not invalid_owner and record == "match" and current in ("match", "unchecked"):
             continue
-        if name in docs and record not in ("match", "eol"):
+        if invalid_owner:
             status = "FAIL"
         elif current == "unchecked":
             status = "INFO" if record == "eol" else "WARN"
@@ -156,6 +158,8 @@ def registration(args):
         else:
             status = "WARN" if record == "changed" else "INFO"
         message = f"{name} | 登记比对 {LABELS[record]}，当前模板 {LABELS[current]}"
+        if invalid_owner:
+            message += "，文档工具缺失、所有权或原始摘要不一致"
         if current == "eol" and name.startswith(".githooks/"):
             message += "，钩子要求 LF"
         details.append(dict(status=status, message=message, path=name, record=record, template=current))

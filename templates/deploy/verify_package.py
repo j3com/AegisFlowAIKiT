@@ -8,6 +8,15 @@ import re
 from kit_core import ROOT, BUNDLED, child, files, main, read_json, require, sha, sums, verify_release
 
 
+def document_release(directory):
+    """Keep the original payload validator and reject ambiguous release evidence."""
+    manifest = child(directory, "manifest.json")
+    before = sha(manifest)
+    record = read_json(manifest, receipt=True)
+    require(verify_release(directory) == record and sha(manifest) == before, "文档构建清单变化")
+    return record
+
+
 def documents_pin(projection):
     raw = json.dumps(projection, sort_keys=True, separators=(",", ":"), ensure_ascii=False, allow_nan=False)
     return hashlib.sha256(raw.encode()).hexdigest()
@@ -30,6 +39,9 @@ def verify_documents(folder, data, pin):
         require(path.stat().st_nlink == 1 and path.stat().st_size == entry["size"]
                 and sha(path) == entry["sha256"], "文档内容变化")
     require(sorted(data["attachments"]) == sorted(docs["attachments"]), "附件目录不一致")
+    require(data["not_supplied"] == docs["not_supplied"], "缺项记录变化")
+    for name, checksum in docs["generated"].items():
+        require(sha(child(folder, name)) == checksum, "交付说明或配置模板变化")
     for name, checksum in docs["attachments"].items():
         require(sha(child(folder, name)) == checksum, "交付附件变化")
     for name, checksum in docs["tools"].items():
@@ -48,22 +60,33 @@ def verify_documents(folder, data, pin):
             "包内存在未声明或缺失的资料")
 
 
-def verify_package(folder, docs_sha256=None, sums_sha256=None):
+def check_sums(directory):
+    # A Windows writer and a POSIX reader may enumerate names differently.
+    expected = child(directory, "SHA256SUMS.txt").read_text(encoding="utf-8")
+    require(sorted(expected.split("\n")) == sorted(sums(directory).split("\n")),
+            "交付包清单不一致，请使用未经修改的解压目录")
+
+
+def verify_package(folder, docs_sha256=None, sums_sha256=None, *, assembling=False):
     if sums_sha256 is not None:
-        require(sha(folder/"SHA256SUMS.txt") == sums_sha256, "独立整包清单摘要不一致")
-    expected = (folder/"SHA256SUMS.txt").read_text(encoding="utf-8")
-    require(expected == sums(folder), "交付包清单不一致，请使用未经修改的解压目录")
-    info = verify_release(folder/"01_安装程序")
+        require(sha(child(folder, "SHA256SUMS.txt")) == sums_sha256, "独立整包清单摘要不一致")
+    check_sums(folder)
     data = read_json(folder/"manifest.json", receipt=True)
+    enabled = (docs_sha256 is not None or (folder/"06_使用说明书/交付中心").is_dir()
+               or any(k in data for k in ("documents", "documents_sha256", "review_sha256")))
+    setup = folder/"01_安装程序"
+    info = document_release(setup) if enabled else verify_release(setup)
     require(info["version"] == data["version"] and info["product"] == data["product"], "交付版本不一致")
     require(data["release_sha256"] == sha(folder/"01_安装程序/manifest.json") and
             data["verification"] == info["gate"]["id"], "交付物与构建证据不匹配")
     result = {"status": "PASS", "version": data["version"], "product": data["product"]}
-    if docs_sha256 is not None or any(k in data for k in ("documents", "documents_sha256", "review_sha256")):
+    if enabled:
         require(data["commit"] == info["commit"] and data["built"] == info["started"] and
                 data["trace"] == info["gate"].get("trace", []) and
                 (folder/"VERSION").read_text("utf8").strip() == data["version"], "文档构建记录不一致")
         verify_documents(folder, data, docs_sha256)
+        check_sums(folder/"01_安装程序")
+        require(assembling or sums_sha256, "文档交付需独立整包清单摘要 --sums-sha256")
         result.update(documents_sha256=docs_sha256, review_sha256=data["review_sha256"],
                       sums_sha256=sha(folder/"SHA256SUMS.txt"), field_acceptance="NOT_ASSERTED")
     return result

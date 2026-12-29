@@ -281,3 +281,140 @@ class Documents(unittest.TestCase):
             raw = self.put("docs/review.json", record).read_bytes()
             self.call(self.cli, "archive", *args, "--review", "docs/review.json",
                       "--review-sha256", hashlib.sha256(raw).hexdigest(), fail=missing, readonly=missing)
+
+    def test_project_records(self):
+        self.enable()
+        state = self.root/".ai-kit/manifest.json"
+        raw = state.read_bytes()
+        path = self.cat["documents"][2]["source"]
+        for rel in (CAT, path, path.upper(), path.replace("/", "\\"), "deliverables/08_交付归档/v1.txt"):
+            data = json.loads(raw)
+            data["files"][rel] = dict(owner="shipping", original=None,
+                                      sha=hashlib.sha256((self.root/path).read_bytes()).hexdigest())
+            self.put(state, data)
+            for args in (["--registration", "--require-docs"], ["--uninstall", "--dry-run"], ["--upgrade"]):
+                with self.subTest(path=rel, command=args[0]):
+                    self.call(*self.manage, *args, readonly=True, fail=True)
+        self.put(state, raw.replace(b'"files":', b'"files": {}, "files":', 1))
+        self.call(*self.manage, "--uninstall", "--dry-run", fail=True, readonly=True)
+
+    def test_tool_ownership(self):
+        self.enable()
+        state = self.root/".ai-kit/manifest.json"
+        raw = state.read_bytes()
+        for change in ({"owner": "other"}, {"shared": True}):
+            data = json.loads(raw)
+            data["files"]["Build-Docs.cmd"].update(change)
+            self.put(state, data)
+            with self.subTest(change=change):
+                self.call(*self.manage, "--registration", "--require-docs", fail=True, readonly=True)
+                self.call(*self.manage, "--upgrade", "--force", fail=True, readonly=True)
+        self.put(state, raw)
+        self.put(self.cli, self.cli.read_bytes().replace(b"\n", b"\r\n"))
+        self.call(*self.manage, "--registration", "--require-docs", fail=True, readonly=True)
+        self.call(*self.manage, "--upgrade", fail=True, readonly=True)
+        self.put("Build-Docs.cmd", "@echo user")
+        self.call(*self.manage, "--uninstall")
+        self.call(*self.init)
+        self.assertEqual((self.root/"Build-Docs.cmd").read_bytes(), b"@echo user")
+        self.assertTrue(self.cli.exists())
+        self.assertNotIn("Build-Docs.cmd", json.loads(state.read_bytes())["files"])
+
+    def test_reimport(self):
+        self.sample()
+        self.put(self.a, self.body)
+        private = self.cat["documents"][3]
+        image = private["source"].rsplit("/", 1)[0]+"/private.png"
+        self.put(image, PNG+b"private")
+        private.update(classification="restricted", assets=[image])
+        self.put(CAT, self.cat)
+        pages = Path(self.call(self.cli, "build", *self.args[:-1], "restricted")["folder"])
+        args = [*self.args[:-1], "customer"]
+        self.call(self.cli, "build", *args)
+        self.put("deploy/config/delivery.json", {"manuals": ["approved/guide.txt"]})
+        for path in (self.root/self.b, self.root/image, pages/"README.html",
+                     pages/"04_开发人员文档/README.html", self.root/CAT):
+            with self.subTest(name=path.name):
+                self.put("approved/guide.txt", path.read_bytes())
+                self.call(self.cli, "archive", *args, "--dry-run", fail=True, readonly=True)
+        self.put("approved/guide.txt", "publication-ready guide")
+        plan = self.call(self.cli, "archive", *args, "--dry-run", readonly=True)
+        self.assertEqual(plan["status"], "PLAN")
+        self.put("approved/交付中心", "reserved")
+        self.put("deploy/config/delivery.json", {"manuals": ["approved/交付中心"]})
+        self.call(self.cli, "archive", *args, "--dry-run", fail=True, readonly=True)
+
+    def test_payload_audience(self):
+        self.sample()
+        self.put(self.a, self.body)
+        self.put("dist/manual.txt", (self.root/self.b).read_bytes())
+        r = self.call(self.root/"deploy/release_build.py", "--collect", "--stage", "development", "--version", "1.0.1")
+        args = ["--release", r["release"], "--type", "internal", "--audience", "customer"]
+        self.call(self.cli, "build", *args)
+        self.call(self.cli, "archive", *args, "--dry-run", fail=True, readonly=True)
+
+    def test_external_pins(self):
+        self.sample()
+        self.review()
+        r = self.call(self.cli, "archive", *self.args, *self.approval)
+        dest = Path(r["folder"])
+        verify = dest/"03_一键部署工具/verify_package.py"
+        self.call(verify, "--docs-sha256", self.pin, fail=True, readonly=True)
+        self.call(self.delivery, "--verify", dest, "--docs-sha256", self.pin, fail=True, readonly=True)
+        self.call(verify, "--docs-sha256", self.pin, "--sums-sha256", r["sums_sha256"], readonly=True)
+        checksums = dest/"SHA256SUMS.txt"
+        entries = checksums.read_bytes().splitlines(keepends=True)
+        checksums.write_bytes(b"".join(reversed(entries)))
+        self.call(verify, "--docs-sha256", self.pin, "--sums-sha256",
+                  hashlib.sha256(checksums.read_bytes()).hexdigest(), readonly=True)
+        checksums.write_bytes(b"".join(entries + entries[:1]))
+        self.call(verify, "--docs-sha256", self.pin, "--sums-sha256",
+                  hashlib.sha256(checksums.read_bytes()).hexdigest(), readonly=True, fail=True)
+        self.put(dest/"04_配置文件模板/deploy.example.json", "{}")
+        sums = dest/"SHA256SUMS.txt"
+        self.put(sums, "".join(hashlib.sha256(p.read_bytes()).hexdigest()+"  "+p.relative_to(dest).as_posix()+"\n"
+                 for p in sorted(dest.rglob("*")) if p.is_file() and p != sums))
+        self.call(self.cli, "archive", *self.args, *self.approval, fail=True, readonly=True)
+        self.call(verify, "--docs-sha256", self.pin, "--sums-sha256", r["sums_sha256"], readonly=True, fail=True)
+
+    def test_legacy_delivery_tools(self):
+        self.call(*self.init)
+        self.put("dist/app.txt", "demo")
+        self.put("deploy/config/build.json", {"product": "demo", "artifacts": [{"pattern": "dist"}]})
+        release = self.call(self.root/"deploy/release_build.py", "--collect", "--stage", "development",
+                            "--version", "1.0.0")["release"]
+        core = self.root/"deploy/kit_core.py"
+        self.put(core, core.read_text("utf8") + "\n_current = verify_release\n"
+                 "def verify_release(directory): return _current(directory)\n")
+        result = self.call(self.delivery, "--release", release, "--type", "internal", "--dry-run", readonly=True)
+        self.assertEqual(result["status"], "PLAN")
+
+        # A partial opt-in upgrade must stop with a usable diagnostic.
+        self.call(*self.manage, "--upgrade", "--docs-profile", "standard", fail=True, readonly=True)
+        self.put(core, (KIT/"templates/deploy/kit_core.py").read_bytes())
+        self.call(*self.manage, "--upgrade", "--docs-profile", "standard")
+        self.put("deploy/verify_package.py", "def verify_package(folder): return {}\n")
+        error = self.call(self.delivery, "--release", release, "--type", "internal", "--audience",
+                          "internal", "--dry-run", fail=True, readonly=True)
+        self.assertIn("增强登记检查", error["reason"])
+
+    def test_receipt_fields(self):
+        self.sample()
+        self.review()
+        path = self.root/"docs/review.json"
+        record = json.loads(path.read_bytes())
+        for value in ("20260101", "2026-W01-4", "2099-12-31"):
+            self.put(path, dict(record, date=value))
+            with self.subTest(value=value):
+                self.call(self.cli, "archive", *self.args, "--review", "docs/review.json", "--review-sha256",
+                          hashlib.sha256(path.read_bytes()).hexdigest(), fail=True, readonly=True)
+        self.put("report.json", '{"status":"FAIL","status":"PASS"}')
+        command = ("from quality_gate import deployment_proof; from pathlib import Path; "
+                   "deployment_proof(None, {}, Path('../report.json'), receipt=True)")
+        result = subprocess.run([sys.executable, "-B", "-X", "utf8", "-c", command],
+                                cwd=self.root/"deploy", capture_output=True, encoding="utf8", timeout=30)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn("重复字段", result.stderr)
+        manifest = Path(self.args[1])/"manifest.json"
+        self.put(manifest, b'{"status":"FAIL",'+manifest.read_bytes().split(b"{", 1)[1])
+        self.call(self.cli, "build", *self.args, "--dry-run", fail=True, readonly=True)

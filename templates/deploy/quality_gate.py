@@ -382,8 +382,8 @@ def promote(data, stage):
     return gate
 
 
-def deployment_proof(release, data, path):
-    return validate_deployment(release, data, read_json(path))
+def deployment_proof(release, data, path, *, receipt=False):
+    return validate_deployment(release, data, read_json(path, receipt=receipt))
 
 
 def validate_deployment(release, data, report):

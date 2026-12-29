@@ -446,9 +446,9 @@ python -B -X utf8 scripts/documents/main.py archive --release RELEASE_DIR --type
 
 ### 3. 复核和冻结
 
-归档预览会调用原有交付器。五类附件仍使用 deploy/config/delivery.json，单独放在经批准的项目相对目录，例如 approved/。禁止引用 docs、deploy、deliverables 或缓存目录。分册不能抵扣正式必需材料。demo 需 staging 和 manuals。customer、offline、upgrade 需 production、manuals、evidence、changes 和 --report 指定的部署证明。upgrade 加 examples，offline 加 examples 与 dependencies。按同一类型、受众、配置和部署证明完整执行上面三步。
+归档预览会调用原有交付器。五类附件仍使用 deploy/config/delivery.json，单独放在经批准的项目相对目录，例如 approved/。禁止引用 docs、deploy、deliverables 或缓存目录。分册不能抵扣正式必需材料。交付人员须有权在本机核对目录中未选分册和图片的原件摘要。仍适用的资料缺失时停止归档，未选资料的单项摘要不随包分发。附件与制品均检查未选原件的相同字节、项目目录声明及生成中心标识。重写过的文字、截图和二进制内部内容须人工复核。demo 需 staging 和 manuals。customer、offline、upgrade 需 production、manuals、evidence、changes 和 --report 指定的部署证明。upgrade 加 examples，offline 加 examples 与 dependencies。按同一类型、受众、配置和部署证明完整执行上面三步。
 
-审阅者独立核对预览 projection 和原件，将 documents_sha256、decision（仅 APPROVED 放行）、reviewer、date（不晚于当前 UTC 日期）写入 docs/review.json。strict 另填 impact、recovery。通过受控渠道取得该文件原始字节的 SHA-256 替换 REVIEW_SHA。工具只校验格式与绑定，审批身份和时钟由项目核实。不要用脚本自批。
+审阅者独立核对预览 projection 和原件，将 documents_sha256、decision（仅 APPROVED 放行）、reviewer、date（YYYY-MM-DD，不晚于当前 UTC 日期）写入 docs/review.json。strict 另填 impact、recovery。通过受控渠道取得该文件原始字节的 SHA-256 替换 REVIEW_SHA。工具只校验格式与绑定，审批身份和时钟由项目核实。不要用脚本自批。
 
 ```text
 python -B -X utf8 scripts/documents/main.py archive --release RELEASE_DIR --type internal --audience internal --review docs/review.json --review-sha256 REVIEW_SHA
@@ -456,7 +456,7 @@ python -B -X utf8 scripts/documents/main.py archive --release RELEASE_DIR --type
 
 目录冻结在 deliverables/08_交付归档/软件版本/构建清单摘要/文档版次/受众/交付类型。相同内容只验旧件。资料、工具或复核变化需新文档版次、重新编制与审阅。并发占用时停止，残留锁须确认无写入者后人工处置。不要将内部与受限资料、归档或复核证据提交至公开仓库。
 
-接收方先从可信渠道核实工具和整包清单，使用独立取得的 documents_sha256 和 sums_sha256。在目录根执行以下命令，再打开 06_使用说明书/交付中心/README.html。通过仅表示目录核验成功，部署、服务与客户签收分别验收。
+接收方先从可信渠道核实工具和整包清单，文档包必须同时提供独立取得的 documents_sha256 和 sums_sha256。请勿从待验目录自行生成预期摘要。清单逐行比对，允许平台排序差异，重复行仍会失败。早期候选 56dfb55 的演练结果保留，使用修订工具重新编制时选新版次并重新审阅，切勿覆盖旧目录。普通交付沿用旧命令。在目录根执行以下命令，再打开 06_使用说明书/交付中心/README.html。通过仅表示目录核验成功，部署、服务与客户签收分别验收。
 
 ```text
 python -B -X utf8 03_一键部署工具/verify_package.py --docs-sha256 DOC_SHA --sums-sha256 SUMS_SHA
