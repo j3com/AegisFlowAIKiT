@@ -14,3 +14,5 @@ description: 安装或升级后核对实际版本、服务可用性、健康接�
 签收需由授权人员提供逐项结论。用 deploy/acceptance.py 关联生产报告与验收记录。未执行、失败和未获签收均不得写成 ACCEPTED。
 
 5.2 多条件需求按 AC 编号分别核实。ADB 记录设备 APK 摘要及与已验签本地文件的比对结果，设备不可读或分包时单列未验收。
+
+项目要求排除未来签收时，先确认配套脚本及独立授权的时间依据。按 deploy/GOVERNANCE.md 的严格站点日期核验，同时指定 --require-site-clock SITE、--site-clock FILE、--site-clock-sha256 SHA256。用核验时刻的站点偏移，允许当日或历史补录。独立取得站点和摘要，核实身份、时间源和原件。缺依据时停止，禁止降级。PLAN 只供预览，正式签收须核对退出码、ACCEPTED 和顶层 site_clock。

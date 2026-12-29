@@ -281,6 +281,31 @@ class KitTest(unittest.TestCase):
         for cmd in (gate, advice):
             self.assertEqual(json.loads(self.cmd(*cmd, ok=False))["reason"], "commands 需要对象")
 
+    def test_registration_signoff(self):
+        flag = "--require-signoff"
+        self.kit("install_handover_skill", "--scope", "project")
+        self.registration(False, flag)
+        self.kit(MANAGE, "--upgrade", flag, ok=False)
+        root = self.root/"fresh"
+        args = ("--project-root", root)
+        self.kit(INIT, *args, "--stack", "general", "--all")
+        for extra, count in (((), 16), (("--require-evolution",), 18)):
+            result = self.registration(True, *args, flag, *extra)[0]
+            self.assertEqual((result["status"], result["required"], result["covered"]), ("PASS", count, count))
+        name = "deploy/acceptance.py"
+        (root/name).write_bytes(b"# custom signoff")
+        rows = self.registration(False, *args, flag)
+        self.assertEqual((rows[1]["path"], rows[1]["template"]), (name, "different"))
+        preview = self.kit(MANAGE, *args, "--upgrade", "--dry-run")
+        self.assertTrue(any(name in row["message"] and flag in row["message"] for row in preview))
+        other = self.root/"existing"
+        (other/"deploy").mkdir(parents=True)
+        (other/name).write_bytes(b"# legacy signoff")
+        self.kit(INIT, "--project-root", other, "--stack", "general", "--all")
+        rows = self.registration(False, "--project-root", other, flag)
+        self.assertEqual((rows[0]["required"], rows[0]["covered"]), (16, 15))
+        self.assertEqual((other/name).read_bytes(), b"# legacy signoff")
+
     def test_registration_evolution(self):
         self.kit(INIT, "--stack", "backend", "--all")
         flag = "--require-evolution"

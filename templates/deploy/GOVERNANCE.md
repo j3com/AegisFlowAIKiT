@@ -174,6 +174,36 @@ python deploy/acceptance.py --release .ai-output/releases/patrol-1.2.3 --report 
 
 真实签收后才执行 acceptance.py。date 按 YYYY-MM-DD 填写有效日期。PASS 须提供可复核的正向证据引用，避免填写历史失败说明。明显矛盾的状态词如 NOT_RUN、FAIL 或未执行会被拒绝。工具无法鉴别自由文本的真实性。记录中提供 deployment_id、manifest_sha256、accepted_by、date、results。同一需求有多条条件时，每行指定全表唯一的 criterion（AC- 开头），results 以各条件编号为键。单条件需求未填 criterion 时沿用 REQ 编号，值形如 `{"status":"NOT_RUN","evidence":"尚未进行现场测试"}`。FAIL 或 NOT_RUN 会保存 INCOMPLETE 并返回失败，全部通过才保存 ACCEPTED。输出位于 .ai-output/acceptance，其中包含从需求到验收的完整关联，妥善保护签收记录。验收工具不校验签名身份，不会自动触发实际设备动作。
 
+### 严格站点日期核验
+
+仅在项目明确要求并取得独立授权依据后启用。签收单仍写现场实际签收日。授权核验人先核实站点、部署、签收原件和时钟来源，制作独立 UTF-8 JSON 时间回执。下例是结构示意，三个摘要须换成真实的小写 SHA-256。另从授权渠道取得时间回执本身的小写 SHA-256，仅通过 --site-clock-sha256 传入。保留回执原件和授权记录，不在代码库保存客户资料。
+
+```json
+{
+  "purpose": "signoff-time-v1",
+  "site": "LAB",
+  "source": "clock-1",
+  "authorized_by": "QA-1",
+  "verified_utc": "2026-12-28T16:30:00Z",
+  "utc_offset": "+08:00",
+  "deployment_id": "DEPLOY-LAB",
+  "manifest_sha256": "发布清单原件摘要",
+  "report_sha256": "生产部署或复检报告原件摘要",
+  "record_sha256": "签收单原件摘要"
+}
+```
+
+- 字段必须与上例完全一致。站点、来源、核验人及部署用项目标识，限 1 至 81 个 ASCII 字母、数字、点、下划线和短横线，以字母或数字开头，不能以点结尾或用系统保留名。部署与清单须对应报告。三份输入各自拒绝重复键。
+- 核验人给出 UTC 整秒时刻（00:00:00 至 23:59:59，次日零点写次日 00:00:00）及该时刻站点的实际偏移，含当时的夏令时。偏移按 ±HH:MM，范围 -12:00 至 +14:00，零用 +00:00，拒绝未知值 -00:00。脚本不查时区数据库。上例当地为 12 月 29 日 00:30，允许签收日为 29 日或更早。若核验地为 -08:00，当地仍为 28 日，29 日会被拒绝。离线补录须核实历史原件及补录核验时的偏移。
+- 从独立、受控的审批渠道取得预期站点与回执原件摘要。禁止直接取待验文件的自算摘要充当授权。摘要只能证明字节与预期相符，不能证明时间准确、身份、授权或现场结果。核验人须排除伪造时间、过期或已撤销的依据，不得把报告生成时间、执行机日期或签收单内的自报时间当作替代。
+- 以下示例由操作者提供受控变量。先预览，确认通过并获得实际写入授权后才去掉 `--dry-run`。三个新增选项必须各提供一次。缺项、错误绑定或未来日期返回失败且不写签收文件。
+
+```powershell
+python -B deploy/acceptance.py --release "$Release" --report "$Report" --record "$Record" --require-site-clock "$Site" --site-clock "$ClockFile" --site-clock-sha256 "$ApprovedDigest" --dry-run
+```
+
+预览只产生 PLAN，未通过项仍需核查。正式输出须核对退出码、顶层 ACCEPTED、站点、原件摘要及顶层 `site_clock` 内的 site、site_date、verified_utc、utc_offset、sha256。不要采信 record 里的同名扩展字段。未全通过时仍保存 INCOMPLETE 并失败。旧命令省略全部新选项时没有站点核验，受控流程须锁定完整命令并拒绝缺少该依据的输出。
+
 ## 5. 运维与退役
 
 维护服务指标、告警阈值、值班责任人、保留期限、备份与还原演练。事故先保留现场、区分临时止损和根因修复，再将复盘结论关联到下一项需求与回归。下线前核对兼容期限、客户通知、数据迁移与验收、凭据撤销和归档。监控平台、依赖扫描、SBOM、代码托管保护规则及企业身份审批由项目实际工具链提供。

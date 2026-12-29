@@ -238,6 +238,10 @@ def warn_handoff(plan, assets):
         expected = (assets[rel].rstrip() + "\n").encode("utf-8")
         if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
             plan.log("WARN", f"{rel} 未登记或与模板不同，请保留原件并独立备份。运行 --registration --require-evolution 核实后再启用")
+    for rel in ("deploy/acceptance.py", "deploy/quality_gate.py"):
+        expected = (template(rel).rstrip() + "\n").encode("utf-8")
+        if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
+            plan.log("WARN", f"{rel} 未登记或与模板不同，请独立备份。严格签收前运行 --registration --require-signoff")
     try:
         report = context_check.inspect(plan.root, strict=True, planned=plan.pending)
         codes = sorted({row["code"] for row in report["issues"]})

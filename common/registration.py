@@ -92,10 +92,15 @@ def registration(args):
     blocks = []
     if "project" in plan.config:
         expected = expected_files(plan.config)
+        if args.require_signoff:
+            name = "deploy/acceptance.py"
+            expected[name] = (template(name).rstrip() + "\n").encode()
         if args.require_evolution:
             for helper in EVOLUTION_HELPERS:
                 expected["scripts/" + helper] = (template(helper).rstrip() + "\n").encode()
     else:
+        if args.require_signoff:
+            raise ValueError("--require-signoff 需要完整项目登记，不能用于独立组件")
         if args.require_evolution:
             raise ValueError("--require-evolution 需要完整项目登记，不能用于独立组件")
         expected, blocks = component_files(plan)

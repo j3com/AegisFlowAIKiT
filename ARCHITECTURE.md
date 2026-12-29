@@ -126,3 +126,9 @@ python -I -B -X utf8 tools/replay_current.py
 - FAIL 退出码为 1。dirty_source 和 shallow_history 需要完整的干净检出，保留原工作和全部证据。revision_changed 时核对执行期间的变更。replay_unavailable 时检查历史对象是否齐全、原件摘要、交接链接、有效脚本及超时。禁止通过改日期、跳过失败或覆写历史使复核通过。
 - `tools/replay_policy.py` 与 `tools/replay_practice.py` 分别复算两组**固定历史版本**，即使历史结果都正确，当前版本仍须另测。新命令核对相同的已审样本，增加或调整样本须先独立复核并更新相应检查。当前提交检查也不能代替完整回归、线上资料核实、正式门禁或现场验收。
 - 详见[当前提交复算任务](docs/tasks/KIT-750K.md)及[隔离对照](docs/verification/KIT-750-current-after.md)。运行 `python -B -X utf8 tools/test_replay_current.py -v` 复验维护工具。上述工具仅在源码维护区使用，不随生成项目或正式版本目录分发。
+
+## 站点签收的日期依据
+
+v7.6.0 将核验时刻与报告生成、签收、补录分开。严格模式由独立渠道固定站点和时间回执摘要。部署报告、签收单及时间回执各读取一次，解析和摘要基于相同字节，复用原生产部署检查。按审核时刻的站点 UTC 偏移计算日期上界，先显式限制时分秒，再用标准库核对日历。避免依赖执行机日期和解释器对 24 时的不同处理。
+
+站点身份、时钟可信度和授权状态由独立渠道审核。旧入口保持兼容。升级前后检查[签收登记](REGISTRATION.md#v760-签收检查)，回退时暂停自动签收并保全原件。[决策与证据](docs/archive/KIT-760.md)

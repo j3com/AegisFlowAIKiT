@@ -2,10 +2,13 @@
 import sys
 sys.dont_write_bytecode = True
 import argparse
-from datetime import date
+from datetime import date, datetime, timedelta
+import hashlib
+import json
 import re
 from pathlib import Path
-from kit_core import OUTPUT, child, main, moment, read_json, release_dir, require, save, sha, verify_release
+from kit_core import (OUTPUT, checked_path, child, main, moment, read_json, release_dir, require,
+                      save, sha, token, unique_fields, verify_release)
 from quality_gate import deployment_proof, promote
 
 
@@ -76,19 +79,80 @@ def validate_results(record, ids):
     return all(row["status"] == "PASS" for row in results.values())
 
 
+def receipt_snapshot(path):
+    raw = checked_path(path).read_bytes()
+    value = json.loads(raw.decode("utf-8-sig"), object_pairs_hook=unique_fields)
+    require(isinstance(value, dict), "回执必须是 JSON 对象")
+    return value, hashlib.sha256(raw).hexdigest()
+
+
+def site_day(instant, offset):
+    # Python 3.14 normalizes 24:00 to the next day. Reject it before parsing.
+    require(isinstance(instant, str) and re.fullmatch(
+        r"[0-9]{4}-[0-9]{2}-[0-9]{2}T(?:[01][0-9]|2[0-3]):[0-5][0-9]:[0-5][0-9]Z", instant),
+        "核验时刻必须为 UTC YYYY-MM-DDTHH:MM:SSZ")
+    require(isinstance(offset, str) and re.fullmatch(r"[+-][0-9]{2}:[0-5][0-9]", offset)
+            and offset != "-00:00", "站点偏移无效")
+    minutes = (int(offset[1:3]) * 60 + int(offset[4:])) * (-1 if offset[0] == "-" else 1)
+    require(-720 <= minutes <= 840, "站点偏移超出范围")
+    try:
+        utc = datetime.fromisoformat(instant[:-1] + "+00:00")
+        return (utc + timedelta(minutes=minutes)).date()
+    except (ValueError, OverflowError) as error:
+        raise ValueError("核验时刻或站点日期无效") from error
+
+
+def verify_clock(path, expected, site, output):
+    # The caller obtains both site and digest from an independent authorized channel.
+    clock, digest = receipt_snapshot(path)
+    require(digest == expected, "站点时间回执摘要不匹配")
+    bindings = dict(deployment_id=output["deployment"], manifest_sha256=output["manifest_sha256"],
+                    report_sha256=output["report_sha256"], record_sha256=output["record_sha256"])
+    require(set(clock) == set(bindings) | {"purpose", "site", "source", "authorized_by",
+                                          "verified_utc", "utc_offset"}
+            and clock["purpose"] == "signoff-time-v1" and clock["site"] == token(site),
+            "请核对站点时间回执格式、用途和站点")
+    for field in ("authorized_by", "source", "deployment_id"):
+        token(clock[field])
+    require(all(clock[k] == value for k, value in bindings.items()), "站点时间回执与本次签收不匹配")
+    day = site_day(clock["verified_utc"], clock["utc_offset"])
+    require(date.fromisoformat(output["record"]["date"]) <= day, "签收日期晚于核验时的站点日期")
+    return dict(site=site, site_date=day.isoformat(), verified_utc=clock["verified_utc"],
+                utc_offset=clock["utc_offset"], sha256=digest)
+
+
 def entry():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--release")
     parser.add_argument("--report", type=Path, required=True)
     parser.add_argument("--record", type=Path, required=True)
     parser.add_argument("--dry-run", action="store_true")
+    parser.add_argument("--require-site-clock", action="append", metavar="SITE",
+                        help="按独立授权的站点时间回执核验签收日期")
+    parser.add_argument("--site-clock", action="append", type=Path, metavar="FILE")
+    parser.add_argument("--site-clock-sha256", action="append", metavar="SHA256")
     args = parser.parse_args()
+    clock_args = (args.require_site_clock, args.site_clock, args.site_clock_sha256)
+    strict = any(clock_args)
+    if strict:
+        require(all(items and len(items) == 1 for items in clock_args),
+                "严格签收需各提供一次 --require-site-clock SITE、--site-clock 和 --site-clock-sha256")
     directory = release_dir(args.release)
     data = verify_release(directory)
     gate = promote(data, "production")
-    report = deployment_proof(directory, data, args.report)
+    if strict:
+        try:
+            from quality_gate import validate_deployment
+        except ImportError as error:
+            raise ValueError("请先核对配套部署脚本和 --registration --require-signoff") from error
+        report, report_hash = receipt_snapshot(args.report)
+        validate_deployment(directory, data, report)
+        record, record_hash = receipt_snapshot(args.record)
+    else:
+        report = deployment_proof(directory, data, args.report)
+        record = read_json(args.record, receipt=True)
+        report_hash, record_hash = sha(args.report), sha(args.record)
     require(report["stage"] == "production", "客户验收需要生产部署或复检报告")
-    record = read_json(args.record, receipt=True)
     require(record["deployment_id"] == report["deployment_id"] and
             record["manifest_sha256"] == report["manifest_sha256"], "验收单与实际部署不匹配")
     ids = {x.get("criterion") or x["requirement"] for x in gate["trace"]}
@@ -96,8 +160,11 @@ def entry():
     output = {"id": "ACCEPT-" + moment(), "status": "ACCEPTED" if passed else "INCOMPLETE",
               "release": "REL-" + data["version"], "product": data["product"], "commit": data["commit"],
               "trace": gate["trace"], "verification": gate["id"], "deployment": report["deployment_id"],
-              "manifest_sha256": report["manifest_sha256"], "report_sha256": sha(args.report),
-              "record_sha256": sha(args.record), "record": record}
+              "manifest_sha256": report["manifest_sha256"], "report_sha256": report_hash,
+              "record_sha256": record_hash, "record": record}
+    if strict:
+        output["site_clock"] = verify_clock(args.site_clock[0], args.site_clock_sha256[0],
+                                            args.require_site_clock[0], output)
     output["outstanding"] = sorted(key for key, row in record["results"].items() if row["status"] != "PASS")
     if not args.dry_run:
         save(child(OUTPUT, "acceptance/" + output["id"] + ".json"), output)

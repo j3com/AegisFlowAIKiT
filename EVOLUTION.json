@@ -26,5 +26,13 @@
   {
     "file": "docs/verification/KIT-750-policy6-decision.json",
     "sha256": "a36f3dfb8589221f902cbb7976959a45cb1690966b43325ea80667f68f11b8cc"
+  },
+  {
+    "file": "docs/verification/KIT-760-decision.json",
+    "sha256": "2e50acc6c73a8448fec61408f083fd98e03fc3376b5b57ea5611b71daf0197aa"
+  },
+  {
+    "file": "docs/verification/KIT-760-utc-decision.json",
+    "sha256": "16cbfdc36883361230f3ff6999fb2a20c0a3ff2625054c194a478d406d4b603d"
   }
 ]

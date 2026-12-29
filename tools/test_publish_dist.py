@@ -274,6 +274,9 @@ class Distribution(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, "拒绝覆盖"):
             pub.run(self.root, "publish")
 
+    def test_site_clock_routes_required(self):
+        self.check_omissions(range(152, 157))
+
     def test_evolution_routes_required(self):
         self.check_omissions(range(100, 152))
 

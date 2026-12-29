@@ -1390,5 +1390,53 @@
       "file": "docs/verification/KIT-750-measure-review.md",
       "sha256": "032026b796fb6f0e43481c14b44a8fc10c8e5e9347a6c220ae840f02f590f206"
     }
+  },
+  {
+    "id": "FIX-760-152",
+    "owner": "kit-maintainer",
+    "test": "TEST-152",
+    "symptom": "仅凭有效日历格式接受晚于站点核验日的签收",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-760-before.md",
+      "sha256": "240c48e509dda5deae8249ef418aa8cda8d1aca296573ac39da7a4312c55dc13"
+    },
+    "cause": "旧入口没有独立站点时间依据",
+    "prevention": "分离旧命令和显式严格模式，跨日正反例及原件绑定随非归档回归执行",
+    "rollback": "保全原件，在副本恢复旧快照，暂停自动签收并由授权人员复核",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-760-after.md",
+      "sha256": "d76e7e0e0f60a2f1d180838538c6b9568d4a642ffffe42c747b14d3953a5a509"
+    },
+    "reviewer": "review760_spec + review760_standards",
+    "review": {
+      "file": "docs/verification/KIT-760-review.md",
+      "sha256": "83d82ddd41d7989e9013929a32317a5f67eb896936c8a4982c49ad51ee8f686c"
+    }
+  },
+  {
+    "id": "FIX-760-153",
+    "owner": "kit-maintainer",
+    "test": "TEST-153",
+    "symptom": "Python 3.14 将 24 时当作次日零点放行",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-760-utc-before.md",
+      "sha256": "a76b39536d7c402f206a32a9a853822ad0eecf111e3819980be3d86b6ed78231"
+    },
+    "cause": "解释器升级改变了整点归一化规则",
+    "prevention": "严格模式先校验 00 至 23 时和 00 至 59 分秒，跨版本复测午夜相邻值",
+    "rollback": "保留原件和独立备份，在副本恢复旧快照，暂停自动签收并人工核对日期",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-760-utc-after.md",
+      "sha256": "388f20f0a135b5f78fc3ae2877f557be6166679ea878ffa8add5fc17727d5c2a"
+    },
+    "reviewer": "review760_spec + review760_standards",
+    "review": {
+      "file": "docs/verification/KIT-760-utc-review.md",
+      "sha256": "1731b43d90b63d23d70ee3afabdda497533c4a8eb901d9041357c0c995b9b62b"
+    }
   }
 ]

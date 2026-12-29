@@ -12,6 +12,17 @@ $LASTEXITCODE
 
 省略 `--json` 可阅读文字结果。命令只检查项目，不运行项目脚本，不备份、修改或接管文件。支持 `--dry-run`，拒绝 `--backup`、`--force` 及全局或双作用域。其他管理操作需单独执行。恢复请完整拼写 `--restore`，旧版可识别的 `--r` 和 `--re` 现在有歧义。
 
+## v7.6.0 签收检查
+
+在可信套件目录将 Project 指向已登记的项目绝对路径。此命令只读，默认 15 项没有单独比对签收脚本。
+
+```powershell
+python -B -X utf8 ./manage_ai_kit.py --registration --require-signoff --project-root "$Project" --json
+$LASTEXITCODE
+```
+
+核对退出码 0、首行状态 PASS 及 covered 和 required 同为 16。合用 --require-evolution 时应为 18。独立组件不支持。覆盖数不能代替状态。失败或 WARN 时独立备份、核对旧脚本和手改，勿强制接管。登记不核实站点时间或人员授权，启用方法见[签收迁移](README_AI_KIT.md#v760-站点签收迁移)。
+
 ## v7.5.0 项目改进检查
 
 启用 evolve 或 frontier 前，在可信套件根目录执行以下只读检查。先确认 Project 是目标绝对路径。默认的 15 项不证明两个助手已就绪。

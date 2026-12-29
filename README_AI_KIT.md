@@ -1,8 +1,8 @@
-# AI Kit 7.5.0 · AI 全生命周期软件工程治理套件
+# AI Kit 7.6.0 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.5.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.6.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
 ## 从这里开始
 
@@ -292,7 +292,7 @@ python -B "$Kit\sync_ai_rules.py" --project-root "$Project" --check-project --js
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.5.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.6.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -380,7 +380,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v7.5.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v7.6.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'
@@ -389,6 +389,15 @@ python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 ## 按版本迁移
+
+## v7.6.0 站点签收迁移
+
+旧命令继续核对日期格式和日历有效性，已有签收不改判。需要排除未来日期的项目须在签收命令显式提供 `--require-site-clock SITE`、`--site-clock FILE` 和 `--site-clock-sha256 SHA256`。治理等级 strict 不会自动打开这项核验。
+
+1. 先独立备份签收、部署和自管脚本。按[升级与恢复](#六升级恢复和卸载)预览，再经批准带快照升级。一起核对 deploy/acceptance.py、quality_gate.py、kit_core.py 和 risk.py。不要从不同版本拼装脚本或覆盖手改。
+2. 在可信套件目录执行[签收登记检查](REGISTRATION.md#v760-签收检查)，要求 PASS 和 16/16。未登记、手改、脚本不配套或旧版不识别参数时停止，保留原件，独立复核差异。交付副本同样须核对工具来源与清单。
+3. 按[时间回执与命令](templates/deploy/GOVERNANCE.md#严格站点日期核验)核实授权、站点和原件，再预览。摘要须由独立渠道提供。没有可信时钟或有效审批时保留待核验，不得省略参数重试放行。演练和 PLAN 都不能当作客户验收。
+4. 回退前保全新增记录及快照外资料，在隔离副本恢复升级前快照并核对摘要。旧工具无法证明日期上界，需暂停自动签收并由授权人员复核。保留原时间回执，不改写历史。
 
 ## v7.5.0 项目改进迁移
 
@@ -417,7 +426,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 ## v7.4.2 回执校验迁移
 
 1. 保留历史原件。build 至 operate 五个阶段可省略 purpose 和 result。显式填写时分别限 completed 和 PASS。遇到 stage_receipt 时停止放行，把计划与失败记录另存，核实真实结果后重新出具。退役、风险和纠正沿用原规则。
-2. 从原始文本核查 AI_KIT_TEST_RESULT 和签收 --record。每层 JSON 对象内字段名必须唯一，同值也会拒绝。请修正生成器后重出，勿先转字典覆盖冲突。签收 PASS 与 NOT PASS、NOT OK、PASS=0、验收不通过或 ERROR 等证据矛盾时拒绝保存。日期仍只校验日历格式，人工复核站点日期。
+2. 从原始文本核查 AI_KIT_TEST_RESULT 和签收 --record。每层 JSON 对象内字段名必须唯一，同值也会拒绝。请修正生成器后重出，勿先转字典覆盖冲突。签收 PASS 与 NOT PASS、NOT OK、PASS=0、验收不通过或 ERROR 等证据矛盾时拒绝保存。旧命令只校验日历格式，人工复核站点日期。需要自动核验日期上界时见[站点签收迁移](#v760-站点签收迁移)。
 3. npm 的 previous 应从可信旧提交独立取出。与 lock 同路径或互为硬链接会报 dependency_baseline。独立副本即使内容相同也需核对来源。
 4. 按[升级与恢复](#六升级恢复和卸载)先预演再备份。逐项比对 scripts/lifecycle.py、scripts/portfolio.py、deploy/kit_core.py、deploy/test_counts.py 和 deploy/acceptance.py 及其对应模板。保留手改，人工合并后在副本复跑正反例。登记 15/15 不覆盖 acceptance.py，旧脚本可能误放行，不能仅凭版本号或 --require-contracts 判定已升级。
 5. 失败时暂停审批，保留原始资料及自定义文件，在副本恢复升级前快照并核对摘要。恢复旧工具不会补上新校验，需继续人工核查。历史签收不会自动重判。
