@@ -175,6 +175,24 @@ class Updates(unittest.TestCase):
                 self.transport("https://example.invalid/", 80)
             client.assert_called_once()
 
+    def test_update_addresses(self):
+        host = "raw.githubusercontent.com"
+        with patch.object(u, "tls") as tls, patch.object(u.socket, "getaddrinfo") as dns, \
+                patch.object(u.socket, "socket") as socket, patch.object(u.Direct, "preferred", {}):
+            dns.return_value = [(u.socket.AF_INET, 1, 0, "", ("192.0.2." + i, 443)) for i in "12"]
+            client = u.Direct(host)
+            secure = tls.return_value.wrap_socket
+            secure.side_effect = [TimeoutError(), socket.return_value]
+            client.connect()
+            self.assertEqual(secure.call_count, 2)
+            self.assertEqual(secure.call_args.kwargs["server_hostname"], host)
+            self.assertEqual(client.preferred[host], ("192.0.2.2", 443))
+            secure.side_effect = u.ssl.SSLCertVerificationError()
+            with self.assertRaises(ValueError):
+                client.connect()
+            self.assertEqual(secure.call_count, 3)
+            socket.return_value.__enter__.return_value.connect.assert_called_with(("192.0.2.2", 443))
+
     def test_update_download(self):
         before = (self.root/".ai-kit/manifest.json").read_bytes()
         key = self.offer()

@@ -59,10 +59,15 @@ def hexdigest(value, size=64):
 
 class Direct(HTTPSConnection):
     """Use a bounded dial budget across addresses. Never forward cookies or redirects."""
+    preferred = {}
+
     def connect(self):
         addresses = socket.getaddrinfo(self.host, self.port, type=socket.SOCK_STREAM)
-        end = time.monotonic() + 8
-        for family, kind, proto, _, addr in sorted(addresses, key=lambda a: a[0] != socket.AF_INET):
+        # Reorder only the current DNS answer. Verify the original hostname on every connection.
+        last = self.preferred.get(self.host)
+        addresses.sort(key=lambda a: (a[4] != last, a[0] != socket.AF_INET))
+        end = time.monotonic() + 16
+        for family, kind, proto, _, addr in addresses:
             left = end - time.monotonic()
             if left <= 0:
                 break
@@ -72,8 +77,16 @@ class Direct(HTTPSConnection):
                     sock.connect(addr)
                 except OSError:
                     continue
-                sock.settimeout(10)
-                self.sock = tls().wrap_socket(sock, server_hostname=self.host)
+                try:
+                    sock.settimeout(max(0.1, min(3, end - time.monotonic())))
+                    secure = tls().wrap_socket(sock, server_hostname=self.host)
+                except (TimeoutError, ConnectionResetError):
+                    continue
+                except ssl.SSLCertVerificationError as exc:
+                    raise ValueError("untrusted GitHub certificate") from exc
+                secure.settimeout(10)
+                self.sock = secure
+                self.preferred[self.host] = addr
                 return
         raise TimeoutError("GitHub unavailable")
 
