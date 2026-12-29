@@ -1,0 +1,143 @@
+"""Assemble an offline release with an explicit allowlist. No network or deployment."""
+import sys
+sys.dont_write_bytecode = True
+import argparse
+from pathlib import Path
+import re
+import shutil
+import tempfile
+import zipfile
+from verify_package import verify_package
+from quality_gate import FORMAL, promote, deployment_proof
+from kit_core import (HERE, OUTPUT, ROOT, checked_path, child, config, files, main, moment,
+                      release_dir, require, save, sha, sums, verify_release, write)
+
+FOLDERS = ["01_安装程序", "02_运行环境与依赖", "03_一键部署工具", "04_配置文件模板", "05_升级与回滚工具",
+           "06_使用说明书", "07_部署实施手册", "08_测试与验收报告", "09_版本更新记录"]
+TOOLS = ("deploy.py", "quality_gate.py", "risk.py", "acceptance.py", "verify_package.py", "deploy.cmd", "launcher.py", "kit_core.py", "adapters.py", "site_install.py", "deploy.ps1", "deploy.sh",
+         "health_check.py", "rollback.py", "uninstall.py", "check_environment.py")
+EXTRAS = {"dependencies": 1, "examples": 3, "manuals": 5, "evidence": 7, "changes": 8}
+BLOCK = re.compile(r"(^\.env(?:\.|$)|^id_(rsa|ed25519)|^credentials|^secrets?(?:\.|$)|^local\.properties$|"
+                   r"\.(?:keystore|jks|pfx|p12|key|pem|log|map|pyc|java|kt|c|cpp|h|cs|tsx?|jsx|py|rs|go)$)", re.I)
+CONTENT = re.compile(rb"-----BEGIN [^-]*PRIVATE KEY-----|(?:password|passwd|api[_-]?key|secret|access[_-]?token)"
+                     rb"""["']?\s*[:=]\s*["']?[a-zA-Z0-9/+=_.-]{6,}""", re.I)
+
+
+def screen(source, name):
+    require(not any(BLOCK.search(p) or p.lower() in {".git", ".idea", ".vscode", ".ai-kit", "__pycache__",
+                "node_modules", ".gradle", ".cache", "src"} for p in Path(name).parts), f"拒绝交付 {name}")
+    if source.suffix.lower() in (".json", ".txt", ".yaml", ".yml", ".ini", ".md", ".xml", ".properties",
+                                 ".html", ".js", ".css", ".toml", ".conf", ".cfg", ".example", ""):
+        with source.open("rb") as stream:
+            carry = b""
+            for data in iter(lambda: stream.read(1024 * 1024), b""):
+                require(not CONTENT.search(carry + data), f"请先脱敏 {name}")
+                carry = data[-512:]
+
+
+def package():
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--release")
+    parser.add_argument("--config")
+    parser.add_argument("--type", choices=FORMAL, default="customer")
+    parser.add_argument("--report", type=Path, help="同一版本的部署验收报告")
+    parser.add_argument("--verify", type=Path)
+    parser.add_argument("--dry-run", action="store_true")
+    args = parser.parse_args()
+    if args.verify:
+        return verify_package(checked_path(args.verify))
+    release = release_dir(args.release)
+    data = verify_release(release)
+    formal = args.type in ("customer", "offline", "upgrade")
+    gate = promote(data, "production" if formal else "staging" if args.type == "demo" else "development")
+    settings = config("delivery", args.config)
+    missing = [k for k in FORMAL[args.type] if not settings.get(k)]
+    require(not missing, "交付缺少必需材料 " + ", ".join(missing))
+    deployment_id = None
+    if formal:
+        require(args.report, "正式交付需提供部署报告 --report")
+        report = deployment_proof(release, data, args.report)
+        deployment_id = report["deployment_id"]
+    allowed = {}
+    for category, names in settings.items():
+        require(category in EXTRAS and isinstance(names, list), "未知交付类别或文件列表格式错误")
+        for name in names:
+            source = child(ROOT, name)
+            require(source.is_file(), f"缺少交付附件 {name}")
+            require(source.stat().st_size > 0, "交付附件为空 " + name)
+            screen(source, name)
+            target = FOLDERS[EXTRAS[category]] + "/" + source.name
+            require(target.casefold() not in {k.casefold() for k in allowed}, "交付附件重名")
+            allowed[target] = source
+    for name in data["files"]:
+        screen(child(release/"payload", name), name)
+    name = data["product"] + "_v" + data["version"] + "_" + moment()[:8]
+    dest = checked_path(OUTPUT/"delivery"/args.type/name)
+    archive = checked_path(Path(str(dest) + ".zip"))
+    require(not dest.exists() and not archive.exists(), "同名交付包已存在，禁止覆盖")
+    if args.dry_run:
+        return {"status": "PLAN", "output": str(dest), "files": list(data["files"]), "extras": list(allowed)}
+    dest.parent.mkdir(parents=True, exist_ok=True)
+    with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
+        stage = Path(tmp)/name
+        for f in FOLDERS:
+            (stage/f).mkdir(parents=True)
+        setup = stage/FOLDERS[0]
+        shutil.copytree(release/"payload", setup/"payload")
+        shutil.copyfile(release/"manifest.json", setup/"manifest.json")
+        write(setup/"SHA256SUMS.txt", sums(setup))
+        tools = stage/FOLDERS[2]
+        for tool in TOOLS:
+            shutil.copyfile(child(HERE, tool), tools/tool)
+        example = {"environments": {"local": {"type": "files", "product": data["product"],
+                   "root": "REPLACE_WITH_ABSOLUTE_PATH", "stage": "production" if formal else gate["stage"], "protected": True, "checks": []}}}
+        save(stage/FOLDERS[3]/"deploy.example.json", example)
+        save(tools/"config/deploy.example.json", example)
+        shutil.copyfile(HERE/"README_DEPLOY.md", stage/FOLDERS[6]/"README_DEPLOY.md")
+        shutil.copyfile(HERE/"GOVERNANCE.md", stage/FOLDERS[6]/"GOVERNANCE.md")
+        write(stage/"VERSION", data["version"] + "\n")
+        write(stage/"README_请先阅读.md", f"""# {data['product']} {data['version']}
+
+交付类型 {args.type}，构建环境 {gate["stage"]}。请从可信渠道取得并独立确认 manifest.json 摘要。正式安装请另传 --manifest-sha256 和配置适用的服务检查。
+
+先与发布方核对 ZIP 的 SHA256，解压到独立目录。需要 Python 3.10+ 和相应平台工具。
+请阅读 07_部署实施手册/README_DEPLOY.md，复制 04_配置文件模板/deploy.example.json 到包外，
+确认产品、阶段、绝对路径和验收项。正式站点须事先在配置中写入独立可信的 manifest_sha256 和服务检查。进入 03_一键部署工具，执行下列预览，再按授权执行安装。
+
+```text
+python -B verify_package.py
+python -B deploy.py --config <现场配置文件> --env local --dry-run
+python -B deploy.py --config <现场配置文件> --env local --apply --confirm local
+python -B health_check.py --config <现场配置文件> --env local
+```
+
+默认 files 只安装文件。未提供的依赖、业务手册、检查项和验收证据详见 manifest.json。
+""")
+        write(stage/FOLDERS[4]/"操作说明.md", "在 03_一键部署工具 目录运行 rollback.py 或 uninstall.py，"
+              "参数同安装。回滚依赖站点历史，不会恢复数据库。卸载保留现场配置和备份。\n")
+        for rel, source in allowed.items():
+            dest_file = child(stage, rel)
+            require(not dest_file.exists(), "附件与内置文件重名")
+            shutil.copyfile(source, dest_file)
+        manifest = {"format": 1, "type": args.type, "deployment": deployment_id, "verification": gate["id"],
+                    "release_sha256": sha(release/"manifest.json"), "trace": gate.get("trace", []), "product": data["product"], "version": data["version"], "commit": data["commit"],
+                    "built": data["started"], "packaged": moment(), "attachments": list(allowed),
+                    "not_supplied": [k for k in EXTRAS if not settings.get(k)], "field_acceptance": "NOT_ASSERTED"}
+        save(stage/"manifest.json", manifest)
+        write(stage/"SHA256SUMS.txt", sums(stage))
+        verify_package(stage)
+        packed = Path(tmp)/"bundle.zip"
+        with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:
+            for path in sorted(stage.rglob("*")):
+                z.write(path, path.relative_to(stage.parent).as_posix())
+        with zipfile.ZipFile(packed) as z:
+            require(z.testzip() is None, "交付 ZIP 校验失败")
+        stage.rename(dest)
+        packed.rename(archive)
+        write(Path(str(archive)+".sha256"), sha(archive) + "  " + archive.name + "\n")
+    return {"status": "PASS", "type": args.type, "folder": str(dest), "zip": str(archive), "sha256": sha(archive),
+            "not_supplied": manifest["not_supplied"]}
+
+
+if __name__ == "__main__":
+    raise SystemExit(main(package))
