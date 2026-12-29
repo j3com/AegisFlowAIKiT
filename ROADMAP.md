@@ -243,3 +243,4 @@
 |7.7.0|REQ-235|KIT-770E|verified|授权与本地项目绑定|templates/kit_updates.py|TEST-235|tests/test_kit_updates.py#test_update_binding|
 |7.7.0|REQ-236|KIT-770E|verified|同版不降级且超时不误报|templates/kit_updates.py|TEST-236|tests/test_kit_updates.py#test_update_no_downgrade|
 |7.7.0|REQ-237|KIT-770E|verified|握手超时换地址且证书错误立即阻断|templates/kit_updates.py|TEST-237|tests/test_kit_updates.py#test_update_addresses|
+|7.7.0|REQ-238|KIT-770E|verified|受限系统回环隧道与原始 TLS 主机|templates/kit_updates.py|TEST-238|tests/test_kit_updates.py#test_update_tunnel|

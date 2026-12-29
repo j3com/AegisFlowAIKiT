@@ -165,7 +165,7 @@ class Updates(unittest.TestCase):
                      "common/C:x", "common/a/b", "common/.\\x", "/tmp/file"):
             with self.subTest(name=name), self.assertRaises(ValueError):
                 u.file_map({**files, name: "0"*64})
-        with patch.object(u, "Direct") as client, patch.object(u, "tls"):
+        with patch.object(u, "connection") as client:
             response = client.return_value.getresponse.return_value.__enter__.return_value
             response.status = 302
             with self.assertRaises(ValueError):
@@ -174,6 +174,28 @@ class Updates(unittest.TestCase):
             with self.assertRaises(ValueError):
                 self.transport("https://example.invalid/", 80)
             client.assert_called_once()
+
+    def test_update_tunnel(self):
+        official = "api.github.com"
+        with patch.object(u.request, "getproxies") as proxies, patch.object(u.request, "proxy_bypass") as bypass, \
+                patch.object(u, "HTTPSConnection") as tunnel, patch.object(u, "tls"), patch.object(u, "Direct") as direct:
+            bypass.return_value = False
+            proxies.return_value = {"https": "http://localhost:8080"}
+            self.assertIs(u.connection(official), tunnel.return_value)
+            tunnel.return_value.set_tunnel.assert_called_once_with(official, 443)
+            direct.assert_not_called()
+            for invalid in ("http://example.invalid:80", "http://user@127.0.0.1:8080", "http://127.0.0.1:80/path"):
+                proxies.return_value = {"https": invalid}
+                with self.assertRaises(ValueError):
+                    u.connection(official)
+            tunnel.assert_called_once_with("127.0.0.1", 8080, timeout=10, context=u.tls())
+            proxies.return_value = {"https": "http://127.0.0.1:8080"}
+            tunnel.return_value.request.side_effect = u.ssl.SSLCertVerificationError()
+            with patch.object(u, "read_url", self.transport), self.assertRaises(ValueError):
+                u.metadata(u.MAIN, 80)
+            tunnel.return_value.request.assert_called_once()
+            bypass.return_value = True
+            self.assertIs(u.connection(official), direct.return_value)
 
     def test_update_addresses(self):
         host = "raw.githubusercontent.com"

@@ -15,7 +15,7 @@ import stat
 import tempfile
 import time
 import unicodedata
-from urllib import parse
+from urllib import parse, request
 
 REPO = "j3com/AegisFlowAIKiT"
 MAIN = "https://api.github.com/repos/" + REPO + "/commits/main"
@@ -96,13 +96,31 @@ def tls():
     return ssl.create_default_context()
 
 
+def connection(host):
+    # Only use a local, credential-free HTTP CONNECT tunnel for the original TLS host.
+    proxy = request.getproxies().get("https")
+    if not proxy or request.proxy_bypass(host):
+        return Direct(host, timeout=10, context=tls())
+    p = parse.urlsplit(proxy)
+    require(p.scheme == "http" and p.hostname in ("127.0.0.1", "::1", "localhost")
+            and p.username is None and p.password is None and p.port
+            and p.path in ("", "/") and not p.query and not p.fragment)
+    address = "127.0.0.1" if p.hostname == "localhost" else p.hostname
+    conn = HTTPSConnection(address, p.port, timeout=10, context=tls())
+    conn.set_tunnel(host, 443)
+    return conn
+
+
 def read_url(url, limit):
     require(url == MAIN or url.startswith(RAW))
     parts = parse.urlsplit(url)
     headers = {"User-Agent": "AegisFlowAIKiT", "Accept": "application/vnd.github.sha" if url == MAIN else "*/*"}
-    conn = Direct(parts.hostname, timeout=10, context=tls())
+    conn = connection(parts.hostname)
     try:
-        conn.request("GET", parts.path, headers=headers)
+        try:
+            conn.request("GET", parts.path, headers=headers)
+        except ssl.SSLCertVerificationError as exc:
+            raise ValueError("untrusted GitHub certificate") from exc
         with conn.getresponse() as response:
             if response.status in (500, 502, 503, 504):
                 raise OSError("GitHub temporarily unavailable")

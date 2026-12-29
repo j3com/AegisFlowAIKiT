@@ -396,7 +396,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 1. 先从与项目配套的受信套件运行 `python -B manage_ai_kit.py --project-root PROJECT --registration --require-updates`。确认 PASS，单独检查为 16/16。异常时保留同名文件，停止使用项目脚本。以下操作在项目根目录进行。
 2. 运行 `python -I -B scripts/kit_updates.py status`。首次返回 opt-in，不访问网络。只在用户同意本项目检查后，将 status 换成 enable，再运行 status。明确拒绝或随时停用用 disable，保留已经下载的文件。设置 AI_KIT_OFFLINE=1 暂停，CI 和 GitHub Actions 自动跳过。禁止联网时不启动检查。
-3. 已启用后六小时内复用成功结果。要立即核对，用 check。只匿名访问 api.github.com 和 raw.githubusercontent.com 的 [官方仓库](https://github.com/j3com/AegisFlowAIKiT)，不带项目路径、源码或凭据。固定 main 提交核对正式登记、发布报告及清单。候选未归档、超时或校验失败时报告 unverified，继续原编码任务，稍后重试。校验依赖官方仓库和 HTTPS 的可信性，不能替代独立签名。
+3. 已启用后六小时内复用成功结果。要立即核对，用 check。只匿名访问 api.github.com 和 raw.githubusercontent.com 的 [官方仓库](https://github.com/j3com/AegisFlowAIKiT)，不带项目路径、源码或凭据。固定 main 提交核对正式登记、发布报告及清单。候选未归档、超时或校验失败时报告 unverified，继续原编码任务，稍后重试。依照系统 HTTPS 代理设置，可使用不带凭据的本机回环 HTTP CONNECT 隧道，仍验证 GitHub 原主机证书。其他代理配置不支持，遵循组织网络策略。校验依赖官方仓库和 HTTPS 的可信性，不能替代独立签名。
 4. available 时在**当前任务窗口**展示当前版、目标版、来源、固定提交、清单 SHA-256 和写入范围。例如“项目 v7.5.0，官方稳定版 v7.6.0。是否只下载该版本到本项目私有缓存？”同时展示实际提交与摘要。只有用户明确同意后，助手立即执行 `python -I -B scripts/kit_updates.py fetch --approve X.Y.Z --ticket TICKET`，填入刚展示的版本号与本次返回的票据。未回复、拒绝、上次同意检查或其他窗口的回复均不授权下载。票据限本地项目、本次检查、30 分钟内一次使用，重新检查会替换。票据用于防串单，聊天授权由当前助手核实。目标变化、过期或中断要重新检查和询问。
 5. downloaded 或 verified 表示归档原件和清单已核对。缓存为 `.ai-kit/updates/AegisFlowAIKiT-vX.Y.Z`。再次 status 时，完整副本返回 cached，无需重复下载。不得提交缓存或执行下载内容。手改冲突、异常状态或遗留 .busy 时，确认无并发进程，独立备份并移走冲突目录，再从 opt-in 开始。卸载、快照恢复不会代管下载缓存。后续项目升级、全局切换分别核对备份、恢复条件和授权。
 

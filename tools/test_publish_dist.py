@@ -275,7 +275,7 @@ class Distribution(unittest.TestCase):
             pub.run(self.root, "publish")
 
     def test_documents_routes_required(self):
-        self.check_omissions(range(157, 238))
+        self.check_omissions(range(157, 239))
 
     def test_site_clock_routes_required(self):
         self.check_omissions(range(152, 157))
