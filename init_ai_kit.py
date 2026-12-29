@@ -39,6 +39,7 @@ def main(args):
 if __name__ == "__main__":
     parser = options(f"AI Kit {VERSION} 项目初始化")
     parser.add_argument("--stack", choices=STACKS)
+    parser.add_argument("--docs-profile", choices=MODES, help="显式启用产品文档，不迁移已有资料")
     parser.add_argument("--governance", choices=MODES)
     parser.add_argument("--ui-profile", choices=UI)
     parser.add_argument("--skill-policy", choices=["reuse", "local"])

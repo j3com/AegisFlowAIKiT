@@ -1,8 +1,8 @@
-# AI Kit 7.6.0 · AI 全生命周期软件工程治理套件
+# AI Kit 7.7.0 · AI 全生命周期软件工程治理套件
 
 本套件为新项目提供工程治理规则、检查脚本和交付工具。已有项目先核对项目规则并预览变更。
 
-这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.6.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
+这套 Python 命令为已有仓库安装工程规则、技能、示例组件、检查脚本和 CI。它不会创建完整的 React、Gradle 或 ROS 工程。请保留整个 v7.7.0 文件夹，七个入口共用 common、templates 和 VERSION。建议使用 Python 3.10+、Git 2.30+。核心命令仅使用 Python 标准库。Windows 使用 python 或 py -3。
 
 ## 从这里开始
 
@@ -292,7 +292,7 @@ python -B "$Kit\sync_ai_rules.py" --project-root "$Project" --check-project --js
 - 预计写入登记清单时，PLAN 列出 `.ai-kit/manifest.json` 及版本。全局升级检查 AGENTS.md 中“后续项目的工程治理基线”一节，默认版本或目录不一致、声明不明确时报告 WARN，保持用户段落不变。请核对所有告警。清单版本仅表示管理器登记版本，无法证明全部手改已合并或新会话已切换。
 - 全局与项目独立维护。使用 `--scope both` 会按顺序处理两个根，分别建立快照。记录两个 ID，按 `--scope global` 和 `--scope project` 分别恢复。
 
-- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.6.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
+- 接入 v4.1 时用原有技术栈、主题、作用域重新运行对应的 v7.7.0 安装器。仅自动识别已知的原版文件与受管标记区块。自定义文档保留。由套件创建且未修改的初始文档可随版本更新。自定义 AGENTS.md 如有保留提示，请将所需项目规范手动合并。升级后检查旧 CI 和 Git 挂钩。
 - 安装和同步按根目录保存 .ai-kit/manifest.json 以及 .ai-kit/backups/时间戳.json。快照含原文件内容，可恢复原件。请限制本机访问，勿上传或导入来源不明的清单。每次实际变更自动备份涉及的文件，--backup 额外保存全部登记文件。预览不写入目标。--force 可覆盖同名冲突文件，不能绕过路径检查。
 - 管理器默认项目作用域。全局维护传 --scope global，并沿用相同的 --codex-home。恢复使用输出的快照 ID，不带 .json。快照后又被修改的文件默认拒绝恢复，确认后可配合 --force。恢复与卸载均保留快照目录，不清理其他用户文件、依赖或 Git 历史。
 
@@ -380,7 +380,7 @@ python deploy/delivery.py --type customer --release "$Release" --report .ai-outp
 
 需要排除归档场景时，按下述说明开启浏览器和原生钩子后运行 `python -B -X utf8 tests/run_without_archives.py`，该入口对跳过也返回非零。Node 计数回归使用 Node 22 和 npm 的离线模式。
 
-在 v7.6.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
+在 v7.7.0 目录执行 `python -B -X utf8 -m unittest discover -s tests -v`。默认跳过需本机进程的两项集成测试。按需设置以下环境变量后运行全套测试，所有测试仓库和项目位于临时目录。浏览器测试要求 Node 能解析 playwright，必要时设置 NODE_PATH 和 AI_KIT_CHROMIUM。
 
 ```powershell
 $env:AI_KIT_HOOK_TEST='1'
@@ -389,6 +389,80 @@ python -B -X utf8 -m unittest discover -s tests -v
 ```
 
 ## 按版本迁移
+
+## v7.7.0 产品交付文档
+
+需要给不同读者交付分册时显式启用。文档规格与技术栈、治理等级互相独立。旧项目默认不启用。以下命令供获准版本使用，候选只在隔离测试副本运行。
+
+### 1. 预览和登记
+
+在受信套件目录选一条预览。先单独备份项目正文、审批原件和历史资料。已有 deliverables、同名入口、目录文件或手改交付工具时先停，核实所有权和迁移范围。不要删原件或强制接管。
+
+```text
+python -B -X utf8 init_ai_kit.py --project-root ./sample --stack web --docs-profile standard --backup --dry-run
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --upgrade --docs-profile standard --backup --dry-run
+```
+
+确认预览后去掉 --dry-run，在副本应用，然后执行[文档登记检查](REGISTRATION.md#v770-文档检查)。light 建一册快速入门。standard 建七册，覆盖产品、架构、操作、开发、运维、验收和发布。strict 另要求有效分册有需求及测试编号，复核记录含影响和恢复说明。明确选择后，后续升级沿用原规格。
+
+### 2. 维护资料和建立离线索引
+
+打开项目的 docs/engineering/delivery-docs.json，核实产品与构建清单一致，设置文档版次 edition。正文和资源放在 deliverables 的 01 至 07 分册内。使用项目根相对路径、正斜线和 UTF-8。删除初稿的 [待编写] 标记并写入实际内容。以下是目录中一个分册的示例。
+
+```json
+{
+  "id": "DOC-03", "title": "操作与恢复", "ownerRole": "培训负责人",
+  "readers": ["操作员", "培训讲师"], "classification": "customer",
+  "source": "deliverables/03_用户使用手册/README.md",
+  "assets": ["deliverables/03_用户使用手册/assets/操作.png"],
+  "chapters": ["恢复连接"], "requirements": ["REQ-1"], "tests": ["TEST-1"],
+  "applicability": "required"
+}
+```
+
+chapters 是本册标题生成的锚点，字母小写，空白转连字符，删除其余标点。使用标题、段落、围栏代码块、相对链接和本册已登记的 PNG 或 JPEG。正文示例如下，引用的图片须实际存在。
+
+```markdown
+## 恢复连接
+
+![操作](assets/操作.png)
+
+[恢复连接](#恢复连接)
+```
+
+Markdown 子集不支持表格、原始 HTML、引用式链接和网络资源。单文件上限 4 MiB，当前受众源和资源合计 64 MiB。图片只做格式标识检查，须另审截图、隐私和元数据。
+
+required 和 optional 在适用时都核对原件。明确不适用填 na 并补 reason、confirmedBy。customer 只含客户资料，internal 含内部和客户资料，restricted 可见全部。除内部核对外只接受 customer 受众。越权引用直接停止，请修正文案，禁止自动扩大受众。读者标签用于检索，文件访问仍须项目自行授权。
+
+切到项目根目录，使用实际构建返回的 release 目录替换 RELEASE_DIR。以下演示内部资料。Windows 也可用 Build-Docs.cmd、Check-Docs.cmd 和 Build-Delivery.cmd，分别代替到 build、check 和 archive 为止的命令前缀。
+
+```text
+python -B -X utf8 scripts/documents/main.py build --release RELEASE_DIR --type internal --audience internal
+python -B -X utf8 scripts/documents/main.py check --release RELEASE_DIR --type internal --audience internal
+python -B -X utf8 scripts/documents/main.py archive --release RELEASE_DIR --type internal --audience internal --dry-run
+```
+
+打开返回目录的 README.html 做离线验读，按岗位、章节、需求或测试编号筛选。build --dry-run 只计算，check 只核对。对照清单检查实际章节、编号、读者、图示、附件许可和脱敏，工具不能证明内容准确或测试已执行。
+
+### 3. 复核和冻结
+
+归档预览会调用原有交付器。五类附件仍使用 deploy/config/delivery.json，单独放在经批准的项目相对目录，例如 approved/。禁止引用 docs、deploy、deliverables 或缓存目录。分册不能抵扣正式必需材料。demo 需 staging 和 manuals。customer、offline、upgrade 需 production、manuals、evidence、changes 和 --report 指定的部署证明。upgrade 加 examples，offline 加 examples 与 dependencies。按同一类型、受众、配置和部署证明完整执行上面三步。
+
+审阅者独立核对预览 projection 和原件，将 documents_sha256、decision（仅 APPROVED 放行）、reviewer、date（不晚于当前 UTC 日期）写入 docs/review.json。strict 另填 impact、recovery。通过受控渠道取得该文件原始字节的 SHA-256 替换 REVIEW_SHA。工具只校验格式与绑定，审批身份和时钟由项目核实。不要用脚本自批。
+
+```text
+python -B -X utf8 scripts/documents/main.py archive --release RELEASE_DIR --type internal --audience internal --review docs/review.json --review-sha256 REVIEW_SHA
+```
+
+目录冻结在 deliverables/08_交付归档/软件版本/构建清单摘要/文档版次/受众/交付类型。相同内容只验旧件。资料、工具或复核变化需新文档版次、重新编制与审阅。并发占用时停止，残留锁须确认无写入者后人工处置。不要将内部与受限资料、归档或复核证据提交至公开仓库。
+
+接收方先从可信渠道核实工具和整包清单，使用独立取得的 documents_sha256 和 sums_sha256。在目录根执行以下命令，再打开 06_使用说明书/交付中心/README.html。通过仅表示目录核验成功，部署、服务与客户签收分别验收。
+
+```text
+python -B -X utf8 03_一键部署工具/verify_package.py --docs-sha256 DOC_SHA --sums-sha256 SUMS_SHA
+```
+
+卸载保留项目目录声明、正文与归档。回退先暂停交付，在副本按逆序恢复工具快照，核对独立资料备份。首次创建的未改初稿可随首次快照恢复撤销，后续手改须人工合并。旧工具无法承担新增核验。无独立资料备份、来源不明或恢复冲突时保留双方并停止。
 
 ## v7.6.0 站点签收迁移
 

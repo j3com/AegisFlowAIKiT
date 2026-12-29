@@ -186,6 +186,9 @@ class Plan:
             target = decode(entry["data"])
             if current == target:
                 continue
+            if digest(current) != entry["after"] and (
+                    rel.startswith("deliverables/") or rel == "docs/engineering/delivery-docs.json"):
+                raise ValueError(f"项目文档已变化，保留手改，需单独复核 {rel}")
             if digest(current) != entry["after"] and not self.args.force:
                 raise ValueError(f"快照之后文件已改变 {rel}，请核实后再用 --force 恢复")
             self.pending[rel] = target
@@ -196,6 +199,8 @@ class Plan:
         for rel, data in self.pending.items():
             if restore:
                 action = "恢复"
+            elif self.before[rel] is None and data is not None and rel != STATE:
+                action = "新增"
             elif rel != STATE and rel not in self.files:
                 action = "恢复原件" if data is not None else "移除"
             else:

@@ -115,3 +115,9 @@ def project_registration_ok(exit_code, stdout):
 ## 升级与回退
 
 团队成员通常通过 Git 接收维护者审阅过的工程文件。请保管好本机的 .ai-kit/，不要上传、导入他人清单或改写摘要。重复初始化可能只登记配置。维护者在保有原清单的工作目录按[使用手册](README_AI_KIT.md)预览，逐项核对 PLAN、WARN 和实际文件差异。诊断不验证清单来源、实际测试或远端 CI，不宜设为所有成员的强制检查。停止调用这个只读入口即可退出诊断。
+
+## v7.7.0 文档检查
+
+从受信套件运行 `python -B -X utf8 manage_ai_kit.py --project-root ./sample --registration --require-docs --json`。按项目原有登记追加 7 项，检查三个 CMD、主入口、分册工具、交付与接收脚本，并复核共用门禁和核心工具。基础项目应为 22/22，叠加 --require-evolution 和 --require-signoff 应为 25/25。要求总状态 PASS，不能只看数量。
+
+该检查核对私有登记、当前模板、磁盘内容和声明头。完整分册与受众检查另用 [build 及 check](README_AI_KIT.md#v770-产品交付文档)。未启用、旧版不支持或工具不匹配时停止。私有登记不随交付分发，接收端独立检查外部摘要。

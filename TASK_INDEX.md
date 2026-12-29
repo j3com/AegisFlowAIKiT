@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-760D 发布后复核 | 待复核 | [步骤](docs/archive/KIT-760-archive.md) |
+| KIT-770B 文档候选复核 | 待复核 | [任务卡](docs/tasks/KIT-770B.md) |
+| KIT-770 产品交付文档 | 已完成 | [任务卡](docs/tasks/KIT-770.md) |
+| KIT-760D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-760-archive.md) |
 | KIT-760C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.6.0.md) |
 | KIT-760B 候选复核与托管边界 | 已完成 | [任务卡](docs/tasks/KIT-760B.md) |
 | KIT-760 站点签收日期核验 | 已完成 | [任务卡](docs/tasks/KIT-760.md) · [本地验收](docs/archive/KIT-760.md) |

@@ -12,6 +12,7 @@ from quality_gate import FORMAL, promote, deployment_proof
 from kit_core import (HERE, OUTPUT, ROOT, checked_path, child, config, files, main, moment,
                       release_dir, require, save, sha, sums, verify_release, write)
 
+DOCS_PROFILE = None
 FOLDERS = ["01_安装程序", "02_运行环境与依赖", "03_一键部署工具", "04_配置文件模板", "05_升级与回滚工具",
            "06_使用说明书", "07_部署实施手册", "08_测试与验收报告", "09_版本更新记录"]
 TOOLS = ("deploy.py", "quality_gate.py", "risk.py", "acceptance.py", "verify_package.py", "deploy.cmd", "launcher.py", "kit_core.py", "adapters.py", "site_install.py", "deploy.ps1", "deploy.sh",
@@ -35,28 +36,54 @@ def screen(source, name):
                 carry = data[-512:]
 
 
-def package():
-    parser = argparse.ArgumentParser(description=__doc__)
+def package(argv=None):
+    parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=not DOCS_PROFILE)
     parser.add_argument("--release")
     parser.add_argument("--config")
     parser.add_argument("--type", choices=FORMAL, default="customer")
     parser.add_argument("--report", type=Path, help="同一版本的部署验收报告")
     parser.add_argument("--verify", type=Path)
     parser.add_argument("--dry-run", action="store_true")
-    args = parser.parse_args()
+    parser.add_argument("--audience")
+    parser.add_argument("--review")
+    parser.add_argument("--review-sha256")
+    parser.add_argument("--docs-sha256")
+    parser.add_argument("--sums-sha256")
+    args = parser.parse_args(argv)
     if args.verify:
-        return verify_package(checked_path(args.verify))
+        require(not DOCS_PROFILE or args.docs_sha256, "需提供独立摘要")
+        return verify_package(checked_path(args.verify), args.docs_sha256, args.sums_sha256)
+    require(not args.docs_sha256 and not args.sums_sha256, "核验摘要仅支持 --verify")
+    require(DOCS_PROFILE or not (args.audience or args.review or args.review_sha256), "文档未启用")
     release = release_dir(args.release)
     data = verify_release(release)
     formal = args.type in ("customer", "offline", "upgrade")
     gate = promote(data, "production" if formal else "staging" if args.type == "demo" else "development")
-    settings = config("delivery", args.config)
+    if DOCS_PROFILE:
+        flags = sys.argv[1:] if argv is None else argv
+        require(args.audience and any(a == "--type" or a.startswith("--type=") for a in flags),
+                "启用文档后需指定交付类型和受众")
+        try:
+            import document_set as docs
+            from verify_package import documents_pin
+        except ImportError as exc:
+            raise ValueError("文档交付工具不完整，请执行增强登记检查") from exc
+        from kit_core import read_json
+        default = HERE/"config/delivery.json"
+        location = Path(args.config) if args.config else default if default.is_file() else HERE/"config/delivery.example.json"
+        settings = read_json(location, receipt=True)
+    else:
+        settings = config("delivery", args.config)
     missing = [k for k in FORMAL[args.type] if not settings.get(k)]
     require(not missing, "交付缺少必需材料 " + ", ".join(missing))
     deployment_id = None
     if formal:
         require(args.report, "正式交付需提供部署报告 --report")
+        if DOCS_PROFILE:
+            report_hash = sha(checked_path(args.report))
         report = deployment_proof(release, data, args.report)
+        if DOCS_PROFILE:
+            require(report_hash == sha(args.report), "部署报告变化")
         deployment_id = report["deployment_id"]
     allowed = {}
     for category, names in settings.items():
@@ -68,18 +95,46 @@ def package():
             screen(source, name)
             target = FOLDERS[EXTRAS[category]] + "/" + source.name
             require(target.casefold() not in {k.casefold() for k in allowed}, "交付附件重名")
+            require(target.casefold() != (FOLDERS[3]+"/deploy.example.json").casefold(), "附件与内置文件重名")
             allowed[target] = source
     for name in data["files"]:
         screen(child(release/"payload", name), name)
     name = data["product"] + "_v" + data["version"] + "_" + moment()[:8]
     dest = checked_path(OUTPUT/"delivery"/args.type/name)
-    archive = checked_path(Path(str(dest) + ".zip"))
-    require(not dest.exists() and not archive.exists(), "同名交付包已存在，禁止覆盖")
+    projection = None
+    if DOCS_PROFILE:
+        require(len({docs.key(rel) for rel in allowed}) == len(allowed), "交付附件重名")
+        for path in allowed.values():
+            top = path.relative_to(ROOT).parts[0].casefold()
+            require(top not in {"deliverables", ".ai-output", ".ai-kit", "docs", "deploy"}
+                    and not top.startswith(".") and path.stat().st_nlink == 1
+                    and "~" not in str(path.relative_to(ROOT)), "文档和私有目录不能通过附件加入")
+        projection, pages = docs.prepare(DOCS_PROFILE, release, args.audience, args.type)
+        require(verify_release(release) == data, "交付期间构建变化")
+        projection.update(attachments={rel: sha(path) for rel, path in allowed.items()},
+                          tools={f: sha(child(HERE, f)) for f in (*TOOLS, "README_DEPLOY.md", "GOVERNANCE.md")},
+                          deployment=deployment_id,
+                          report_sha256=report_hash if formal else None)
+        pin = documents_pin(projection)
+        dest = child(ROOT, "/".join(("deliverables", docs.ARCHIVE, data["version"],
+                     projection["release_sha256"], projection["edition"], args.audience, args.type)))
+        if args.dry_run:
+            if dest.exists():
+                verify_package(dest, pin)
+            return dict(status="PLAN", folder=str(dest), documents_sha256=pin, projection=projection)
+        approval = docs.approve(args, pin, DOCS_PROFILE)
+        if dest.exists():
+            receipt = verify_package(dest, pin)
+            require(receipt["review_sha256"] == approval, "归档审批变化，请使用新版次")
+            return dict(receipt, folder=str(dest))
+    else:
+        archive = checked_path(Path(str(dest) + ".zip"))
+        require(not dest.exists() and not archive.exists(), "同名交付包已存在，禁止覆盖")
     if args.dry_run:
         return {"status": "PLAN", "output": str(dest), "files": list(data["files"]), "extras": list(allowed)}
     dest.parent.mkdir(parents=True, exist_ok=True)
     with tempfile.TemporaryDirectory(dir=dest.parent) as tmp:
-        stage = Path(tmp)/name
+        stage = Path(tmp)/("stage" if projection else name)
         for f in FOLDERS:
             (stage/f).mkdir(parents=True)
         setup = stage/FOLDERS[0]
@@ -96,16 +151,19 @@ def package():
         shutil.copyfile(HERE/"README_DEPLOY.md", stage/FOLDERS[6]/"README_DEPLOY.md")
         shutil.copyfile(HERE/"GOVERNANCE.md", stage/FOLDERS[6]/"GOVERNANCE.md")
         write(stage/"VERSION", data["version"] + "\n")
+        advice = ("目录交付。请独立核对整包 SHA256SUMS.txt 摘要和文档摘要，再打开 06_使用说明书/交付中心/README.html。"
+                  if projection else "先与发布方核对 ZIP 的 SHA256，解压到独立目录。")
+        options = " --docs-sha256 <独立文档摘要> --sums-sha256 <独立整包清单摘要>" if projection else ""
         write(stage/"README_请先阅读.md", f"""# {data['product']} {data['version']}
 
 交付类型 {args.type}，构建环境 {gate["stage"]}。请从可信渠道取得并独立确认 manifest.json 摘要。正式安装请另传 --manifest-sha256 和配置适用的服务检查。
 
-先与发布方核对 ZIP 的 SHA256，解压到独立目录。需要 Python 3.10+ 和相应平台工具。
+{advice}需要 Python 3.10+ 和相应平台工具。
 请阅读 07_部署实施手册/README_DEPLOY.md，复制 04_配置文件模板/deploy.example.json 到包外，
 确认产品、阶段、绝对路径和验收项。正式站点须事先在配置中写入独立可信的 manifest_sha256 和服务检查。进入 03_一键部署工具，执行下列预览，再按授权执行安装。
 
 ```text
-python -B verify_package.py
+python -B verify_package.py{options}
 python -B deploy.py --config <现场配置文件> --env local --dry-run
 python -B deploy.py --config <现场配置文件> --env local --apply --confirm local
 python -B health_check.py --config <现场配置文件> --env local
@@ -123,8 +181,21 @@ python -B health_check.py --config <现场配置文件> --env local
                     "release_sha256": sha(release/"manifest.json"), "trace": gate.get("trace", []), "product": data["product"], "version": data["version"], "commit": data["commit"],
                     "built": data["started"], "packaged": moment(), "attachments": list(allowed),
                     "not_supplied": [k for k in EXTRAS if not settings.get(k)], "field_acceptance": "NOT_ASSERTED"}
+        if projection:
+            shutil.copytree(pages, stage/docs.CENTER)
+            manifest.update(documents=projection, documents_sha256=pin, review_sha256=approval)
         save(stage/"manifest.json", manifest)
         write(stage/"SHA256SUMS.txt", sums(stage))
+        if projection:
+            receipt = verify_package(stage, pin)
+            latest, _ = docs.prepare(DOCS_PROFILE, release, args.audience, args.type)
+            require(all(projection[k] == value for k, value in latest.items())
+                    and (not formal or sha(args.report) == projection["report_sha256"])
+                    and docs.approve(args, pin, DOCS_PROFILE) == approval
+                    and all(sha(path) == projection["attachments"][rel] for rel, path in allowed.items()),
+                    "归档期间来源变化")
+            docs.publish(stage, dest)
+            return dict(receipt, folder=str(dest))
         verify_package(stage)
         packed = Path(tmp)/"bundle.zip"
         with zipfile.ZipFile(packed, "w", zipfile.ZIP_DEFLATED) as z:

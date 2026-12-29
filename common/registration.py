@@ -90,8 +90,19 @@ def registration(args):
         raise ValueError("登记清单不是有效文件")
     plan = Plan(root, args)
     blocks = []
+    docs = {}
+    if getattr(args, "require_docs", False):
+        from common.documents import settings, tools, CATALOG, validate_catalog
+        policy = plan.config.get("documents")
+        if ("project" not in plan.config or not isinstance(policy, dict)
+                or policy != settings(policy.get("profile")) or not plan.get(CATALOG)):
+            raise ValueError("未启用产品文档或登记不完整")
+        profile = policy["profile"]
+        validate_catalog(plan.get(CATALOG), profile)
+        docs = {k: v.encode() for k, v in tools(profile).items()}
     if "project" in plan.config:
         expected = expected_files(plan.config)
+        expected.update(docs)
         if args.require_signoff:
             name = "deploy/acceptance.py"
             expected[name] = (template(name).rstrip() + "\n").encode()
@@ -134,7 +145,9 @@ def registration(args):
             current = "different"
         if record == "match" and current in ("match", "unchecked"):
             continue
-        if current == "unchecked":
+        if name in docs and record not in ("match", "eol"):
+            status = "FAIL"
+        elif current == "unchecked":
             status = "INFO" if record == "eol" else "WARN"
         elif record == "unregistered" or current in ("missing", "different"):
             status = "FAIL"

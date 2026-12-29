@@ -162,3 +162,16 @@
 |7.6.0|REQ-154|KIT-760|verified|严格签收绑定三份原件，拒绝重复键、缺项与改写|templates/deploy/quality_gate.py|TEST-154|tests/test_site_clock.py#test_clock_binding|
 |7.6.0|REQ-155|KIT-760|verified|保留旧签收与未通过项，严格预览不落盘|templates/deploy/acceptance.py|TEST-155|tests/test_site_clock.py#test_clock_compatibility|
 |7.6.0|REQ-156|KIT-760|verified|启用前只读核对签收脚本登记，保留手改并提醒缺项|common/registration.py|TEST-156|tests/test_kit.py#test_registration_signoff|
+|7.7.0|REQ-157|KIT-770|verified|显式三档规格独立于技术配置，预览无写入|common/documents.py|TEST-157|tests/test_documents.py#test_profiles|
+|7.7.0|REQ-158|KIT-770|verified|默认升级及卸载保留项目既有工具、正文及冻结目录|common/documents.py|TEST-158|tests/test_documents.py#test_ownership|
+|7.7.0|REQ-159|KIT-770|verified|增强登记检查实际工具及来源，手改时阻止升级|common/registration.py|TEST-159|tests/test_documents.py#test_registration|
+|7.7.0|REQ-160|KIT-770|verified|拒绝重复标识、错误版本、越权字段和目标冲突|templates/documents/catalog.py|TEST-160|tests/test_documents.py#test_catalog|
+|7.7.0|REQ-161|KIT-770|verified|同名分册保留相对层级，链接或来源变化须重验|templates/documents/catalog.py|TEST-161|tests/test_documents.py#test_render|
+|7.7.0|REQ-162|KIT-770|verified|客户投影不包含内部资料，越权引用停止|templates/documents/catalog.py|TEST-162|tests/test_documents.py#test_filter|
+|7.7.0|REQ-163|KIT-770|verified|拒绝危险路径、硬链接、外链及疑似凭据|templates/documents/catalog.py|TEST-163|tests/test_documents.py#test_boundary|
+|7.7.0|REQ-164|KIT-770|verified|交付绑定审阅、软件与文档，目录可脱离项目验读|templates/deploy/delivery.py|TEST-164|tests/test_documents.py#test_archive|
+|7.7.0|REQ-165|KIT-770|verified|直接交付保留五类阶段与复核要求|templates/deploy/delivery.py|TEST-165|tests/test_documents.py#test_promotion|
+|7.7.0|REQ-166|KIT-770|verified|预览拒绝旧附件与保留文件及彼此重名|templates/deploy/delivery.py|TEST-166|tests/test_documents.py#test_legacy_paths|
+|7.7.0|REQ-167|KIT-770|verified|同版异内容或占用时保留原件|templates/documents/catalog.py|TEST-167|tests/test_documents.py#test_frozen_identity|
+|7.7.0|REQ-168|KIT-770|verified|接收端核验独立摘要及新增文件|templates/deploy/verify_package.py|TEST-168|tests/test_documents.py#test_receiving|
+|7.7.0|REQ-169|KIT-770|verified|严格规格核对追溯、影响和恢复说明|templates/documents/catalog.py|TEST-169|tests/test_documents.py#test_strict|

@@ -103,7 +103,14 @@ def scaffold(plan, stack, mode, profile, roles=()):
     }
     for path in TOOLS.iterdir():
         if path.is_file():
-            plan.put("deploy/" + path.name, path.read_text(encoding="utf-8"), "shipping")
+            text = path.read_text(encoding="utf-8")
+            if path.name == "delivery.py" and "documents" in plan.config:
+                from common.documents import tools
+                text = tools(plan.config["documents"]["profile"])["deploy/delivery.py"]
+            plan.put("deploy/" + path.name, text, "shipping")
+    if "documents" in plan.config:
+        from common.documents import initialize
+        initialize(plan, product)
     for name, value in examples.items():
         plan.put(f"deploy/config/{name}.example.json", json.dumps(value, ensure_ascii=False, indent=2), "shipping")
     for name, action in {"check_environment": "check", "health_check": "verify",
