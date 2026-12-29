@@ -13,6 +13,11 @@ def main(args):
         raise ValueError("--require-signoff 只能用于 --registration")
     if args.require_evolution and not args.registration:
         raise ValueError("--require-evolution 只能用于 --registration")
+    if args.docs_migration:
+        from common.document_migration import command
+        return command(args)
+    if args.docs_audience is not None or args.plan_sha256 is not None:
+        raise ValueError("迁移参数仅限 --docs-migration")
     if args.audit_docs:
         if args.scope != "project" or args.force or args.backup:
             raise ValueError("--audit-docs 仅支持项目只读盘点")
@@ -66,14 +71,32 @@ if __name__ == "__main__":
     parser.add_argument("--require-docs", action="store_true", help="核对产品文档和交付工具登记")
     parser.add_argument("--require-signoff", action="store_true", help="登记检查同时核对签收脚本")
     parser.add_argument("--require-evolution", action="store_true", help="登记检查同时核对项目改进及技术来源脚本")
+    parser.add_argument("--docs-audience", choices=["restricted"], help="确认已获全受众资料核验授权")
+    parser.add_argument("--plan-sha256", help="独立保留的迁移计划摘要")
     group = parser.add_mutually_exclusive_group()
+    group.add_argument("--docs-migration", choices=["plan", "apply", "restore"], help="项目分册原地登记与恢复")
     group.add_argument("--registration", action="store_true", help="只读核对项目登记与关键门禁模板")
     group.add_argument("--audit-docs", action="store_true", help="只读盘点文档工具、同名冲突和项目自有目录")
     group.add_argument("--skills", action="store_true")
     group.add_argument("--upgrade", action="store_true")
     group.add_argument("--uninstall", action="store_true")
     group.add_argument("--restore", metavar="ID")
+    import sys
+    if any(v.startswith("--") and "--docs-migration".startswith(v.split("=", 1)[0]) for v in sys.argv):
+        parser.allow_abbrev = False
     args = parser.parse_args()
-    if not any((args.registration, args.audit_docs, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
+    if args.docs_migration:
+        for option in ("--project-root", "--docs-migration", "--docs-audience", "--scope", "--plan-sha256"):
+            count = sum(arg.split("=", 1)[0] == option for arg in sys.argv[1:])
+            if count > 1 or (option == "--project-root" and not count):
+                parser.error("迁移需指定唯一项目根及明确参数")
+        from common.baseline import check_path
+        source = args.project_root.expanduser().absolute()
+        try:
+            for part in (source, *source.parents):
+                check_path(part)
+        except (ValueError, OSError):
+            parser.error("迁移根目录不允许链接")
+    if not any((args.docs_migration, args.registration, args.audit_docs, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
         parser.error("请选择 --registration、--audit-docs、--skills、--backup、--restore ID、--upgrade 或 --uninstall")
     raise SystemExit(run(parser, main))

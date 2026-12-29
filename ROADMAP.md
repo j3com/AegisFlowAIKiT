@@ -198,3 +198,25 @@
 |7.7.0|REQ-190|KIT-770C|verified|重名和空正文的共享技能需人工核对|common/governance.py|TEST-190|tests/test_documents.py#test_doc_duplicate_skills|
 |7.7.0|REQ-191|KIT-770C|verified|五入口预览和错误退出码，Windows 包装与脚本一致|templates/documents/main.py|TEST-191|tests/test_documents.py#test_document_entrypoints|
 |7.7.0|REQ-192|KIT-770C|verified|客户制品拦截变更单与映射原样副本|templates/documents/catalog.py|TEST-192|tests/test_documents.py#test_document_payload_inputs|
+|7.7.0|REQ-193|KIT-770D|verified|计划稳定、受限盘点与显式授权|common/document_migration.py|TEST-193|tests/test_documents_migration.py#test_docs_plan|
+|7.7.0|REQ-194|KIT-770D|verified|原地登记、独立备份、逆序恢复与重试|common/document_migration.py|TEST-194|tests/test_documents_migration.py#test_docs_in_place|
+|7.7.0|REQ-195|KIT-770D|verified|目录、原件、目标或登记变化后停止|common/document_migration.py|TEST-195|tests/test_documents_migration.py#test_docs_stale|
+|7.7.0|REQ-196|KIT-770D|verified|保留同字节未登记入口、未知资料及工具手改|common/document_migration.py|TEST-196|tests/test_documents_migration.py#test_docs_conflict|
+|7.7.0|REQ-197|KIT-770D|verified|拒绝越界、别名、硬链接、缺页与超限|common/document_migration.py|TEST-197|tests/test_documents_migration.py#test_docs_input_limits|
+|7.7.0|REQ-198|KIT-770D|verified|按全部受众验证原有引用并隐藏失败详情|common/document_migration.py|TEST-198|tests/test_documents_migration.py#test_docs_projection|
+|7.7.0|REQ-199|KIT-770D|verified|原件权限变化使计划过期|common/document_migration.py|TEST-199|tests/test_documents_migration.py#test_docs_modes|
+|7.7.0|REQ-200|KIT-770D|verified|恢复保留后续手改并校验两组备份|common/document_migration.py|TEST-200|tests/test_documents_migration.py#test_docs_later_edits|
+|7.7.0|REQ-201|KIT-770D|verified|模拟登记与恢复中断后重试|common/document_migration.py|TEST-201|tests/test_documents_migration.py#test_docs_interrupted|
+|7.7.0|REQ-202|KIT-770D|verified|备份失败不改目标|common/document_migration.py|TEST-202|tests/test_documents_migration.py#test_docs_backup_failure|
+|7.7.0|REQ-203|KIT-770D|verified|卸载保留项目自有分册与历史|common/document_migration.py|TEST-203|tests/test_documents_migration.py#test_docs_uninstall|
+|7.7.0|REQ-204|KIT-770D|verified|拒绝别名与空项目配置|common/document_migration.py|TEST-204|tests/test_documents_migration.py#test_docs_alias_registration|
+|7.7.0|REQ-205|KIT-770D|verified|关键门禁手改需先复核|common/document_migration.py|TEST-205|tests/test_documents_migration.py#test_docs_gate|
+|7.7.0|REQ-206|KIT-770D|verified|同字节重建的用户文件必须保留|common/document_migration.py|TEST-206|tests/test_documents_migration.py#test_docs_identity|
+|7.7.0|REQ-207|KIT-770D|verified|代码示例不作为实际引用|templates/documents/catalog.py|TEST-207|tests/test_documents_migration.py#test_docs_reference_examples|
+|7.7.0|REQ-208|KIT-770D|verified|拒绝迁移缩写和重复根目录|manage_ai_kit.py|TEST-208|tests/test_documents_migration.py#test_docs_ambiguous_args|
+|7.7.0|REQ-209|KIT-770D|verified|拒绝迁移备份经改名附件回流|templates/documents/catalog.py|TEST-209|tests/test_documents_migration.py#test_docs_backup_projection|
+|7.7.0|REQ-210|KIT-770D|verified|第二份备份中断后可重新执行|common/document_migration.py|TEST-210|tests/test_documents_migration.py#test_docs_backup_retry|
+|7.7.0|REQ-211|KIT-770D|verified|备份原件改名为客户分册仍拒绝|templates/documents/catalog.py|TEST-211|tests/test_documents_migration.py#test_docs_backup_as_book|
+|7.7.0|REQ-212|KIT-770D|verified|工具快照额外字段须在恢复写入前拒绝|common/document_migration.py|TEST-212|tests/test_documents_migration.py#test_docs_backup_integrity|
+|7.7.0|REQ-213|KIT-770D|verified|禁止跨项目使用计划或产品不一致|common/document_migration.py|TEST-213|tests/test_documents_migration.py#test_docs_project_binding|
+|7.7.0|REQ-214|KIT-770D|verified|标准与严格分册升级恢复保持原件|common/document_migration.py|TEST-214|tests/test_documents_migration.py#test_docs_gate_profiles|

@@ -143,7 +143,7 @@ def resolve_link(origin, target, pages, media, image):
     return quote(path, safe="/-._") + ("#" + quote(unquote(fragment)) if fragment else "")
 
 
-def render(name, body, headings, media):
+def render(name, body, headings, media, references=None):
     def inline(line):
         result = []
         pos = 0
@@ -153,6 +153,8 @@ def render(name, body, headings, media):
             require("](" not in part, "DOC_MARKUP 不支持的链接写法")
             result.append(html.escape(part))
             href = resolve_link(name, url, headings, media, image)
+            if references is not None:
+                references.append(url)
             label = html.escape(label)
             result.append(f'<img src="{href}" alt="{label}">' if image else f'<a href="{href}">{label}</a>')
             pos = match.end()
@@ -254,13 +256,16 @@ def excluded_hashes(projection, product):
     return blocked
 
 
+MIGRATION_PREFIX = b'{"aegisMigrationV1":'
+
+
 def check_import(path, digest, blocked):
     require(digest not in blocked, "DOC_SCOPE 附件或制品含非授权资料副本")
     with path.open("rb") as stream:
         prefix = stream.read(4096)
-    require(not (prefix.startswith("# 交付中心".encode()) or b'data-aegis-docs="1"' in prefix or
+    require(not (prefix.startswith(MIGRATION_PREFIX) or prefix.startswith("# 交付中心".encode()) or b'data-aegis-docs="1"' in prefix or
                  (b'<html lang="zh-CN">' in prefix and CSS.encode() in prefix)),
-            "DOC_SCOPE 不允许重复收录生成的交付中心")
+            "DOC_SCOPE 禁止收录迁移备份或已编制交付中心")
 
 
 def sources(rows):
@@ -274,6 +279,7 @@ def sources(rows):
             require(name.split("/")[0] == safe_name(row["source"]).split("/")[0],
                     "DOC_ASSET 图片必须位于本册授权分区")
             raw = source_bytes(child(ROOT, rel))
+            require(not raw.startswith(MIGRATION_PREFIX), "DOC_SCOPE 禁止把迁移备份编入分册")
             size += len(raw)
             require(size <= 64*1024*1024 and not CONTENT.search(raw), "DOC_INPUT 资料超限或需要脱敏")
             if rel == row["source"]:

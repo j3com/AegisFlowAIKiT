@@ -508,6 +508,32 @@ python -B -X utf8 scripts/documents/main.py open --release RELEASE_DIR --type in
 
 **从早期候选升级**　先备份自管资料和工具登记。已有同名脚本、两份 JSON 或手改时先盘点，保留原件，明确归属后再在副本预览并升级。两份文件仅供项目内部使用，不要公开。归档时须获准比对两份原件指纹，附件及制品不得夹带原样副本，改写内容仍须人工复核。新入口会改变生成器摘要，需另选版次编制并重新审阅。回退时逆序恢复工具快照，自管资料按独立备份核验，勿让旧工具承担新增检查。
 
+### 5. 已有合规分册的原地登记
+
+只在受控、完整的项目副本操作。先按上节盘点，暂停编辑、构建和同步，独立备份整个项目并核对备份访问权限。须有权查看全部受众和备份原件。以下命令从受信套件目录运行，示例根为 ./sample。旧版先单独预演普通项目升级，核实手改和恢复后再升级到同一套件版本。未登记先核实来源。已经启用文档的版本走原有升级流程。新建初稿用第 1 节。
+
+1. 仅接收完整登记、尚未启用文档的项目。准备 v1 目录、适用的正文与图片，产品与 deploy/config/build.json 一致，缺配置时核对 build.example.json。当前范围要求每个受众都有适用内容。不接受 na、已有私有映射或变更单、未知原件、缺页、别名、链接文件或手改工具。不要通过删除资料、放宽权限或改分类强行通过。
+2. 生成本地计划，核对 product、edition、policy、groups、originals、references、tools、targets、gates 和 restore。报告含敏感路径与引用，严禁作为客户资料。计划逐个核验客户、内部、受限三个视角。每份原件最多 4 MiB，正文及图片合计最多 64 MiB。分册目录最多 4000 项，目录层数受限。历史与派生只标记边界，不展开内容。未分类或缺失时停止。
+3. 单独保存并审批计划中的 sha256。将下文 PLAN_SHA256 整体替换为独立保留的 64 位值。在同一项目路径预览，批准后仅去掉 apply 命令末尾的 --dry-run 执行。升级工具或更换副本后重新计划。摘要用于发现变化，不能代替授权。
+
+```text
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --docs-migration plan --docs-audience restricted --json
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --docs-migration apply --docs-audience restricted --plan-sha256 PLAN_SHA256 --dry-run
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --registration --require-docs --json
+```
+
+执行后再跑最后一行，逐项核对告警，再按第 4 节复验读者视角。只增加八个文档工具，更新受管 delivery.py 和本机登记。不改 AGENTS.md、技能、CI、分册或历史证据。需要同步技能时另行预演普通升级，先结束本次恢复窗口。工具变化后重新编制并审阅，旧版审批不能沿用。
+
+**恢复**　在同一副本、同版套件下使用原批准摘要。执行或恢复中断时先停止其他进程并保全现场。核实 .ai-kit/doc-migrations/摘要/ 下的 tools.json、originals.json 和各写入凭据。两份备份按原始字节分别保存受影响工具及登记、项目目录及原件，内容未加密，须另行离线保管。备份目录与迁移报告不可提交或随包交付。
+
+```text
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --docs-migration restore --docs-audience restricted --plan-sha256 PLAN_SHA256 --dry-run
+```
+
+预览并经批准后去掉 --dry-run。恢复按逆序还原工具和登记，逐项重验正文、权限及引用。后续手改、工具身份变化、依据不完整或权限不匹配时停止，保留双方。正文始终原地保留，损坏时从独立备份人工比对恢复。禁止使用 --force。已成功恢复可重复核对。保留的备份会阻止用相同摘要再次登记。若两份备份未能成对生成，工具尚未开始写入，保留临时目录并核实后重试。
+
+仅适用本地、权限相容且独占的副本。Windows 核验读写位、所有者、组及 DACL，其他平台要求支持扩展属性检查并拒绝现有扩展属性。PLAN 或预览成功不保证目标盘具备写入空间、权限继承或原子替换能力。发生 FAIL 时按失败阶段核查，禁止跳过校验。协作锁不防外部强制写入。未覆盖任意断电、网络共享、恶意并发或改写后的敏感内容识别。
+
 ## v7.6.0 站点签收迁移
 
 旧命令继续核对日期格式和日历有效性，已有签收不改判。需要排除未来日期的项目须在签收命令显式提供 `--require-site-clock SITE`、`--site-clock FILE` 和 `--site-clock-sha256 SHA256`。治理等级 strict 不会自动打开这项核验。
