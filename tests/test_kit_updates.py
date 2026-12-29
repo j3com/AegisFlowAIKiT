@@ -65,7 +65,11 @@ class Updates(unittest.TestCase):
         t.call(*t.init, "--docs-profile", "standard")
         t.call(*t.manage, "--registration", "--require-updates", "--require-docs", readonly=True)
         t.call(*t.manage, "--registration", "--require-updates", readonly=True)
-        self.assertIn("kit_updates.py", (t.root/"AGENTS.md").read_text("utf8"))
+        self.assertIn("$strict-engineering 查 kit_updates.py", (t.root/"AGENTS.md").read_text("utf8"))
+        skill = (t.root/".agents/skills/strict-engineering/SKILL.md").read_text("utf8")
+        for marker in ("--registration --require-updates", "scripts/kit_updates.py status",
+                       "本窗口用户明确同意", "fetch --approve", "--ticket", "禁止自动执行"):
+            self.assertIn(marker, skill)
         self.assertEqual(t.call(t.root/"scripts/kit_updates.py", "status", readonly=True)["status"], "opt-in")
         path = t.root/".ai-kit/manifest.json"
         raw = path.read_bytes()

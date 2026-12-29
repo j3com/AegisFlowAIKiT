@@ -134,8 +134,8 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
 ## 流程
-每次编码任务开始，核实脚本来自受信套件且登记一致（从受信套件用 --registration --require-updates 核对），再运行 python -I -B scripts/kit_updates.py status。未登记或有手改时暂停助手。opt-in 时询问是否允许本项目定期匿名检查官方 GitHub，用户同意才执行 enable 后再 status，明确拒绝则 disable。CI、离线或禁止联网时跳过。available 时在当前窗口展示当前版、目标版、来源、固定提交、清单摘要及仅下载范围。只有本窗口用户明确同意该具体版本，才立即用同一脚本 fetch --approve 目标版本号 --ticket 本次票据，过期或目标变化须重新展示并征询。拒绝或稍后、检查失败均继续原任务。禁止自动执行下载内容，项目升级和全局切换分别另行授权。
-先运行 python -B scripts/lifecycle.py brief 和同脚本 evolve，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开，保留强制检查。
+开工按 $strict-engineering 查 kit_updates.py。
+运行 python -B scripts/lifecycle.py brief 及 evolve，用 $roadmap 核对 ROADMAP.md 与反馈，按需展开，保留强制检查。
 $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
 
 发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。

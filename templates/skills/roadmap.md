@@ -23,4 +23,4 @@ v7.4.1 起，将机器耗时和人员工时分批。按回执核对每项计时�
 
 v7.5 起，需同组证明时用 metrics --require-cohort。按 LIFECYCLE.md 独立保留事前登记，使用 reconcile --input audit.json 核对用量、失败、缺侧及工时。回执冲突先停止，未验证的实际收益保持未知。
 
-每次编码任务开始，核实脚本来自受信套件且登记一致（从受信套件用 --registration --require-updates 核对），再运行 python -I -B scripts/kit_updates.py status。未登记或有手改时暂停助手。opt-in 时询问是否允许本项目定期匿名检查官方 GitHub，用户同意才执行 enable 后再 status，明确拒绝则 disable。CI、离线或禁止联网时跳过。available 时在当前窗口展示当前版、目标版、来源、固定提交、清单摘要及仅下载范围。只有本窗口用户明确同意该具体版本，才立即用同一脚本 fetch --approve 目标版本号 --ticket 本次票据，过期或目标变化须重新展示并征询。拒绝或稍后、检查失败均继续原任务。禁止自动执行下载内容，项目升级和全局切换分别另行授权。
+按项目 $strict-engineering 的 kit_updates.py 规则检查稳定版。本任务已检查则沿用结果，勿重复签发票据。未接入或规则不完整时暂停该功能。

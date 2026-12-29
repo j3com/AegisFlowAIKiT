@@ -392,7 +392,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 ## 稳定版提醒与下载
 
-项目安装本版后，支持读取项目规则的编码助手在任务开始时检查。没有后台进程或定时推送。已接入旧版的项目需先按[升级与恢复](#六升级恢复和卸载)预览、备份、获准后升级。保留自定义 AGENTS.md 时，人工合并新版任务启动规则。未安装也可从受信新版套件运行 `python -I -B templates/kit_updates.py --project-root PROJECT status` 及下列动作，目标须已有完整项目登记。
+项目安装本版后，支持读取项目规则的编码助手在任务开始时检查。没有后台进程或定时推送。已接入旧版的项目需先按[升级与恢复](#六升级恢复和卸载)预览、备份、获准后升级。保留自定义 AGENTS.md 或 strict-engineering 技能时，人工合并任务启动规则和技能中的授权步骤，避免重复检查。未安装也可从受信新版套件运行 `python -I -B templates/kit_updates.py --project-root PROJECT status` 及下列动作，目标须已有完整项目登记。
 
 1. 先从与项目配套的受信套件运行 `python -B manage_ai_kit.py --project-root PROJECT --registration --require-updates`。确认 PASS，单独检查为 16/16。异常时保留同名文件，停止使用项目脚本。以下操作在项目根目录进行。
 2. 运行 `python -I -B scripts/kit_updates.py status`。首次返回 opt-in，不访问网络。只在用户同意本项目检查后，将 status 换成 enable，再运行 status。明确拒绝或随时停用用 disable，保留已经下载的文件。设置 AI_KIT_OFFLINE=1 暂停，CI 和 GitHub Actions 自动跳过。禁止联网时不启动检查。

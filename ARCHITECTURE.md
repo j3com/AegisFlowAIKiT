@@ -152,6 +152,6 @@ manage_ai_kit.py 单独分派给 common/document_migration.py。复用登记、�
 
 ### KIT-770E · 分册与任务启动
 
-common/documents.py 按技术栈和角色仅在首次生成时添加读者与提示。文档 tools 在导入部署工具之前清点，运行时仍走原验读和审批。common/kit.py 另将 templates/kit_updates.py 登记成项目脚本。AGENTS 与路线技能约束当前窗口授权，独立于只读 brief 和项目升级链。无后台服务。AI_KIT_OFFLINE=1 可临时停用检查。
+common/documents.py 按技术栈和角色仅在首次生成时添加读者与提示。文档 tools 在导入部署工具之前清点，运行时仍走原验读和审批。common/kit.py 另将 templates/kit_updates.py 登记成项目脚本。AGENTS 指向项目必装的 strict-engineering 技能，路线技能复用同一检查，约束当前窗口授权，独立于只读 brief 和项目升级链。无后台服务。AI_KIT_OFFLINE=1 可临时停用检查。
 
 仅访问固定官方 HTTPS 主机，按 main 对象读取公开发布登记与摘要，校验受限路径和内容。授权分为持久项目开关和短期指定版本票据。私有更新目录加独占锁，同文件系统暂存并校验后改名，不执行原件。面向本机受信工作区，不提供对恶意本地管理员、并发替换或上游仓库失陷的防护。见[用户流程](README_AI_KIT.md#稳定版提醒与下载)。
