@@ -2,6 +2,8 @@
 
 L3。起点为 [KIT-770B 复核](../archive/KIT-770B.md)后的本地 v7.7.0 候选。先核对版本、受管文件和当前授权。正式入口仍为 v7.6.0。
 
+已在本地独立分支完成 D06。[复核记录](../archive/KIT-770C.md)包含结果与未验证范围。以下保留启动时的评审顺序。
+
 ## 范围和顺序
 
 1. 用三档合成项目和未启用项目对照。列出 common/governance.py 的 discover、common/kit.py 的 project、component 和 distribute 各自使用的技能集合。设计同一份项目需求，复用同名冲突保护、共享复用、缺项提醒及按需同步。不得将三技能直接加入全局共用的 ADDITIONS 或 EXTRA。
