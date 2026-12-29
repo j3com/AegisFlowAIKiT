@@ -110,7 +110,7 @@ def scaffold(plan, stack, mode, profile, roles=()):
             plan.put("deploy/" + path.name, text, "shipping")
     if "documents" in plan.config:
         from common.documents import initialize
-        initialize(plan, product)
+        initialize(plan, product, stack, profile, roles)
     for name, value in examples.items():
         plan.put(f"deploy/config/{name}.example.json", json.dumps(value, ensure_ascii=False, indent=2), "shipping")
     for name, action in {"check_environment": "check", "health_check": "verify",

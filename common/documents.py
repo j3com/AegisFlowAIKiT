@@ -164,7 +164,53 @@ def configure(plan):
         validate_catalog(plan.get(CATALOG), requested)
 
 
-def initialize(plan, product):
+# Guidance follows the existing seven volumes. Seeds are project-owned after the first write.
+GUIDANCE = {
+    "web": ("业务操作员", (
+        "列出岗位、交易状态和越权时的结果", "画出页面、服务和会话边界",
+        "说明表单提交、重复点击与超时后如何核对交易", "记录接口错误码、权限校验与缓存失效",
+        "写清静态资源和接口的发布顺序及缓存回退", "记录浏览器版本、视口、键盘操作与越权反例",
+        "列出受支持浏览器和升级后需重登的条件")),
+    "backend": ("接口调用方", (
+        "明确请求方、数据归属和重试约束", "说明服务依赖、事务边界与降级路径",
+        "用脱敏请求说明成功、超时和重复请求的处理", "记录接口契约、幂等键与版本兼容",
+        "核对数据库备份、迁移顺序和旧客户端回退条件", "记录幂等、并发、鉴权和数据恢复用例",
+        "列出弃用接口、迁移窗口与最低客户端版本")),
+    "android": ("移动端用户", (
+        "列出系统版本、权限用途与拒绝后的可用功能", "说明前后台切换、进程重建与本地数据边界",
+        "说明首次授权、撤销权限和离线恢复步骤", "记录生命周期、接口和存储迁移",
+        "核对包名、签名一致性、保留数据升级与回退", "分列模拟器和真机的机型、系统与权限结果",
+        "说明最低系统版本、包版本和不可逆迁移")),
+    "robot": ("设备操作员", (
+        "明确控制权、人员安全与禁用条件", "标注控制链、应答源、时钟与失效保护",
+        "写明操作前置条件、失联提示与安全停止", "记录指令序号、超时、状态时效与重连规则",
+        "核对控制端与固件配套，注明安全停机和回退条件", "分别记录命令发送、应答、状态读回、物理结果和现场签收",
+        "列出软硬件配套版本与仿真未覆盖的限制")),
+    "embedded": ("现场维护员", (
+        "列出板卡版本、供电条件与安全状态", "说明引导区、分区与掉电保护",
+        "说明指示灯、升级状态和异常时的停止条件", "记录引脚、总线协议、时序与资源预算",
+        "核对固件标识、备份、恢复模式与回滚条件", "分别记录断电恢复、板上读回和外部测量证据",
+        "列出板型、引导程序、固件和配置兼容范围")),
+}
+
+
+def guidance(stack, profile, roles, volume, light):
+    from common.profiles import ROLES
+    readers, lines = [], []
+    for key in dict.fromkeys((stack, profile)):
+        if key not in GUIDANCE:
+            continue
+        reader, prompts = GUIDANCE[key]
+        if light or volume == 3:
+            readers.append(reader)
+        selected = (prompts[2], prompts[4], prompts[5]) if light else (prompts[volume-1],)
+        lines.extend(f"[待编写] {text}。" for text in selected)
+    if light or volume == 6:
+        lines.extend("[待编写] "+ROLES[role] for role in roles)
+    return readers, "".join("\n"+line+"\n" for line in lines)
+
+
+def initialize(plan, product, stack="general", profile=None, roles=()):
     policy = plan.config.get("documents")
     if not policy:
         return
@@ -182,9 +228,10 @@ def initialize(plan, product):
         source = f"deliverables/{i:02}_{title}/README.md"
         if plan.get(source) is not None:
             raise ValueError(f"项目正文已存在 {source}")
-        plan.pending[source] = f"# {title}\n\n[待编写] {topics}\n".encode()
+        readers, hints = guidance(stack, profile, roles, i, light)
+        plan.pending[source] = f"# {title}\n\n[待编写] {topics}\n{hints}".encode()
         public = light or i not in (2, 4)
-        docs.append(dict(id=f"DOC-{i:02}", title=title, ownerRole=owner, readers=[owner],
+        docs.append(dict(id=f"DOC-{i:02}", title=title, ownerRole=owner, readers=[owner, *readers],
                          source=source, assets=[], classification="customer" if public else "internal",
                          requirements=[], tests=[], chapters=[], applicability="required"))
     data = dict(schemaVersion=1, docsProfile=policy["profile"], product=product, edition="1.0", documents=docs)

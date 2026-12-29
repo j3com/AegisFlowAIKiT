@@ -390,7 +390,21 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 ## 按版本迁移
 
+## 稳定版提醒与下载
+
+项目安装本版后，支持读取项目规则的编码助手在任务开始时检查。没有后台进程或定时推送。已接入旧版的项目需先按[升级与恢复](#六升级恢复和卸载)预览、备份、获准后升级。保留自定义 AGENTS.md 时，人工合并新版任务启动规则。未安装也可从受信新版套件运行 `python -I -B templates/kit_updates.py --project-root PROJECT status` 及下列动作，目标须已有完整项目登记。
+
+1. 先从与项目配套的受信套件运行 `python -B manage_ai_kit.py --project-root PROJECT --registration --require-updates`。确认 PASS，单独检查为 16/16。异常时保留同名文件，停止使用项目脚本。以下操作在项目根目录进行。
+2. 运行 `python -I -B scripts/kit_updates.py status`。首次返回 opt-in，不访问网络。只在用户同意本项目检查后，将 status 换成 enable，再运行 status。明确拒绝或随时停用用 disable，保留已经下载的文件。设置 AI_KIT_OFFLINE=1 暂停，CI 和 GitHub Actions 自动跳过。禁止联网时不启动检查。
+3. 已启用后六小时内复用成功结果。要立即核对，用 check。只匿名访问 api.github.com 和 raw.githubusercontent.com 的 [官方仓库](https://github.com/j3com/AegisFlowAIKiT)，不带项目路径、源码或凭据。固定 main 提交核对正式登记、发布报告及清单。候选未归档、超时或校验失败时报告 unverified，继续原编码任务，稍后重试。校验依赖官方仓库和 HTTPS 的可信性，不能替代独立签名。
+4. available 时在**当前任务窗口**展示当前版、目标版、来源、固定提交、清单 SHA-256 和写入范围。例如“项目 v7.5.0，官方稳定版 v7.6.0。是否只下载该版本到本项目私有缓存？”同时展示实际提交与摘要。只有用户明确同意后，助手立即执行 `python -I -B scripts/kit_updates.py fetch --approve X.Y.Z --ticket TICKET`，填入刚展示的版本号与本次返回的票据。未回复、拒绝、上次同意检查或其他窗口的回复均不授权下载。票据限本地项目、本次检查、30 分钟内一次使用，重新检查会替换。票据用于防串单，聊天授权由当前助手核实。目标变化、过期或中断要重新检查和询问。
+5. downloaded 或 verified 表示归档原件和清单已核对。缓存为 `.ai-kit/updates/AegisFlowAIKiT-vX.Y.Z`。再次 status 时，完整副本返回 cached，无需重复下载。不得提交缓存或执行下载内容。手改冲突、异常状态或遗留 .busy 时，确认无并发进程，独立备份并移走冲突目录，再从 opt-in 开始。卸载、快照恢复不会代管下载缓存。后续项目升级、全局切换分别核对备份、恢复条件和授权。
+
 ## v7.7.0 产品交付文档
+
+首次生成分册会结合主栈、附加栈和设备角色给出草稿提示。Web 核对权限和交易，后端核对幂等和迁移，Android 分开模拟器与真机，机器人分列命令、应答、读回、物理结果，嵌入式核对板型和断电恢复。light 生成合册，存量正文和用户手改保持原样。提示不能替代实际证据。
+
+在受信套件登记检查通过后，运行 `python -B scripts/documents/main.py tools --json` 静态清点文件。必需工具缺失会以 DOC_TOOL_REQUIRED 和退出码 3 中止。清点不执行部署工具，也不证明其内容正确。open --launch 只在显式请求时尝试打开已验读的本地首页。查看 launch_status，预览、CI、无桌面或浏览器不可用时保留首页路径，不能算已启动。
 
 需要给不同读者交付分册时显式启用。文档规格与技术栈、治理等级互相独立。旧项目默认不启用。以下命令供获准版本使用，候选只在隔离测试副本运行。
 

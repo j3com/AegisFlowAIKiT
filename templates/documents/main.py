@@ -5,7 +5,67 @@ import argparse
 import os
 from pathlib import Path
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]/"deploy"))
+import json
+import stat
+
+DEPLOY = Path(__file__).absolute().parents[2]/"deploy"
+CORE = ("kit_core.py", "delivery.py", "verify_package.py", "quality_gate.py", "risk.py", "document_set.py")
+
+
+def available(path):
+    try:
+        for part in (path, *path.parents):
+            info = part.lstat()
+            if stat.S_ISLNK(info.st_mode) or getattr(info, "st_file_attributes", 0) & stat.FILE_ATTRIBUTE_REPARSE_POINT:
+                return False
+        info = path.stat()
+        return stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and info.st_size > 0
+    except OSError:
+        return False
+
+
+def preflight(action):
+    # Check before importing deploy code so a missing kit_core can still be diagnosed.
+    required = CORE + (("document_audit.py",) if action in ("audit", "tools") else ())
+    missing = [name for name in required if not available(DEPLOY/name)]
+    if missing or action == "tools":
+        if action == "tools":
+            parser = argparse.ArgumentParser(description="只读清点文档入口依赖", allow_abbrev=False)
+            parser.add_argument("action", choices=["tools"])
+            parser.add_argument("--json", action="store_true")
+            parser.add_argument("--dry-run", action="store_true")
+            parser.parse_args()
+        result = dict(status="FAIL" if missing else "PASS", required=required, missing=missing,
+                      optional={"browser": "NOT_REQUESTED"}, executed=False, field_acceptance="NOT_ASSERTED")
+        if missing:
+            result.update(code="DOC_TOOL_REQUIRED", reason="必需工具不可用，请从受信套件核对登记")
+        print(json.dumps(result))
+        raise SystemExit(3 if missing else 0)
+
+
+def launch(home, args):
+    if not args.launch:
+        return "NOT_REQUESTED"
+    if args.dry_run:
+        return "SKIPPED_PREVIEW"
+    if os.getenv("CI"):
+        return "SKIPPED_CI"
+    if not (os.name == "nt" or sys.platform == "darwin" or os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
+        return "SKIPPED_HEADLESS"
+    try:
+        import webbrowser
+    except ImportError:
+        return "SKIPPED_UNAVAILABLE"
+    try:
+        return "OPENED" if webbrowser.open(home.as_uri(), new=2) else "SKIPPED_UNAVAILABLE"
+    except (OSError, webbrowser.Error):
+        return "SKIPPED_UNAVAILABLE"
+
+
+if __name__ == "__main__":
+    preflight(sys.argv[1] if len(sys.argv) > 1 else None)
+
+sys.path.insert(0, str(DEPLOY))
 from kit_core import main, release_dir, require
 
 
@@ -44,13 +104,9 @@ def review(action, delivery, docs):
         home = docs.child(folder, "README.html")
     except (OSError, ValueError, KeyError, TypeError, AttributeError, RuntimeError):
         raise ValueError("DOC_HOME 请核实授权与原件，先用相同参数 build、check") from None
-    opened = False
-    if args.launch and not args.dry_run and not os.getenv("CI") and (
-            os.name == "nt" or sys.platform == "darwin" or os.getenv("DISPLAY") or os.getenv("WAYLAND_DISPLAY")):
-        import webbrowser
-        opened = webbrowser.open(home.as_uri(), new=2)
+    status = launch(home, args)
     return dict(status="PLAN" if args.dry_run else "PASS", home=str(home),
-                opened=opened, field_acceptance="NOT_ASSERTED")
+                opened=status == "OPENED", launch_status=status, field_acceptance="NOT_ASSERTED")
 
 
 def run():

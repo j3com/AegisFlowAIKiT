@@ -7,6 +7,8 @@ from common.git_ops import git
 def main(args):
     if args.docs_profile and (not args.upgrade or args.scope != "project"):
         raise ValueError("--docs-profile 仅支持项目升级")
+    if args.require_updates and not args.registration:
+        raise ValueError("--require-updates 只能用于 --registration")
     if args.require_docs and not args.registration:
         raise ValueError("--require-docs 只能用于 --registration")
     if args.require_signoff and not args.registration:
@@ -68,6 +70,7 @@ def main(args):
 if __name__ == "__main__":
     parser = options("按清单维护已安装的 AI Kit", "project")
     parser.add_argument("--docs-profile", choices=("light", "standard", "strict"))
+    parser.add_argument("--require-updates", action="store_true", help="核对项目级稳定版助手")
     parser.add_argument("--require-docs", action="store_true", help="核对产品文档和交付工具登记")
     parser.add_argument("--require-signoff", action="store_true", help="登记检查同时核对签收脚本")
     parser.add_argument("--require-evolution", action="store_true", help="登记检查同时核对项目改进及技术来源脚本")

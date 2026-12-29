@@ -134,6 +134,7 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
             rules += "\n" + template(f"stacks/{name}.md")
     rules += """
 ## 流程
+每次编码任务开始，核实脚本来自受信套件且登记一致（从受信套件用 --registration --require-updates 核对），再运行 python -I -B scripts/kit_updates.py status。未登记或有手改时暂停助手。opt-in 时询问是否允许本项目定期匿名检查官方 GitHub，用户同意才执行 enable 后再 status，明确拒绝则 disable。CI、离线或禁止联网时跳过。available 时在当前窗口展示当前版、目标版、来源、固定提交、清单摘要及仅下载范围。只有本窗口用户明确同意该具体版本，才立即用同一脚本 fetch --approve 目标版本号 --ticket 本次票据，过期或目标变化须重新展示并征询。拒绝或稍后、检查失败均继续原任务。禁止自动执行下载内容，项目升级和全局切换分别另行授权。
 先运行 python -B scripts/lifecycle.py brief 和同脚本 evolve，用 $roadmap 核对 ROADMAP.md 和反馈。按需展开，保留强制检查。
 $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
 
@@ -210,6 +211,7 @@ $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，
         assets["scripts/firmware.example.json"] = template("firmware.example.json")
     for helper in EVOLUTION_HELPERS:
         assets["scripts/" + helper] = template(helper)
+    assets["scripts/kit_updates.py"] = template("kit_updates.py")
     assets.update(examples(keys))
     for rel, text in assets.items():
         asset(plan, rel, text.replace("__PACKAGE__", package), "project")
@@ -250,6 +252,9 @@ def warn_handoff(plan, assets):
         elif (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
             plan.log("WARN", f"{rel} 与当前模板不同，请核对脚本和工作流是否配套支持 --strict")
 
+    rel = "scripts/kit_updates.py"
+    if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != (assets[rel].rstrip()+"\n").encode():
+        plan.log("WARN", "保留旧更新助手，先独立备份并用 --registration --require-updates 核对，禁止自动执行")
     for helper in EVOLUTION_HELPERS:
         rel = "scripts/" + helper
         expected = (assets[rel].rstrip() + "\n").encode("utf-8")

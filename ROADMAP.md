@@ -220,3 +220,25 @@
 |7.7.0|REQ-212|KIT-770D|verified|工具快照额外字段须在恢复写入前拒绝|common/document_migration.py|TEST-212|tests/test_documents_migration.py#test_docs_backup_integrity|
 |7.7.0|REQ-213|KIT-770D|verified|禁止跨项目使用计划或产品不一致|common/document_migration.py|TEST-213|tests/test_documents_migration.py#test_docs_project_binding|
 |7.7.0|REQ-214|KIT-770D|verified|标准与严格分册升级恢复保持原件|common/document_migration.py|TEST-214|tests/test_documents_migration.py#test_docs_gate_profiles|
+|7.7.0|REQ-215|KIT-770E|verified|Web 岗位与交易证据交付恢复|common/documents.py|TEST-215|tests/test_document_stacks.py#test_docs_web|
+|7.7.0|REQ-216|KIT-770E|verified|后端接口与幂等证据交付恢复|common/documents.py|TEST-216|tests/test_document_stacks.py#test_docs_backend|
+|7.7.0|REQ-217|KIT-770E|verified|Android 权限与真机证据交付恢复|common/documents.py|TEST-217|tests/test_document_stacks.py#test_docs_android|
+|7.7.0|REQ-218|KIT-770E|verified|机器人命令及物理结果分开验读|common/documents.py|TEST-218|tests/test_document_stacks.py#test_docs_robot|
+|7.7.0|REQ-219|KIT-770E|verified|嵌入式断电证据与目录回退|common/documents.py|TEST-219|tests/test_document_stacks.py#test_docs_embedded|
+|7.7.0|REQ-220|KIT-770E|verified|组合技术栈保留角色、手改和受众|common/documents.py|TEST-220|tests/test_document_stacks.py#test_docs_composite|
+|7.7.0|REQ-221|KIT-770E|verified|通用合册保持原始语义|common/documents.py|TEST-221|tests/test_document_stacks.py#test_docs_generic|
+|7.7.0|REQ-222|KIT-770E|verified|必需组件缺失返回结构化诊断|templates/documents/main.py|TEST-222|tests/test_document_stacks.py#test_docs_required_tools|
+|7.7.0|REQ-223|KIT-770E|verified|可选浏览器未启动明确原因|templates/documents/main.py|TEST-223|tests/test_document_stacks.py#test_docs_optional_tools|
+|7.7.0|REQ-224|KIT-770E|verified|工具清点不执行部署实现|templates/documents/main.py|TEST-224|tests/test_document_stacks.py#test_docs_tool_inventory|
+|7.7.0|REQ-225|KIT-770E|verified|项目助手登记与手改保留|templates/kit_updates.py|TEST-225|tests/test_kit_updates.py#test_update_registration|
+|7.7.0|REQ-226|KIT-770E|verified|首次询问和停用不联网|templates/kit_updates.py|TEST-226|tests/test_kit_updates.py#test_update_optin|
+|7.7.0|REQ-227|KIT-770E|verified|CI 与离线禁止自动访问|templates/kit_updates.py|TEST-227|tests/test_kit_updates.py#test_update_offline|
+|7.7.0|REQ-228|KIT-770E|verified|六小时复用与过期刷新|templates/kit_updates.py|TEST-228|tests/test_kit_updates.py#test_update_ttl|
+|7.7.0|REQ-229|KIT-770E|verified|票据轮换、期限与具体版本|templates/kit_updates.py|TEST-229|tests/test_kit_updates.py#test_update_consent|
+|7.7.0|REQ-230|KIT-770E|verified|只接受正式登记与唯一键|templates/kit_updates.py|TEST-230|tests/test_kit_updates.py#test_update_published|
+|7.7.0|REQ-231|KIT-770E|verified|固定提交变化停止下载|templates/kit_updates.py|TEST-231|tests/test_kit_updates.py#test_update_changed|
+|7.7.0|REQ-232|KIT-770E|verified|清单与文件摘要失败撤销暂存|templates/kit_updates.py|TEST-232|tests/test_kit_updates.py#test_update_digest|
+|7.7.0|REQ-233|KIT-770E|verified|拒绝越界、别名和重定向|templates/kit_updates.py|TEST-233|tests/test_kit_updates.py#test_update_paths|
+|7.7.0|REQ-234|KIT-770E|verified|只缓存不安装且拒绝覆盖手改|templates/kit_updates.py|TEST-234|tests/test_kit_updates.py#test_update_download|
+|7.7.0|REQ-235|KIT-770E|verified|授权与本地项目绑定|templates/kit_updates.py|TEST-235|tests/test_kit_updates.py#test_update_binding|
+|7.7.0|REQ-236|KIT-770E|verified|同版不降级且超时不误报|templates/kit_updates.py|TEST-236|tests/test_kit_updates.py#test_update_no_downgrade|

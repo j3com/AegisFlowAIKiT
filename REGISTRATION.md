@@ -125,3 +125,5 @@ def project_registration_ok(exit_code, stdout):
 该检查核对私有登记、当前模板、磁盘内容和声明头。完整分册与受众检查另用 [build 及 check](README_AI_KIT.md#v770-产品交付文档)。未启用、旧版不支持或工具不匹配时停止。私有登记不随交付分发，接收端独立检查外部摘要。
 
 已有合规 v1 分册见[原地登记与恢复](README_AI_KIT.md#5-已有合规分册的原地登记)。受信套件的 --docs-migration plan 要求已登记、未启用且版本一致。--audit-docs 的 INFO 只说明已盘点，不证明资料完备。普通升级、卸载和 --restore 不自动执行此迁移或还原项目正文。迁移独立保存工具与项目原件两份备份，专用恢复需原批准摘要。
+
+v7.7.0 起可选 --registration --require-updates，完整项目单项为 16/16，可与 --require-docs 联用。仅接受由项目安装器登记、原始为空、内容与当前模板一致的助手。只读检查不启用联网。未确认来源、存在手改或缺少登记时保留原件，参阅[稳定版提醒与下载](README_AI_KIT.md#稳定版提醒与下载)。
