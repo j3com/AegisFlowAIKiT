@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-770E D08 跨栈验收与稳定版更新 | 进行中 | [任务卡](docs/tasks/KIT-770E.md) |
+| KIT-770F 候选整体复核与托管决策 | 待评审 | [任务卡](docs/tasks/KIT-770F.md) |
+| KIT-770E D08 跨栈验收与稳定版更新 | 已完成 | [实现与复验](docs/archive/KIT-770E.md) |
 | KIT-770D D07 存量分册原地登记与恢复 | 已完成 | [实现与复验](docs/archive/KIT-770D.md) |
 | KIT-770C D06 技能与影响分析 | 已完成 | [实现与复验](docs/archive/KIT-770C.md) |
 | KIT-770B 文档候选复核 | 已完成 | [复核与边界](docs/archive/KIT-770B.md) |
