@@ -7,7 +7,7 @@ from common.file_ops import Plan, digest, safe
 from templates import ui, sync
 from common.shipping import scaffold
 from common.profiles import compose, enrich, examples
-from common.governance import ADDITIONS, MODES, UI, seed, discover
+from common.governance import ADDITIONS, MODES, UI, seed, discover, document_skills, DOCUMENT_SKILLS
 
 TEMPLATES = KIT / "templates"
 EXTRA = ("roadmap", "project-audit", "task-plan", "regression-check", "release-check",
@@ -140,6 +140,10 @@ $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，
 发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。
 """
     rules += f"\n## 项目治理与界面场景\n治理强度 {governance}，界面类型 {ui_profile}。{UI[ui_profile]}\n"
+    if document_skills(plan):
+        rules += ("\n产品文档按需调用 $doc-plan 规划、$doc-maintain 追踪变更、$doc-check 核验。"
+                  "从项目根运行 python -B scripts/documents/main.py audit --audience customer 盘点客户资料。"
+                  "先核对受众授权，未映射项需人工复核。\n")
     rules += template("conduct.md")
     rules += "\n按任务查阅 docs/engineering/WORKFLOW.md 与 docs/engineering/PROFILE.md。"
     rules += sections.get("编码约束", "")
@@ -174,6 +178,17 @@ $task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，
     for name in EXTRA:
         if name not in reused:
             skill(plan, "project", name, owner="project")
+    for name in document_skills(plan):
+        if name in reused:
+            continue
+        rel = f".agents/skills/{name}/SKILL.md"
+        data, item = plan.get(rel), plan.files.get(rel)
+        if ((data is not None and not item) or (item and
+                (item["owner"] != "documents" or item.get("shared") or
+                 (data is not None and digest(data) != item["sha"])))):
+            plan.log("WARN", f"保留项目自有或已修改的文档技能 {name}，请人工核对")
+            continue
+        skill(plan, "project", name, owner="documents")
     for rel, text in docs.items():
         item = plan.files.get(rel, {})
         if plan.get(rel) is None or (item.get("owner") == "seed" and digest(plan.get(rel)) == item["sha"]):
@@ -343,10 +358,15 @@ def distribute(plan, targets, clean=False, *, skill_mode=None, check_shared=Fals
             plan.log("WARN", f"技能 {name} 的正文为空，请核对项目技能")
     names = [name.casefold().replace("-", "_") for name, _, _ in skills]
     if "project" in plan.config or check_shared:
-        required = set(EXTRA) | {"strict-engineering"}
+        required = set(EXTRA) | {"strict-engineering"} | set(document_skills(plan))
         optional = {"ui-designer", "ui-verify", "handover"}
         mentioned = set(re.findall(r"\$([a-z][a-z0-9_-]*)", agents.decode("utf-8-sig")))
         required.update(optional & mentioned)
+        if check_shared:
+            from common.documents import CATALOG
+            required.update(mentioned.intersection(DOCUMENT_SKILLS))
+            if safe(plan.root, CATALOG).is_file() and safe(plan.root, "scripts/documents/main.py").is_file():
+                required.update(DOCUMENT_SKILLS)
         missing = sorted(required - sources.keys())
         if missing:
             plan.log("WARN", "以下技能仅在用户环境可用或缺失，未分发 " + ", ".join(missing)

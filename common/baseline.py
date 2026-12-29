@@ -191,7 +191,7 @@ def check_distribution(root, version):
 
 def check_source(args, root, version):
     if (getattr(args, "command", None) == "doctor" or getattr(args, "registration", False)
-            or getattr(args, "skills", False) or isolated(args)):
+            or getattr(args, "skills", False) or getattr(args, "audit_docs", False) or isolated(args)):
         return
     try:
         if not re.fullmatch(r"(?:0|[1-9][0-9]*)(?:\.(?:0|[1-9][0-9]*)){2}", version):

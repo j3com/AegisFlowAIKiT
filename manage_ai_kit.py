@@ -13,6 +13,11 @@ def main(args):
         raise ValueError("--require-signoff 只能用于 --registration")
     if args.require_evolution and not args.registration:
         raise ValueError("--require-evolution 只能用于 --registration")
+    if args.audit_docs:
+        if args.scope != "project" or args.force or args.backup:
+            raise ValueError("--audit-docs 仅支持项目只读盘点")
+        from common.documents import inventory
+        return inventory(scoped_plans(args, writing=False)[0][1])
     if args.registration:
         from common.registration import registration
         return registration(args)
@@ -63,11 +68,12 @@ if __name__ == "__main__":
     parser.add_argument("--require-evolution", action="store_true", help="登记检查同时核对项目改进及技术来源脚本")
     group = parser.add_mutually_exclusive_group()
     group.add_argument("--registration", action="store_true", help="只读核对项目登记与关键门禁模板")
+    group.add_argument("--audit-docs", action="store_true", help="只读盘点文档工具、同名冲突和项目自有目录")
     group.add_argument("--skills", action="store_true")
     group.add_argument("--upgrade", action="store_true")
     group.add_argument("--uninstall", action="store_true")
     group.add_argument("--restore", metavar="ID")
     args = parser.parse_args()
-    if not any((args.registration, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
-        parser.error("请选择 --registration、--skills、--backup、--restore ID、--upgrade 或 --uninstall")
+    if not any((args.registration, args.audit_docs, args.skills, args.upgrade, args.uninstall, args.restore, args.backup)):
+        parser.error("请选择 --registration、--audit-docs、--skills、--backup、--restore ID、--upgrade 或 --uninstall")
     raise SystemExit(run(parser, main))

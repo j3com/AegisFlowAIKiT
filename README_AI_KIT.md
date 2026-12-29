@@ -396,7 +396,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 
 ### 1. 预览和登记
 
-在受信套件目录选一条预览。先单独备份项目正文、审批原件和历史资料。已有 deliverables、同名入口、目录文件或手改交付工具时先停，核实所有权和迁移范围。不要删原件或强制接管。
+在受信套件目录先按[日常盘点](#4-日常变更时定位章节)核实存量，再选一条预览。先单独备份项目正文、审批原件和历史资料。已有 deliverables、同名入口、目录文件或手改交付工具时先停，核实所有权和迁移范围。不要删原件或强制接管。
 
 ```text
 python -B -X utf8 init_ai_kit.py --project-root ./sample --stack web --docs-profile standard --backup --dry-run
@@ -463,6 +463,50 @@ python -B -X utf8 03_一键部署工具/verify_package.py --docs-sha256 DOC_SHA 
 ```
 
 卸载保留项目目录声明、正文与归档。回退先暂停交付，在副本按逆序恢复工具快照，核对独立资料备份。首次创建的未改初稿可随首次快照恢复撤销，后续手改须人工合并。旧工具无法承担新增核验。无独立资料备份、来源不明或恢复冲突时保留双方并停止。
+
+### 4. 日常变更时定位章节
+
+先在受信套件目录运行以下盘点。它只核对约定入口、目录占用和本机登记，不导入目标项目代码。无登记时也能运行。INFO 表示已列出当前状态，WARN 表示有冲突或缺项，两者的退出码都是 0。先读 conflicts 与 missing，逐项核实归属，切勿依据退出码直接接管。
+
+```text
+python -B -X utf8 manage_ai_kit.py --project-root ./sample --audit-docs --json
+```
+
+显式启用文档后，项目按需提供 $doc-plan 规划分册与责任、$doc-maintain 分析变更、$doc-check 检查交付资料。共享技能重名、空正文和本地手改须复核。跨机器同步前，用原配置加 --skill-policy local --dry-run 预览，确认后再同步。共享技能正文不会因复用自动分发。旧项目未启用文档时不增加这些技能。
+
+**举例**　分批金额规则调整后，既要修改操作说明，也需核对设计、开发参考、回归、已知问题与现场用例。先为每个受影响章节在目录中登记实际锚点、需求和测试。假设已在上文 DOC-03 的 chapters 和正文中加入“分批金额核对”，并登记了 REQ-81 与 TEST-81。请按项目替换 product、edition、路径、章节与编号。每条关联单独写一项，允许同一变更命中多册。
+
+可选文件 docs/engineering/document-impact.json 由项目自行维护，不修改原目录 v1。
+
+```json
+{
+  "schemaVersion": 1, "product": "demo", "edition": "1.0",
+  "rules": [
+    {"path":"src/amount.py","document":"DOC-03","chapter":"分批金额核对","requirement":"REQ-81","test":"TEST-81"}
+  ]
+}
+```
+
+将经核对的变更写入 docs/engineering/doc-changes.json。按项目根相对路径精确匹配，使用正斜线，区分大小写，无通配符。重命名时列出新旧路径。删除项仍可填入。工具只读取这份清单，不会运行列出的代码或自行推断差异范围。
+
+```json
+{"files":["src/amount.py","api/new.py"]}
+```
+
+从项目根运行下列命令。Windows 的 Audit-Docs.cmd 和 Open-Docs.cmd 可分别替代到 audit 和 open 为止的命令前缀。
+
+```text
+python -B -X utf8 scripts/documents/main.py audit --audience internal
+python -B -X utf8 scripts/documents/main.py audit --audience internal --changes docs/engineering/doc-changes.json
+python -B -X utf8 scripts/documents/main.py open --release RELEASE_DIR --type internal --audience internal --dry-run
+```
+
+- audit 按指定受众核对分册、资源、章节和链接。有私有登记时另比对本机工具归属与摘要。没有登记时 ownership 为 unknown，须先核实共享来源。无技能的 CI 可直接运行脚本。检查通过仍需按构建运行 check，测试、授权与现场验收另计。
+- 加 --changes 时，affected 中 change 为输入序号，从 1 开始。mapping 指向章节，source 表示命中分册原文或资源。例中第二项未映射，unmapped 为 [2]，状态 REVIEW，需补充映射或人工解释。缺少映射时不推断无影响。客户报告只列允许的分册和关联，不回显变更路径。报告仍按内部材料管理。
+- open 只验读与构建、类型和受众匹配的本地首页。默认返回路径，缺失时先执行 build 和 check。仅 --launch 请求打开浏览器。预览和 CI 不启动应用，无桌面或未能启动时查看 home 和 opened。请勿在未授权的共享设备上打开内部或受限资料。
+- 两个脚本动作成功返回 0，REVIEW、FAIL 返回 1，参数用法错误返回 2。PLAN 仅表示已生成计划。遇到草稿、失效章节、工具变化或输入错误时修正原件再查。未验证项不得标记为完成。
+
+**从早期候选升级**　先备份自管资料和工具登记。已有同名脚本、两份 JSON 或手改时先盘点，保留原件，明确归属后再在副本预览并升级。两份文件仅供项目内部使用，不要公开。归档时须获准比对两份原件指纹，附件及制品不得夹带原样副本，改写内容仍须人工复核。新入口会改变生成器摘要，需另选版次编制并重新审阅。回退时逆序恢复工具快照，自管资料按独立备份核验，勿让旧工具承担新增检查。
 
 ## v7.6.0 站点签收迁移
 

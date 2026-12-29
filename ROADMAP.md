@@ -182,3 +182,19 @@
 |7.7.0|REQ-174|KIT-770B|verified|接收强制独立双摘要，复验内置资料，容许跨平台排序但拒绝重复|templates/deploy/verify_package.py|TEST-174|tests/test_documents.py#test_external_pins|
 |7.7.0|REQ-175|KIT-770B|verified|严格解析构建及部署证据重复字段并固定审阅日期格式|templates/deploy/quality_gate.py|TEST-175|tests/test_documents.py#test_receipt_fields|
 |7.7.0|REQ-176|KIT-770B|verified|未启用分册的预览兼容原有单参数制品核验入口|templates/deploy/delivery.py|TEST-176|tests/test_documents.py#test_legacy_delivery_tools|
+|7.7.0|REQ-177|KIT-770C|verified|项目显式启用三项技能并能按快照回退|common/kit.py|TEST-177|tests/test_documents.py#test_doc_skills|
+|7.7.0|REQ-178|KIT-770C|verified|共享复用、按需同步、手改与冲突保护|common/governance.py|TEST-178|tests/test_documents.py#test_doc_skill_sync|
+|7.7.0|REQ-179|KIT-770C|verified|未登记盘点只读且不执行项目脚本|common/documents.py|TEST-179|tests/test_documents.py#test_doc_inventory|
+|7.7.0|REQ-180|KIT-770C|verified|草稿与工具漂移阻止审计通过|templates/documents/audit.py|TEST-180|tests/test_documents.py#test_doc_audit|
+|7.7.0|REQ-181|KIT-770C|verified|分批金额变化命中七册，未知路径待审|templates/documents/audit.py|TEST-181|tests/test_documents.py#test_document_impact|
+|7.7.0|REQ-182|KIT-770C|verified|仅输出已授权的实际章节|templates/documents/audit.py|TEST-182|tests/test_documents.py#test_document_impact_scope|
+|7.7.0|REQ-183|KIT-770C|verified|拒绝过期映射、重复项和非法路径|templates/documents/audit.py|TEST-183|tests/test_documents.py#test_document_impact_invalid|
+|7.7.0|REQ-184|KIT-770C|verified|只验读匹配首页，缺失和篡改不重建|templates/documents/main.py|TEST-184|tests/test_documents.py#test_documents_open|
+|7.7.0|REQ-185|KIT-770C|verified|无技能和私有登记时仍可独立编制与检查|templates/documents/main.py|TEST-185|tests/test_documents.py#test_document_no_skills|
+|7.7.0|REQ-186|KIT-770C|verified|保留两份既有输入，附件不得原样重收|common/documents.py|TEST-186|tests/test_documents.py#test_doc_reserved_inputs|
+|7.7.0|REQ-187|KIT-770C|verified|拒绝登记类型歧义及配置冲突|common/documents.py|TEST-187|tests/test_documents.py#test_doc_registry_types|
+|7.7.0|REQ-188|KIT-770C|verified|显式空参数和异常章节拒绝且不泄露|templates/documents/audit.py|TEST-188|tests/test_documents.py#test_doc_error_redaction|
+|7.7.0|REQ-189|KIT-770C|verified|手改规则与无私有登记仍能检查共享缺项|common/kit.py|TEST-189|tests/test_documents.py#test_doc_shared_checkout|
+|7.7.0|REQ-190|KIT-770C|verified|重名和空正文的共享技能需人工核对|common/governance.py|TEST-190|tests/test_documents.py#test_doc_duplicate_skills|
+|7.7.0|REQ-191|KIT-770C|verified|五入口预览和错误退出码，Windows 包装与脚本一致|templates/documents/main.py|TEST-191|tests/test_documents.py#test_document_entrypoints|
+|7.7.0|REQ-192|KIT-770C|verified|客户制品拦截变更单与映射原样副本|templates/documents/catalog.py|TEST-192|tests/test_documents.py#test_document_payload_inputs|

@@ -85,7 +85,9 @@ def project_document(rel):
     if any(p in ("", ".", "..") or p.endswith((" ", ".")) or ":" in p or
            re.search(r"~[0-9]+(?:[.]|$)", p) for p in parts):
         raise ValueError("登记或快照含不明确路径")
-    return parts[0] == "deliverables" or "/".join(parts) == "docs/engineering/delivery-docs.json"
+    return parts[0] == "deliverables" or "/".join(parts) in {
+        "docs/engineering/delivery-docs.json", "docs/engineering/document-impact.json",
+        "docs/engineering/doc-changes.json"}
 
 
 class Plan:

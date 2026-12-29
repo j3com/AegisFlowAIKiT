@@ -5,6 +5,7 @@ from pathlib import Path
 from common.file_ops import digest, safe
 
 CATALOG = "docs/engineering/delivery-docs.json"
+PRIVATE = ("docs/engineering/document-impact.json", "docs/engineering/doc-changes.json")
 BOOKS = (
     ("需求与产品设计", "产品负责人", "目标、约束、业务规则、异常与验收指标"),
     ("系统架构与详细设计", "架构负责人", "边界、组件、数据流、权限与恢复"),
@@ -26,16 +27,21 @@ def settings(profile):
 
 def tools(profile):
     paths = {"scripts/documents/main.py": "documents/main.py",
-             "deploy/document_set.py": "documents/catalog.py"}
+             "deploy/document_set.py": "documents/catalog.py",
+             "deploy/document_audit.py": "documents/audit.py"}
     paths.update({"deploy/"+k: "deploy/"+k for k in DEPLOY})
     result = {p: (TEMPLATES/src).read_text("utf8").rstrip()+"\n" for p, src in paths.items()}
     delivery = "deploy/delivery.py"
     result[delivery] = result[delivery].replace("DOCS_PROFILE = None", f"DOCS_PROFILE = {profile!r}")
-    for filename, action in (("Build-Docs", "build"), ("Check-Docs", "check"), ("Build-Delivery", "archive")):
+    for filename, action in (("Build-Docs", "build"), ("Check-Docs", "check"), ("Build-Delivery", "archive"),
+                             ("Audit-Docs", "audit"), ("Open-Docs", "open")):
         result[filename+".cmd"] = ('@echo off\nsetlocal\n'
             f'python -B -X utf8 "%~dp0scripts\\documents\\main.py" {action} %*\n'
             'set "result=%errorlevel%"\n'
             'if "%~1"=="" pause\nexit /b %result%\n')
+    owners = {name: tool_owner(name) for name in result}
+    result["deploy/document_audit.py"] = result["deploy/document_audit.py"].replace(
+        "TOOL_OWNERS = {}", "TOOL_OWNERS = " + repr(owners))
     return result
 
 
@@ -58,7 +64,7 @@ def occupied(root, rel):
     path = safe(root, rel)
     if not path.exists():
         return False
-    if rel == CATALOG or not path.is_dir():
+    if rel in (CATALOG, *PRIVATE) or not path.is_dir():
         return True
     if rel == "scripts/documents":
         return any(path.iterdir())
@@ -72,23 +78,71 @@ def occupied(root, rel):
     return False
 
 
+def tool_owner(name):
+    return "shipping" if name in {"deploy/"+f for f in DEPLOY} else "documents"
+
+
 def managed(name, raw, record):
-    expected_owner = "shipping" if name in {"deploy/"+f for f in DEPLOY} else "documents"
+    expected_owner = tool_owner(name)
     return (record is not None and record["owner"] == expected_owner and not record.get("shared")
             and raw is not None and digest(raw) == record["sha"])
 
 
-def configure(plan):
-    requested = getattr(plan.args, "docs_profile", None)
-    old = plan.config.get("documents")
-    if old is None and requested is None and "documents" not in plan.config:
+def registered_policy(plan):
+    if "documents" not in plan.config:
         if any(item["owner"] == "documents" for item in plan.files.values()):
             raise ValueError("文档配置丢失，停止以防降级")
+        return None
+    data = plan.config["documents"]
+    if ("project" not in plan.config or not isinstance(data, dict)
+            or type(data.get("schemaVersion")) is not int or data != settings(data.get("profile"))):
+        raise ValueError("文档登记损坏")
+    return data
+
+
+def reserved_inputs(plan):
+    # The earlier candidate did not own or read these paths.
+    if "deploy/document_audit.py" not in plan.files:
+        return [name for name in PRIVATE if occupied(plan.root, name)]
+    return []
+
+
+def inventory(plan):
+    """Inspect known names only. Do not import anything from the target."""
+    if not plan.root.is_dir():
+        raise ValueError("项目目录不存在")
+    config = registered_policy(plan)
+    profile = config["profile"] if config else "standard"
+    conflicts, missing = reserved_inputs(plan), []
+    for name in tools(profile):
+        path = safe(plan.root, name)
+        if not path.exists():
+            if config or name in plan.files:
+                missing.append(name)
+        elif (not path.is_file() or path.stat().st_nlink != 1 or name not in plan.files
+              or not managed(name, plan.get(name), plan.files[name])):
+            conflicts.append(name)
+    if not config:
+        conflicts.extend(name for name in (CATALOG, "scripts/documents", "deliverables")
+                         if occupied(plan.root, name))
+    elif not safe(plan.root, CATALOG).is_file():
+        missing.append(CATALOG)
+    else:
+        validate_catalog(plan.get(CATALOG), profile)
+    state = "absent" if plan.initial is None else "enabled" if config else "disabled"
+    return [dict(status="WARN" if conflicts or missing else "INFO", registration=state,
+                 conflicts=conflicts, missing=missing, executed=False,
+                 message=f"文档盘点 {state}，保留冲突 {', '.join(conflicts) or '无'}，缺项 {', '.join(missing) or '无'}")]
+
+
+def configure(plan):
+    requested = getattr(plan.args, "docs_profile", None)
+    old = registered_policy(plan)
+    if not old and not requested:
         return
-    if "documents" in plan.config:
-        if (not isinstance(old, dict) or type(old.get("schemaVersion")) is not int
-                or old != settings(old.get("profile"))):
-            raise ValueError("文档登记损坏")
+    if reserved_inputs(plan):
+        raise ValueError("保留已有文档影响映射或变更单，请先独立盘点")
+    if old:
         if requested and requested != old["profile"]:
             raise ValueError("变更既有文档规格需要单独迁移")
         requested = old["profile"]

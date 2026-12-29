@@ -13,6 +13,8 @@ from kit_core import ROOT, OUTPUT, child, checked_path, files, require, sha, tok
 from verify_package import document_release
 
 CATALOG = "docs/engineering/delivery-docs.json"
+MAP = "docs/engineering/document-impact.json"
+CHANGES = "docs/engineering/doc-changes.json"
 CENTER = "06_使用说明书/交付中心"
 ARCHIVE = "08_交付归档"
 AUDIENCES = ("internal", "customer", "restricted")
@@ -235,6 +237,10 @@ def excluded_hashes(projection, product):
     cat, digest = catalog(projection["profile"], product)
     require(digest == projection["catalog_sha256"], "DOC_DRIFT 目录已变化")
     blocked = {digest}
+    for name in (MAP, CHANGES):
+        private = child(ROOT, name)
+        if private.exists():
+            blocked.add(sha_bytes(source_bytes(private)))
     for row in cat["documents"]:
         if visible(row, projection["audience"]):
             continue
@@ -257,18 +263,8 @@ def check_import(path, digest, blocked):
             "DOC_SCOPE 不允许重复收录生成的交付中心")
 
 
-def compile_set(profile, release, audience, kind):
+def sources(rows):
     from delivery import CONTENT
-    require(audience in AUDIENCES and (kind == "internal" or audience == "customer"),
-            "DOC_AUDIENCE 外部交付仅允许客户资料")
-    release_hash = sha(child(release, "manifest.json"))
-    data = document_release(release)
-    cat, digest = catalog(profile, data["product"])
-    reader = {"internal": "内部", "restricted": "受限", "customer": "客户"}[audience]
-    usage = {"internal": "内部核对", "demo": "演示", "customer": "客户交付", "offline": "离线交付", "upgrade": "升级"}[kind]
-    identity = f'{data["product"]} · v{data["version"]} · 文档 {cat["edition"]} · {reader}读者 · {usage}'
-    rows = [r for r in cat["documents"] if visible(r, audience)]
-    require(rows, "DOC_EMPTY 没有适用的授权分册")
     outputs, headings, bodies, by_id = {}, {}, {}, {}
     size = 0
     for row in rows:
@@ -282,7 +278,8 @@ def compile_set(profile, release, audience, kind):
             require(size <= 64*1024*1024 and not CONTENT.search(raw), "DOC_INPUT 资料超限或需要脱敏")
             if rel == row["source"]:
                 text = raw.decode("utf-8-sig")
-                require(text.strip() and "[待编写]" not in text and not re.search(
+                require(text.strip() and "[待编写]" not in text, "DOC_DRAFT 初稿未完成")
+                require(not re.search(
                     r"[\x00-\x08\x0b\x0c\x0e-\x1f]|<[/!a-zA-Z]|(?:https?|file|javascript|data):", text, re.I),
                     "DOC_CONTENT 正文为空、草稿或含不支持的活动内容")
                 bodies[name] = text
@@ -293,6 +290,21 @@ def compile_set(profile, release, audience, kind):
                 require(magic and raw.startswith(magic), "DOC_IMAGE 仅支持声明的 PNG 或 JPEG")
             outputs[name] = raw
             by_id[name] = row["id"]
+    return outputs, headings, bodies, by_id
+
+
+def compile_set(profile, release, audience, kind):
+    require(audience in AUDIENCES and (kind == "internal" or audience == "customer"),
+            "DOC_AUDIENCE 外部交付仅允许客户资料")
+    release_hash = sha(child(release, "manifest.json"))
+    data = document_release(release)
+    cat, digest = catalog(profile, data["product"])
+    reader = {"internal": "内部", "restricted": "受限", "customer": "客户"}[audience]
+    usage = {"internal": "内部核对", "demo": "演示", "customer": "客户交付", "offline": "离线交付", "upgrade": "升级"}[kind]
+    identity = f'{data["product"]} · v{data["version"]} · 文档 {cat["edition"]} · {reader}读者 · {usage}'
+    rows = [r for r in cat["documents"] if visible(r, audience)]
+    require(rows, "DOC_EMPTY 没有适用的授权分册")
+    outputs, headings, bodies, by_id = sources(rows)
     cards, index = [], ["# 交付中心", "", identity, ""]
     for row in rows:
         name = safe_name(row["source"])

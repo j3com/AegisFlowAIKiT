@@ -92,11 +92,9 @@ def registration(args):
     blocks = []
     docs = {}
     if getattr(args, "require_docs", False):
-        from common.documents import settings, tools, CATALOG, validate_catalog, managed
-        policy = plan.config.get("documents")
-        if ("project" not in plan.config or not isinstance(policy, dict)
-                or type(policy.get("schemaVersion")) is not int
-                or policy != settings(policy.get("profile")) or not plan.get(CATALOG)):
+        from common.documents import registered_policy, tools, CATALOG, validate_catalog, managed
+        policy = registered_policy(plan)
+        if not policy or not plan.get(CATALOG):
             raise ValueError("未启用产品文档或登记不完整")
         profile = policy["profile"]
         validate_catalog(plan.get(CATALOG), profile)

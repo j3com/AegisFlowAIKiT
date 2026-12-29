@@ -60,19 +60,35 @@ def installed(folder):
     return result
 
 
+DOCUMENT_SKILLS = ("doc-plan", "doc-maintain", "doc-check")
+
+
+def document_skills(plan, scope="project"):
+    if scope == "project" and "documents" in plan.config:
+        return DOCUMENT_SKILLS
+    return ()
+
+
 def discover(plan, scope, policy):
     global_dir = plan.args.codex_home if hasattr(plan.args, "codex_home") else None
     local = plan.root/(".agents/skills" if scope == "project" else "skills")
     current = installed(local)
     external = installed(global_dir/"skills") if scope == "project" and global_dir and policy == "reuse" else {}
     reused = set()
-    for name in ADDITIONS:
+    for name in (*ADDITIONS, *document_skills(plan, scope)):
         same = current.get(name, [])
         expected = local/name/"SKILL.md"
         if same and (len(same) > 1 or expected not in same):
             plan.log("WARN", f"已有同名技能 {name}，保留原路径并跳过安装")
             reused.add(name)
         elif not expected.exists() and name in external and expected.relative_to(plan.root).as_posix() not in plan.files:
+            if name in DOCUMENT_SKILLS:
+                candidates = external[name]
+                parts = candidates[0].read_text("utf-8-sig").split("---", 2)
+                if len(candidates) != 1 or len(parts) != 3 or not parts[2].strip():
+                    plan.log("WARN", f"共享技能 {name} 重名或正文为空，需人工核对或显式使用 local")
+                    reused.add(name)
+                    continue
             plan.log("INFO", f"复用用户级技能 {name}，第三方行为请核对其说明")
             reused.add(name)
     return reused

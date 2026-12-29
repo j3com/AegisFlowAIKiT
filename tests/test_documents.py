@@ -418,3 +418,288 @@ class Documents(unittest.TestCase):
         manifest = Path(self.args[1])/"manifest.json"
         self.put(manifest, b'{"status":"FAIL",'+manifest.read_bytes().split(b"{", 1)[1])
         self.call(self.cli, "build", *self.args, "--dry-run", fail=True, readonly=True)
+
+    def test_doc_skills(self):
+        names = {"doc-plan", "doc-maintain", "doc-check"}
+        self.call(*self.init, "--all")
+        def skills():
+            return {p.parent.name for p in self.root.glob(".agents/skills/*/SKILL.md")}
+        old = skills()
+        self.assertFalse(old & names)
+        self.call(*self.manage, "--upgrade", readonly=True)
+        self.assertEqual(skills(), old)
+        self.call(*self.manage, "--upgrade", "--docs-profile", "light", "--backup")
+        self.assertEqual(skills(), old | names)
+        for name in names:
+            self.assertIn("$"+name, (self.root/"AGENTS.md").read_text("utf8"))
+        self.call(*self.manage, "--upgrade", readonly=True)
+        restore = max((self.root/".ai-kit/backups").glob("*.json")).stem
+        self.call(*self.manage, "--restore", restore)
+        self.assertEqual(skills(), old)
+        self.assertFalse((self.root/"Audit-Docs.cmd").exists())
+
+    def test_doc_skill_sync(self):
+        content = "---\nname: doc-plan\ndescription: Local planning\n---\nshared-only\n"
+        self.put(self.tmp/"home/skills/doc-plan/SKILL.md", content)
+        self.enable("strict")
+        plan = self.root/".agents/skills/doc-plan/SKILL.md"
+        self.assertFalse(plan.exists())
+        sync = [KIT/"sync_ai_rules.py", "--project-root", self.root, "--targets", "windsurf",
+                "--skill-mode", "on-demand", "--json"]
+        rows = self.call(*sync)
+        self.assertTrue(any(r["status"] == "WARN" and "doc-plan" in r["message"] for r in rows))
+        shared = self.root/".windsurfrules"
+        self.assertNotIn("shared-only", shared.read_text("utf8"))
+        self.call(*self.init, "--skill-policy", "local")
+        self.call(*sync)
+        self.call(*sync, readonly=True)
+        guide = shared.read_text("utf8").split("## 按需读取技能")[-1]
+        self.assertIn(".agents/skills/<name>/SKILL.md", guide)
+        self.assertIn("doc-plan", guide.split("可用技能 ")[1].split())
+        self.assertEqual(plan.read_bytes(), (KIT/"templates/skills/doc-plan.md").read_bytes())
+        self.put(plan, content)
+        self.call(*self.manage, "--upgrade", "--force")
+        self.assertEqual(plan.read_text("utf8"), content)
+        self.put(".agents/skills/alias/SKILL.md", content)
+        self.call(*sync, fail=True, readonly=True)
+
+    def test_doc_inventory(self):
+        command = [*self.manage, "--audit-docs"]
+        self.put("deploy/delivery.py", "raise RuntimeError('must never import')")
+        self.put("deliverables/08_交付归档/history.md", "past")
+        self.put("Open-Docs.cmd", "user")
+        report = self.call(*command, "--dry-run", readonly=True)[0]
+        self.assertEqual(report["registration"], "absent")
+        self.assertIn("Open-Docs.cmd", report["conflicts"])
+        self.assertIn("deliverables", report["conflicts"])
+        self.assertNotIn("history.md", str(report))
+        self.call(*self.init, "--docs-profile", "standard", "--force", fail=True, readonly=True)
+        self.call(*command, "--backup", fail=True, readonly=True)
+
+    def test_doc_audit(self):
+        self.enable()
+        audit = [self.cli, "audit", "--audience", "internal"]
+        result = self.call(*audit, "--dry-run", fail=True, readonly=True)
+        self.assertIn("DOC_DRAFT", str(result))
+        for row in self.cat["documents"]:
+            self.put(row["source"], "# Scope\n")
+        self.put("Audit-Docs.cmd", "user")
+        result = self.call(*audit, fail=True, readonly=True)
+        self.assertIn("DOC_TOOL", str(result))
+        self.call(*self.manage, "--upgrade", "--force", fail=True, readonly=True)
+        self.call(*self.manage, "--registration", "--require-docs", fail=True, readonly=True)
+        self.call(*self.manage, "--uninstall")
+        self.assertEqual((self.root/"Audit-Docs.cmd").read_bytes(), b"user")
+
+    def impact_sample(self):
+        self.sample()
+        rules = []
+        for i, subject in enumerate(("scope", "design", "operations", "interface", "site", "regression", "limits")):
+            row = self.cat["documents"][i]
+            row.update(chapters=[subject], requirements=["REQ-81"], tests=["TEST-81"])
+            self.put(row["source"], "# "+subject+"\n\nBatch amount.\n")
+            rules.append(dict(path="src/amount.py", document=row["id"], chapter=subject,
+                              requirement="REQ-81", test="TEST-81"))
+        self.put(CAT, self.cat)
+        self.mapping = "docs/engineering/document-impact.json"
+        self.changes = "docs/engineering/doc-changes.json"
+        self.table = dict(schemaVersion=1, product=self.cat["product"], edition=self.cat["edition"], rules=rules)
+        self.put(self.mapping, self.table)
+        self.put(self.changes, {"files": ["src/amount.py"]})
+        self.audit = [self.cli, "audit", "--changes", self.changes, "--audience"]
+
+    def test_document_impact(self):
+        self.impact_sample()
+        result = self.call(*self.audit, "internal", readonly=True)
+        self.assertEqual(result["status"], "PLAN")
+        self.assertEqual({r["chapter"] for r in result["affected"]},
+                         {"scope", "design", "operations", "interface", "site", "regression", "limits"})
+        self.assertTrue(result["full_gate_required"])
+        self.assertFalse(result["executed"])
+        self.put(self.changes, {"files": ["src/amount.py", "api/unknown.py"]})
+        result = self.call(*self.audit, "internal", readonly=True, fail=True)
+        self.assertEqual(result["unmapped"], [2])
+        self.assertEqual(result["status"], "REVIEW")
+        self.put(self.changes, {"files": [self.a]})
+        result = self.call(*self.audit, "internal", readonly=True)
+        self.assertEqual(result["affected"][0]["reason"], "source")
+        self.put(self.changes, {"files": ["new.md"]})
+        self.call(*self.audit, "internal", readonly=True, fail=True)
+
+    def test_document_impact_scope(self):
+        self.impact_sample()
+        self.put(self.b, "internal notes only")
+        report = self.call(*self.audit, "customer", readonly=True)
+        self.assertEqual(len(report["affected"]), 5)
+        for word in ("src/", "DOC-04", "interface", "design", "internal notes", "04_", str(self.root)):
+            self.assertNotIn(word, str(report))
+        self.put(self.changes, {"files": [self.b]})
+        result = self.call(*self.audit, "customer", fail=True, readonly=True)
+        self.assertNotIn("04_", str(result))
+        self.call(*self.audit, "internal", fail=True, readonly=True)
+        self.put(self.changes, {"files": ["src/amount.py"]})
+        self.put(self.a, "# renamed\n")
+        self.call(*self.audit, "customer", fail=True, readonly=True)
+
+    def test_document_impact_invalid(self):
+        self.impact_sample()
+        for key, value in (("edition", "other"), ("product", "other"), ("schemaVersion", True),
+                           ("rules", self.table["rules"]*2)):
+            self.put(self.mapping, dict(self.table, **{key: value}))
+            self.call(*self.audit, "internal", fail=True, readonly=True)
+        for key, value in (("test", "TEST-8"), ("document", "missing"), ("chapter", "unknown"),
+                           ("requirement", "REQ-8"), ("path", "../private")):
+            self.put(self.mapping, dict(self.table, rules=[dict(self.table["rules"][0], **{key:value})]))
+            self.call(*self.audit, "internal", fail=True, readonly=True)
+        self.put(self.mapping, self.table)
+        for raw in ('{"files":[],"files":["src/amount.py"]}', {"files":[]}, {"files":["../outside"]},
+                    {"files":["src/amount.py"]*2}, {"files":["./a"]}):
+            self.put(self.changes, raw)
+            self.call(*self.audit, "internal", fail=True, readonly=True)
+        self.put(self.changes, {"files":["src/amount.py"]})
+        (self.root/self.mapping).unlink()
+        result = self.call(*self.audit, "internal", fail=True, readonly=True)
+        self.assertEqual(result["status"], "REVIEW")
+
+    def test_documents_open(self):
+        self.sample()
+        args = [self.cli, "open", *self.args]
+        missing = self.call(*args, "--dry-run", fail=True, readonly=True)
+        self.assertIn("build", str(missing))
+        home = Path(self.call(self.cli, "build", *self.args)["folder"])/"README.html"
+        r = self.call(*args, "--dry-run", "--launch", readonly=True)
+        self.assertEqual(Path(r["home"]), home)
+        self.assertFalse(r["opened"])
+        self.assertFalse(self.call(*args, readonly=True)["opened"])
+        self.put(home, "changed")
+        self.call(*args, "--dry-run", readonly=True, fail=True)
+
+    def test_document_no_skills(self):
+        self.sample()
+        disabled = self.root/".agents/skills"
+        disabled.rename(self.root/"unavailable")
+        (self.root/".ai-kit/manifest.json").unlink()
+        r = self.call(self.cli, "audit", "--audience", "internal", readonly=True)
+        self.assertEqual(r["ownership"], "unknown")
+        self.call(self.cli, "build", *self.args)
+        self.call(self.cli, "check", *self.args, readonly=True)
+        for name in ("Build-Docs", "Check-Docs", "Build-Delivery", "Open-Docs", "Audit-Docs"):
+            text = (self.root/(name+".cmd")).read_text("utf8")
+            self.assertIn('"%~dp0scripts\\documents\\main.py"', text)
+            self.assertIn("exit /b %result%", text)
+
+    def test_doc_reserved_inputs(self):
+        for name in ("document-impact.json", "doc-changes.json"):
+            path = "docs/engineering/"+name
+            original = self.put(path, "existing owner")
+            row = self.call(*self.manage, "--audit-docs", readonly=True)[0]
+            self.assertIn(path, row["conflicts"])
+            self.call(*self.init, "--docs-profile", "light", "--force", fail=True, readonly=True)
+            original.unlink()
+        self.impact_sample()
+        args = [*self.args[:-1], "customer"]
+        self.call(self.cli, "build", *args)
+        self.put("deploy/config/delivery.json", {"manuals":["approved/manual.txt"]})
+        for original in (self.mapping, self.changes):
+            self.put("approved/manual.txt", (self.root/original).read_bytes())
+            self.call(self.cli, "archive", *args, "--dry-run", fail=True, readonly=True)
+
+    def test_doc_registry_types(self):
+        self.sample()
+        state = self.root/".ai-kit/manifest.json"
+        raw = state.read_bytes()
+        for value in (False, {"catalog":"other"}, {"schemaVersion":True}, {"schemaVersion":1.0}):
+            manifest = json.loads(raw)
+            if value is False:
+                manifest["config"]["documents"] = False
+            else:
+                manifest["config"]["documents"].update(value)
+            self.put(state, manifest)
+            with self.subTest(value=value):
+                self.call(*self.manage, "--audit-docs", fail=True, readonly=True)
+                self.call(self.cli, "audit", "--audience", "internal", fail=True, readonly=True)
+                self.call(*self.manage, "--registration", "--require-docs", fail=True, readonly=True)
+
+    def test_doc_error_redaction(self):
+        self.impact_sample()
+        self.call(self.cli, "audit", "--changes=", "--audience", "customer", fail=True, readonly=True)
+        self.call(self.cli, "audit", "--changes", self.mapping, "--audience", "customer", fail=True, readonly=True)
+        secret = "src/private/plugin.py"
+        self.cat["documents"][2]["chapters"] = [secret]
+        self.table["rules"][2]["chapter"] = secret
+        self.put(self.mapping, self.table)
+        self.put(CAT, self.cat)
+        result = self.call(*self.audit, "customer", fail=True, readonly=True)
+        self.assertNotIn(secret, str(result))
+        self.assertFalse(result.get("affected"))
+        self.put(self.a, "[待编写]")
+        self.assertNotIn(secret, str(self.call(*self.audit, "customer", fail=True, readonly=True)))
+
+    def test_doc_shared_checkout(self):
+        self.enable()
+        self.put("AGENTS.md", "Project rules\n")
+        for name in ("doc-plan","doc-maintain","doc-check"):
+            (self.root/".agents/skills"/name/"SKILL.md").unlink()
+        (self.root/".ai-kit/manifest.json").unlink()
+        before = tree(self.tmp)
+        command = ("from common.kit import Plan,distribute; from pathlib import Path; import sys,json; "
+                   "plan=Plan(Path(sys.argv[1]),None); "
+                   "distribute(plan,['windsurf'],skill_mode='on-demand',check_shared=True); "
+                   "print(json.dumps(plan.rows))")
+        rows = json.loads(subprocess.check_output([sys.executable,"-B","-c",command,str(self.root)],cwd=KIT))
+        for name in ("doc-plan","doc-maintain","doc-check"):
+            self.assertTrue(any(r["status"]=="WARN" and name in r["message"] for r in rows))
+        self.assertEqual(tree(self.tmp),before)
+
+    def test_doc_duplicate_skills(self):
+        data = "---\nname: doc-plan\ndescription: Shared\n---\n"
+        for name in ("first", "second"):
+            self.put(self.tmp/"home/skills"/name/"SKILL.md", data + "custom")
+        self.put(self.tmp/"home/skills/check/SKILL.md", data.replace("doc-plan","doc-check"))
+        rows = self.call(*self.init, "--docs-profile", "light")
+        for name in ("doc-plan", "doc-check"):
+            self.assertTrue(any(r["status"]=="WARN" and name in r["message"] for r in rows))
+            self.assertFalse((self.root/".agents/skills"/name/"SKILL.md").exists())
+
+    def test_document_entrypoints(self):
+        self.sample()
+        self.call(self.cli, "build", *self.args)
+        for action, wrapper, options in (
+                ("audit", "Audit-Docs", ["--audience", "internal"]),
+                ("open", "Open-Docs", [*self.args, "--launch"]),
+                ("check", "Check-Docs", self.args),
+                ("build", "Build-Docs", self.args),
+                ("archive", "Build-Delivery", self.args)):
+            with self.subTest(action=action):
+                args = ["-NoPause", "--dry-run", *options]
+                expected = self.call(self.cli, action, *args, readonly=True)
+                if os.name == "nt":
+                    before = tree(self.tmp)
+                    raw = subprocess.check_output([str(self.root/(wrapper+".cmd")), *args],
+                                                  cwd=self.tmp, timeout=60)
+                    self.assertEqual(json.loads(raw), expected)
+                    self.assertEqual(tree(self.tmp), before)
+        for action in ("audit", "open"):
+            invalid = [action, "--audience", "internal", "--audience", "customer"]
+            result = subprocess.run([sys.executable, "-B", self.cli, *invalid],
+                                    cwd=self.tmp, capture_output=True, timeout=30)
+            self.assertEqual(result.returncode, 2)
+        self.put(self.a, "![x](assets/absent.png)")
+        self.call(self.cli, "audit", "--audience", "internal", readonly=True, fail=True)
+        if os.name == "nt":
+            for command, options in (("Audit-Docs", ["--audience", "internal"]), ("Open-Docs", self.args)):
+                result = subprocess.run([str(self.root/(command+".cmd")), "-NoPause", *options],
+                                        cwd=self.tmp, capture_output=True, timeout=60)
+                self.assertEqual(result.returncode, 1)
+                self.assertEqual(json.loads(result.stdout)["status"], "FAIL")
+
+    def test_document_payload_inputs(self):
+        self.impact_sample()
+        for version, path in (("1.0.1", self.changes), ("1.0.2", self.mapping)):
+            self.put("dist/manual.txt", (self.root/path).read_bytes())
+            r = self.call(self.root/"deploy/release_build.py", "--collect", "--stage", "development",
+                          "--version", version)
+            args = ["--release", r["release"], "--type", "internal", "--audience", "customer"]
+            self.call(self.cli, "build", *args)
+            result = self.call(self.cli, "archive", *args, "--dry-run", fail=True, readonly=True)
+            self.assertIn("DOC_SCOPE", result["reason"])
