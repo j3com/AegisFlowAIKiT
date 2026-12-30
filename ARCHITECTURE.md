@@ -19,7 +19,8 @@
 │       ├── AegisFlowAIKiT-v7.4.0/  历史发布目录
 │       ├── AegisFlowAIKiT-v7.4.1/  历史发布目录
 │       ├── AegisFlowAIKiT-v7.5.0/  历史发布目录
-│       ├── AegisFlowAIKiT-v7.6.0/  当前正式发布目录
+│       ├── AegisFlowAIKiT-v7.6.0/  历史发布目录
+│       ├── AegisFlowAIKiT-v7.7.0/  当前正式发布目录
 │       └── AegisFlowAIKiT-vX.Y.Z/  后续按版本号发布
 └── 版本备份/                 本机历史记录与原 Git 元数据
 ```
@@ -134,7 +135,7 @@ v7.6.0 将核验时刻与报告生成、签收、补录分开。严格模式由�
 
 站点身份、时钟可信度和授权状态由独立渠道审核。旧入口保持兼容。升级前后检查[签收登记](REGISTRATION.md#v760-签收检查)，回退时暂停自动签收并保全原件。[决策与证据](docs/archive/KIT-760.md)
 
-## KIT-770 · 候选的产品文档边界
+## KIT-770 · 产品交付文档边界
 
 由 common/documents.py 在首次明确选择时通过 Plan 创建项目自管初稿。入口和部署工具随登记升级。模板 templates/documents/catalog.py 安装到 deploy/document_set.py，与 scripts/documents/main.py 共用原有部署路径和质量门禁。资料、审批、派生页及冻结目录各自独立，旧交付和现场签收仍按原契约。
 

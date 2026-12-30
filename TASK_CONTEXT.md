@@ -193,6 +193,8 @@
 
 - [x] KIT-770E 已完成[跨栈验收与稳定版更新](docs/archive/KIT-770E.md)。ebec721 非归档 468/468、Linux 专项 82/82、工具 104/104，临时旧项目实网下载核对 139 份。AI_KIT_OFFLINE 可临时停用，未设置持久变量或切换项目。
 
+- [x] KIT-770F 完成双平台托管验证，KIT-770G 已核验[源码发布](docs/verification/BASELINE-7.7.0.md)并准备归档。正式提交为 3ff8212。
+
 ## 唯一下一步
 
-- [ ] KIT-770F 按[任务卡](docs/tasks/KIT-770F.md)在本地整体复核候选与拟公开内容，托管另行确认。
+- [ ] KIT-770H 归档合入后按[步骤](docs/archive/KIT-770-archive.md)核对正式登记、历史原件、维护追溯与旧项目更新提示。
