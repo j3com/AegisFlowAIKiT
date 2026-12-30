@@ -1130,11 +1130,13 @@ def main():
     args = parser.parse_args()
     try:
         return dispatch(args)
-    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError) as error:
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError):
         if args.command not in ("check", "status") or __name__ != "__main__":
             raise
-        return dict(status="FAIL", reason=str(error) if type(error) is ValueError else type(error).__name__,
-                    advice=card(("P0", 0, 0, "gate", "")))
+        # Legacy consumers require the exact status/reason object on stdout.
+        print(json.dumps({"advice": card(("P0", 0, 0, "gate", ""))},
+                         ensure_ascii=False, separators=(",", ":")), file=sys.stderr)
+        raise
 
 
 def dispatch(args):
@@ -1240,11 +1242,12 @@ def dispatch(args):
 
 if __name__ == "__main__":
     sys.stdout.reconfigure(encoding="utf-8")
+    sys.stderr.reconfigure(encoding="utf-8")
     try:
         result = main()
         print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
         sys.exit(int(result.get("status") == "FAIL"))
     except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError) as error:
-        failure = dict(status="FAIL", reason=str(error) if type(error) is ValueError else type(error).__name__)
-        print(json.dumps(failure, ensure_ascii=False, separators=(",", ":")))
+        print(json.dumps(dict(status="FAIL", reason=str(error) if type(error) is ValueError
+                              else type(error).__name__)))
         sys.exit(1)

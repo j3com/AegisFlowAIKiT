@@ -41,12 +41,20 @@ class Advice(unittest.TestCase):
         return self.write(self.notice, dict(task=task, checked_utc=(at or self.now).strftime(
             "%Y-%m-%dT%H:%M:%SZ"), findings=list(rows)))
 
-    def call(self, cmd, *args, code=0):
+    def call(self, cmd, *args, code=0, gate_error=False):
         p = subprocess.run([sys.executable, "-B", str(SCRIPT), cmd, *args],
                            cwd=self.root, capture_output=True, timeout=30)
         self.assertEqual(p.returncode, code, (p.stdout, p.stderr))
-        self.assertFalse(p.stderr, p.stderr)
-        return json.loads(p.stdout)
+        result = json.loads(p.stdout)
+        if gate_error:
+            self.assertEqual(set(result), {"status", "reason"})
+            self.assertEqual(result["status"], "FAIL")
+            warning = json.loads(p.stderr)["advice"]
+            self.assertEqual((warning["kind"], warning["priority"]), ("gate", "P0"))
+            self.assertTrue(warning["choose"] and warning["first"] != warning["alternative"])
+        else:
+            self.assertFalse(p.stderr, p.stderr)
+        return result
 
     def test_quiet(self):
         report = self.call("advise")
@@ -135,12 +143,12 @@ class Advice(unittest.TestCase):
         self.assertEqual(self.call("advise", "--input", "scope.json")["items"][0]["kind"], "unmapped")
         self.write("test.py", "def other(): pass")
         self.assertEqual(self.call("advise", "--input", "scope.json")["items"][0]["kind"], "missing_case")
-        self.assertEqual(self.call("check", code=1)["status"], "FAIL")
+        self.assertEqual(self.call("check", code=1, gate_error=True)["status"], "FAIL")
 
     def test_no_gate_override(self):
         self.signals(dict(kind="rework", priority="P2"))
         self.write("ROADMAP.md", self.seed + self.route.replace("verified", "active"))
-        self.assertEqual(self.call("check", "--release", "current", code=1)["reason"], "outstanding_TEST-1")
+        self.assertEqual(self.call("check", "--release", "current", code=1, gate_error=True)["reason"], "outstanding_TEST-1")
         self.assertNotIn("advice", lc.gate(self.root))
         self.assertEqual(self.call("brief")["advice"]["kind"], "pending")
 
@@ -176,9 +184,8 @@ class Advice(unittest.TestCase):
         report = self.call("status", code=1)
         self.assertEqual((report["status"], report["advice"]["priority"]), ("FAIL", "P0"))
         self.write("ROADMAP.md", self.seed + self.route.replace("verified", "active"))
-        failure = self.call("--root", ".", "check", "--release", "current", code=1)
-        self.assertEqual(failure["reason"], "outstanding_TEST-1")
-        self.assertEqual(failure["advice"]["kind"], "gate")
+        failure = self.call("--root", ".", "check", "--release", "current", code=1, gate_error=True)
+        self.assertEqual(failure, {"status": "FAIL", "reason": "outstanding_TEST-1"})
 
     def test_report_limits(self):
         self.signals(*[dict(kind="test", priority="P0")] * 129)
