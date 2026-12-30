@@ -1,0 +1,22 @@
+{
+  "proposal": {
+    "test": "TEST-115",
+    "basis": "ed5215c8e1df9510a87bbd39e9b31c0de44d1cc13c9e95abde10d9e2b4711f4e",
+    "source": {
+      "id": "project",
+      "checked": "2026-12-30",
+      "sha256": "ed5215c8e1df9510a87bbd39e9b31c0de44d1cc13c9e95abde10d9e2b4711f4e"
+    },
+    "previous": "3d1591b1eebf728c5cbd493d1407e01adc175c6409dc8221e27664da9c3edee3",
+    "action": "adopt",
+    "practice": {
+      "file": "docs/verification/KIT-780-policy-practice.md",
+      "sha256": "807970b3b640f9b1135654d854eb89d4b4a4a54799796c88bef560d3e01a289a"
+    },
+    "evaluation": {
+      "file": "docs/verification/KIT-780-policy-eval.json",
+      "sha256": "b80edde8a306c64083908cc45d21fb1dc99e66ae558144afb3e03210ca2bf253"
+    }
+  },
+  "source_review": true
+}
