@@ -1,6 +1,7 @@
 """Shared release format. Python 3.10+ standard library only."""
 import hashlib
 import json
+import ntpath
 import os
 from pathlib import Path, PurePosixPath, PureWindowsPath
 import re
@@ -29,9 +30,20 @@ def moment():
     return datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
 
 
+def _reserved_for_windows(part):
+    # Deliverables must remain portable even when built on a POSIX host.
+    check = getattr(ntpath, "isreserved", None)
+    if check is not None:
+        return check(part)
+    legacy = getattr(PureWindowsPath(part), "is_reserved", None)
+    if legacy is None:
+        raise ValueError("无法核验 Windows 保留名")
+    return legacy()
+
+
 def token(value):
     require(isinstance(value, str) and re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9._-]{0,80}", value)
-            and not value.endswith(".") and not PureWindowsPath(value).is_reserved(), "无效标识")
+            and not value.endswith(".") and not _reserved_for_windows(value), "无效标识")
     return value
 
 
@@ -49,7 +61,7 @@ def child(root, rel):
             and not PurePosixPath(rel).is_absolute(), f"非法相对路径 {rel}")
     for part in rel.split("/"):
         require(part not in ("", ".", "..") and not part.endswith((".", " "))
-                and part.lower() != ".git" and not PureWindowsPath(part).is_reserved()
+                and part.lower() != ".git" and not _reserved_for_windows(part)
                 and not re.search(r'[\x00-\x1f<>|"*?]', part), f"不安全的路径 {rel}")
     return checked_path(root / rel)
 

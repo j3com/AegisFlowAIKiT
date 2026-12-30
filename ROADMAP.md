@@ -244,3 +244,9 @@
 |7.7.0|REQ-236|KIT-770E|verified|同版不降级且超时不误报|templates/kit_updates.py|TEST-236|tests/test_kit_updates.py#test_update_no_downgrade|
 |7.7.0|REQ-237|KIT-770E|verified|握手超时换地址且证书错误立即阻断|templates/kit_updates.py|TEST-237|tests/test_kit_updates.py#test_update_addresses|
 |7.7.0|REQ-238|KIT-770E|verified|受限系统回环隧道与原始 TLS 主机|templates/kit_updates.py|TEST-238|tests/test_kit_updates.py#test_update_tunnel|
+|7.7.1|REQ-239|KIT-771|verified|按宿主系统识别发布证据中的保留名并保留模板和目录约束|templates/context_check.py|TEST-239|tests/test_reserved_paths.py#test_host_evidence|
+|7.7.1|REQ-240|KIT-771|verified|所有平台按 Windows 规则核验交付标识|templates/deploy/kit_core.py|TEST-240|tests/test_reserved_paths.py#test_windows_tokens|
+|7.7.1|REQ-241|KIT-771|verified|逐段拒绝 Windows 设备名、非法字符和越界，允许中文分册|templates/deploy/kit_core.py|TEST-241|tests/test_reserved_paths.py#test_windows_segments|
+|7.7.1|REQ-242|KIT-771|verified|新接口可用时交接和交付不调用旧接口|templates/context_check.py|TEST-242|tests/test_reserved_paths.py#test_modern_api_without_legacy|
+|7.7.1|REQ-243|KIT-771|verified|缺少两种判定入口时需核验 Windows 名称的路径停止|templates/deploy/kit_core.py|TEST-243|tests/test_reserved_paths.py#test_missing_predicates_fail_closed|
+|7.7.1|REQ-244|KIT-771|verified|将弃用警告视为错误时仍可验读合法交付并拦截摘要漂移|templates/deploy/kit_core.py|TEST-244|tests/test_reserved_paths.py#test_release_without_deprecation|

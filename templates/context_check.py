@@ -1,6 +1,7 @@
 """Read-only checks for the project's Markdown task index and current handoff."""
 import argparse
 import hashlib
+import os
 from datetime import date
 import json
 from pathlib import Path
@@ -100,14 +101,27 @@ def declarations(text, path, permitted, issue):
     return fields
 
 
+def _reserved_on_host(part):
+    # Evidence is local to this host. POSIX permits names such as CON.md.
+    if os.name != "nt":
+        return False
+    check = getattr(os.path, "isreserved", None)
+    if check is not None:
+        return check(part)
+    legacy = getattr(Path(part), "is_reserved", None)
+    if legacy is None:
+        raise ValueError("reserved name check unavailable")
+    return legacy()
+
+
 def evidence_file(root, source, name):
     # No URL decoding, query fragments, hidden directories or alternate data streams.
     if not re.fullmatch(r"docs/verification/(?:[\w-]+/)*[\w-][\w.-]*\.md", name):
         raise ValueError("unsafe evidence")
-    path = local_path(root, source, name)
-    if path.name.casefold() == "template.md" or any(Path(part).is_reserved() for part in name.split("/")):
+    if name.rsplit("/", 1)[-1].casefold() == "template.md" or any(
+            _reserved_on_host(part) for part in name.split("/")):
         raise ValueError("unsafe evidence")
-    return path
+    return local_path(root, source, name)
 
 
 def verify_handoff(root, documents, issue, strict, expected_phase, expected_version,

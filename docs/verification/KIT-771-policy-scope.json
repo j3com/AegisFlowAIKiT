@@ -1,0 +1,9 @@
+{
+  "task": "KIT-750D",
+  "files": [
+    "templates/context_check.py",
+    "templates/deploy/kit_core.py"
+  ],
+  "limit": 30,
+  "source_review": true
+}

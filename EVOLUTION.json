@@ -34,5 +34,9 @@
   {
     "file": "docs/verification/KIT-760-utc-decision.json",
     "sha256": "16cbfdc36883361230f3ff6999fb2a20c0a3ff2625054c194a478d406d4b603d"
+  },
+  {
+    "file": "docs/verification/KIT-771-policy-decision.json",
+    "sha256": "3d1591b1eebf728c5cbd493d1407e01adc175c6409dc8221e27664da9c3edee3"
   }
 ]
