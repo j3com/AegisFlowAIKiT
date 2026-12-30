@@ -42,5 +42,9 @@
   {
     "file": "docs/verification/KIT-780-policy-decision.json",
     "sha256": "8cd2f8e6f445d572396675220bf45060d3b34f4663170817e4d753b060fb0095"
+  },
+  {
+    "file": "docs/verification/KIT-780-protocol-decision.json",
+    "sha256": "d7bb00203a05afa54dbaedc7e7b0b7ce9f57a42170c7a9003d8b072d91c1c9fa"
   }
 ]
