@@ -116,6 +116,7 @@ class ReservedPaths(unittest.TestCase):
             warnings.simplefilter("error", DeprecationWarning)
             self.assertEqual(self.handoff("report.md", True)["status"], "PASS")
             self.assertEqual(kit_core.verify_release(self.root), data)
-            (payload/"指南.md").write_bytes(b"changed")
-            with self.assertRaises(ValueError):
+            # Same length: only the digest can catch this edit.
+            (payload/"指南.md").write_bytes(b"no")
+            with self.assertRaisesRegex(ValueError, "产物校验失败"):
                 kit_core.verify_release(self.root)

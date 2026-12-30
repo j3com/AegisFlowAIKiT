@@ -405,7 +405,7 @@ python -B -X utf8 -m unittest discover -s tests -v
 交接证据按所在系统的路径规则校验。例如 Linux 可以使用 `CON.md` 作为发布证据，Windows 会拒绝这个文件名。跨平台交接建议用 `release-01.md`。离线交付目录和产品标识在各平台都检查 Windows 保留名，逐段拒绝 `docs/AUX/guide.md` 等路径，支持 `说明/指南.md`。本次兼容修订不要求重命名已有资料。
 
 1. 依照[升级与恢复](#六升级恢复和卸载)从受信套件预览并备份。重点检查 `scripts/context_check.py` 和 `deploy/kit_core.py`。如有手改或同名冲突，先比对差异并人工合并，保留原件。
-2. 升级后执行 `python -B manage_ai_kit.py --project-root PROJECT --registration`，核对完整项目 15/15 及两份脚本的模板结果。已启用文档的项目另加 `--require-docs`。登记数量齐全时仍需处理 WARN 和 FAIL。回到项目运行 `python -B -W error::DeprecationWarning scripts/context_check.py --strict --json`，确认合法证据通过，再复验交付目录。若生成器或清单摘要已变，重新构建、审核受影响的分册。保留已冻结的历史包。
+2. 升级后执行 `python -B manage_ai_kit.py --project-root PROJECT --registration`，确认完整项目汇总为 PASS 15/15。登记只列差异，完全匹配的脚本不会单独显示。确认两份脚本没有异常明细。已启用文档的项目另加 `--require-docs`，核对 PASS 25/25。登记数量齐全时仍需处理 WARN 和 FAIL。回到项目运行 `python -B -W error::DeprecationWarning scripts/context_check.py --strict --json`，确认合法证据通过，再复验交付目录。若生成器或清单摘要已变，重新构建、审核受影响的分册。保留已冻结的历史包。
 3. 如校验失败，暂停交付。按本次升级快照先在副本预览并恢复，核对手改与项目自管内容。旧工具在启用严格警告时可能中断，回退应使用已验证的旧环境。原命令、目录和清单格式不变。
 
 ## v7.7.0 产品交付文档
