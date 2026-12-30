@@ -1,0 +1,14 @@
+{
+  "vcs": "git",
+  "version": "7.7.1",
+  "base": "d28d805593f56b256295792d378a732c170f1a43",
+  "check": true,
+  "inherited": {
+    "TEST-239": "750562be834cb8504b3eac8d5d11e23f3c4feac5",
+    "TEST-240": "750562be834cb8504b3eac8d5d11e23f3c4feac5",
+    "TEST-241": "750562be834cb8504b3eac8d5d11e23f3c4feac5",
+    "TEST-242": "750562be834cb8504b3eac8d5d11e23f3c4feac5",
+    "TEST-243": "750562be834cb8504b3eac8d5d11e23f3c4feac5",
+    "TEST-244": "750562be834cb8504b3eac8d5d11e23f3c4feac5"
+  }
+}
