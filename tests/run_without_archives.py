@@ -13,6 +13,12 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_reserved_paths.ReservedPaths.test_host_evidence",
+    "test_reserved_paths.ReservedPaths.test_windows_tokens",
+    "test_reserved_paths.ReservedPaths.test_windows_segments",
+    "test_reserved_paths.ReservedPaths.test_modern_api_without_legacy",
+    "test_reserved_paths.ReservedPaths.test_missing_predicates_fail_closed",
+    "test_reserved_paths.ReservedPaths.test_release_without_deprecation",
     "test_kit_updates.Updates.test_update_tunnel",
     "test_kit_updates.Updates.test_update_addresses",
     "test_kit_updates.Updates.test_update_registration",

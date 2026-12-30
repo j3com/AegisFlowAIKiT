@@ -195,6 +195,9 @@
 
 - [x] KIT-770F 完成双平台托管验证，KIT-770G 已核验[源码发布](docs/verification/BASELINE-7.7.0.md)并准备归档。正式提交为 3ff8212。
 
+- [x] KIT-770H 完成[归档复核](docs/archive/KIT-770-archive.md)，正式 v7.7.0 的归档提交为 e389ed8。
+- [x] KIT-770I 复现路径接口弃用影响，确认宿主证据与跨平台交付的差异。
+
 ## 唯一下一步
 
-- [ ] KIT-770H 归档合入后按[步骤](docs/archive/KIT-770-archive.md)核对正式登记、历史原件、维护追溯与旧项目更新提示。
+- [ ] KIT-771 按[任务卡](docs/tasks/KIT-771.md)完成本地候选回归、升级恢复与独立复核。

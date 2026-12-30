@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-770H 发布后复核 | 待复核 | [步骤](docs/archive/KIT-770-archive.md) |
+| KIT-771 路径保留名兼容 | 进行中 | [任务卡](docs/tasks/KIT-771.md) |
+| KIT-770I 路径保留名评估 | 已完成 | [对照](docs/tasks/KIT-771.md) |
+| KIT-770H 发布后复核 | 已完成 | [步骤](docs/archive/KIT-770-archive.md) |
 | KIT-770G 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.7.0.md) |
 | KIT-770F 候选整体复核与托管决策 | 已完成 | [任务卡](docs/tasks/KIT-770F.md) |
 | KIT-770E D08 跨栈验收与稳定版更新 | 已完成 | [实现与复验](docs/archive/KIT-770E.md) |
