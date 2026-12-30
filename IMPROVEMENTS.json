@@ -1462,5 +1462,80 @@
       "file": "docs/verification/KIT-771-review.md",
       "sha256": "981b1b0fcc5dba1f9b3e7e0f411aa8e48d09f583319873acd10eedaeb7c02094"
     }
+  },
+  {
+    "after": {
+      "file": "docs/verification/KIT-780-after.md",
+      "sha256": "d4e2e74216da24d61dce2b39d6befdab8e843746ca3759b8a368b62d9c3b6ab9"
+    },
+    "before": {
+      "file": "docs/verification/KIT-780-before.md",
+      "sha256": "98bc169778549e37362ac5aa9f50adf0235b1fdf1686cc662e7c8e21ea238ed4"
+    },
+    "cause": "新增步骤与路线技能内容重复",
+    "id": "FIX-780-23",
+    "owner": "kit-maintainer",
+    "prevention": "精简生成规则，保留验收与授权步骤，按原 2200 字符上限复测",
+    "result": "PASS",
+    "rollback": "在副本恢复升级前快照及独立备份的用户文件，重新核对旧版登记",
+    "run_id": "kit780-545b604",
+    "state": "closed",
+    "symptom": "项目规则超出既有长度上限",
+    "test": "TEST-23",
+    "reviewer": "archive_review_771e + compat_review_771e",
+    "review": {
+      "file": "docs/verification/KIT-780-review.md",
+      "sha256": "295fa3448d9ca340404b0514660b831324380c8b2c7832e1bcfbdf76af9b589e"
+    }
+  },
+  {
+    "after": {
+      "file": "docs/verification/KIT-780-after.md",
+      "sha256": "d4e2e74216da24d61dce2b39d6befdab8e843746ca3759b8a368b62d9c3b6ab9"
+    },
+    "before": {
+      "file": "docs/verification/KIT-780-before.md",
+      "sha256": "98bc169778549e37362ac5aa9f50adf0235b1fdf1686cc662e7c8e21ea238ed4"
+    },
+    "cause": "把建议加入旧调用方精确比对的失败对象",
+    "id": "FIX-780-59",
+    "owner": "kit-maintainer",
+    "prevention": "保留退役回执的原始字段与退出码，单独输出建议并跑命令回归",
+    "result": "PASS",
+    "rollback": "在副本恢复升级前快照及独立备份的用户文件，重新核对旧版登记",
+    "run_id": "kit780-545b604",
+    "state": "closed",
+    "symptom": "退役拒绝回执多出字段",
+    "test": "TEST-59",
+    "reviewer": "archive_review_771e + compat_review_771e",
+    "review": {
+      "file": "docs/verification/KIT-780-review.md",
+      "sha256": "295fa3448d9ca340404b0514660b831324380c8b2c7832e1bcfbdf76af9b589e"
+    }
+  },
+  {
+    "after": {
+      "file": "docs/verification/KIT-780-after.md",
+      "sha256": "d4e2e74216da24d61dce2b39d6befdab8e843746ca3759b8a368b62d9c3b6ab9"
+    },
+    "before": {
+      "file": "docs/verification/KIT-780-before.md",
+      "sha256": "98bc169778549e37362ac5aa9f50adf0235b1fdf1686cc662e7c8e21ea238ed4"
+    },
+    "cause": "异常处理向标准输出追加了建议",
+    "id": "FIX-780-94",
+    "owner": "kit-maintainer",
+    "prevention": "同时复验状态与发布检查的原始错误回执，分别检查标准错误建议",
+    "result": "PASS",
+    "rollback": "在副本恢复升级前快照及独立备份的用户文件，重新核对旧版登记",
+    "run_id": "kit780-545b604",
+    "state": "closed",
+    "symptom": "阶段拒绝回执多出字段",
+    "test": "TEST-94",
+    "reviewer": "archive_review_771e + compat_review_771e",
+    "review": {
+      "file": "docs/verification/KIT-780-review.md",
+      "sha256": "295fa3448d9ca340404b0514660b831324380c8b2c7832e1bcfbdf76af9b589e"
+    }
   }
 ]
