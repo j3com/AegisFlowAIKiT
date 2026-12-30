@@ -1438,5 +1438,29 @@
       "file": "docs/verification/KIT-760-utc-review.md",
       "sha256": "1731b43d90b63d23d70ee3afabdda497533c4a8eb901d9041357c0c995b9b62b"
     }
+  },
+  {
+    "id": "FIX-771-244",
+    "owner": "kit-maintainer",
+    "test": "TEST-244",
+    "symptom": "Python 3.14 将弃用警告视为错误时，合法发布证据和交付验读中断",
+    "state": "closed",
+    "before": {
+      "file": "docs/verification/KIT-771-before.md",
+      "sha256": "4d0c605b9cda6b7dd0688a81d4ba532e1f54baf656415ab8fae2b52fc6258355"
+    },
+    "cause": "交接和交付直接调用已弃用的路径保留名接口",
+    "prevention": "按宿主与交付要求分别选择可用接口，在严格警告下验读合法内容并拒绝等长篡改",
+    "rollback": "仅在副本恢复受管脚本与原登记快照，保留用户手改，暂停受影响的验读",
+    "result": "PASS",
+    "after": {
+      "file": "docs/verification/KIT-771-after.md",
+      "sha256": "9a5aa923d81c76c4295ae1a017ba17198e4216c8510f7e3cab097e2c1172b3f6"
+    },
+    "reviewer": "path_contract + handoff_paths",
+    "review": {
+      "file": "docs/verification/KIT-771-review.md",
+      "sha256": "981b1b0fcc5dba1f9b3e7e0f411aa8e48d09f583319873acd10eedaeb7c02094"
+    }
   }
 ]
