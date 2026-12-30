@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-771 路径保留名兼容 | 进行中 | [任务卡](docs/tasks/KIT-771.md) |
+| KIT-771B 候选复核和托管范围 | 待评审 | [任务卡](docs/tasks/KIT-771B.md) |
+| KIT-771 路径保留名兼容 | 已完成 | [验收](docs/archive/KIT-771.md) · [任务卡](docs/tasks/KIT-771.md) |
 | KIT-770I 路径保留名评估 | 已完成 | [对照](docs/tasks/KIT-771.md) |
 | KIT-770H 发布后复核 | 已完成 | [步骤](docs/archive/KIT-770-archive.md) |
 | KIT-770G 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.7.0.md) |

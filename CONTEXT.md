@@ -11,6 +11,8 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 
 [KIT-771](docs/tasks/KIT-771.md) 兼容路径保留名接口。证据使用宿主规则，交付标识和相对路径使用 Windows 规则。两个入口仍可独立分发。无新增依赖或持久变量，不改登记和回执格式。升级前预览并保留手改，见[迁移与恢复](README_AI_KIT.md#v771-路径兼容)。Python 3.15 尚未实跑。正式版仍为 v7.7.0，归档 e389ed8。
 
+[本地验收](docs/archive/KIT-771.md)已核对四环境路径、升级恢复和两项策略复算。完整变更仍按 L3 复核。下一步为 [KIT-771B](docs/tasks/KIT-771B.md)。
+
 ## v7.7.0 维护源码
 
 [KIT-770](docs/tasks/KIT-770.md) 将显式文档编制接入既有交付门禁。[PR #40 正式发布](docs/verification/BASELINE-7.7.0.md)对应 3ff8212，已有项目和本机默认配置须另行确认升级。无新增依赖或持久变量。
