@@ -4,7 +4,13 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-760D 发布后复核 | 待复核 | [步骤](docs/archive/KIT-760-archive.md) |
+| KIT-770F 候选整体复核与托管决策 | 待评审 | [任务卡](docs/tasks/KIT-770F.md) |
+| KIT-770E D08 跨栈验收与稳定版更新 | 已完成 | [实现与复验](docs/archive/KIT-770E.md) |
+| KIT-770D D07 存量分册原地登记与恢复 | 已完成 | [实现与复验](docs/archive/KIT-770D.md) |
+| KIT-770C D06 技能与影响分析 | 已完成 | [实现与复验](docs/archive/KIT-770C.md) |
+| KIT-770B 文档候选复核 | 已完成 | [复核与边界](docs/archive/KIT-770B.md) |
+| KIT-770 产品交付文档 | 已完成 | [任务卡](docs/tasks/KIT-770.md) |
+| KIT-760D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-760-archive.md) |
 | KIT-760C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.6.0.md) |
 | KIT-760B 候选复核与托管边界 | 已完成 | [任务卡](docs/tasks/KIT-760B.md) |
 | KIT-760 站点签收日期核验 | 已完成 | [任务卡](docs/tasks/KIT-760.md) · [本地验收](docs/archive/KIT-760.md) |

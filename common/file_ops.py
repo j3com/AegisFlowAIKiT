@@ -73,12 +73,29 @@ def atomic(path, data, mode=None):
         temp.unlink(missing_ok=True)
 
 
+def unique_keys(pairs):
+    value = dict(pairs)
+    if len(value) != len(pairs):
+        raise ValueError("登记或快照含重复字段")
+    return value
+
+
+def project_document(rel):
+    parts = rel.casefold().replace("\\", "/").split("/")
+    if any(p in ("", ".", "..") or p.endswith((" ", ".")) or ":" in p or
+           re.search(r"~[0-9]+(?:[.]|$)", p) for p in parts):
+        raise ValueError("登记或快照含不明确路径")
+    return parts[0] == "deliverables" or "/".join(parts) in {
+        "docs/engineering/delivery-docs.json", "docs/engineering/document-impact.json",
+        "docs/engineering/doc-changes.json"}
+
+
 class Plan:
     def __init__(self, root, args):
         self.root, self.args = root, args
         self.rows, self.pending, self.before = [], {}, {}
         self.initial = self.get(STATE)
-        self.state = json.loads(self.initial) if self.initial else {"files": {}, "config": {}}
+        self.state = json.loads(self.initial, object_pairs_hook=unique_keys) if self.initial else {"files": {}, "config": {}}
         if not isinstance(self.state, dict) or not isinstance(self.state.get("files"), dict):
             raise ValueError("登记清单损坏")
         if not isinstance(self.state.get("config"), dict) or any(
@@ -86,7 +103,12 @@ class Plan:
             for item in self.state["files"].values()
         ):
             raise ValueError("无效文件清单")
-        self.files = self.state["files"]
+        names = self.state["files"]
+        if any(project_document(name) for name in names):
+            raise ValueError("登记包含项目自有资料，停止接管，请核对原件")
+        if len({name.replace("\\", "/").casefold() for name in names}) != len(names):
+            raise ValueError("登记含路径别名")
+        self.files = names
         self.config = self.state["config"]
 
     def check_write_version(self):
@@ -169,6 +191,9 @@ class Plan:
             current = self.get(rel)
             if current is not None and digest(current) != item["sha"]:
                 self.log("WARN", f"保留已编辑文件 {rel}")
+                if owners is None and item["owner"] == "documents":
+                    # An edited entry is now project-owned, even after reinitialization.
+                    del self.files[rel]
                 continue
             original = decode(item["original"])
             if current != original and current is not None:
@@ -178,14 +203,22 @@ class Plan:
     def restore(self, key):
         if not re.fullmatch(r"\d{8}T\d{12}Z", key):
             raise ValueError("快照 ID 格式错误")
-        snapshot = json.loads(safe(self.root, f".ai-kit/backups/{key}.json").read_bytes())
+        snapshot = json.loads(safe(self.root, f".ai-kit/backups/{key}.json").read_bytes(),
+                              object_pairs_hook=unique_keys)
         if not isinstance(snapshot, dict) or any(not isinstance(item, dict) for item in snapshot.values()):
             raise ValueError("快照格式无效")
         for rel, entry in snapshot.items():
+            owned = project_document(rel)
+            if owned and (rel != Path(rel).as_posix() or
+                          not (rel == "docs/engineering/delivery-docs.json" or
+                               re.fullmatch(r"deliverables/0[1-7]_[^/]+/README[.]md", rel))):
+                raise ValueError("快照含未授权项目文档路径")
             current = self.get(rel)
             target = decode(entry["data"])
             if current == target:
                 continue
+            if digest(current) != entry["after"] and owned:
+                raise ValueError(f"项目文档已变化，保留手改，需单独复核 {rel}")
             if digest(current) != entry["after"] and not self.args.force:
                 raise ValueError(f"快照之后文件已改变 {rel}，请核实后再用 --force 恢复")
             self.pending[rel] = target
@@ -196,6 +229,8 @@ class Plan:
         for rel, data in self.pending.items():
             if restore:
                 action = "恢复"
+            elif self.before[rel] is None and data is not None and rel != STATE:
+                action = "新增"
             elif rel != STATE and rel not in self.files:
                 action = "恢复原件" if data is not None else "移除"
             else:

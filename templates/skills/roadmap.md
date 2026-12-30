@@ -22,3 +22,5 @@ v7.4 起，短任务在所有已执行点记录 elapsed_ms，保留 minutes，�
 v7.4.1 起，将机器耗时和人员工时分批。按回执核对每项计时窗口，批次 time_basis 取 machine 或 human。metrics 和 study 用 --require-time-basis，精细计时另加 --require-elapsed-ms。声明冲突或旧工具不识别开关时停止。失败、单侧成本与成功配对分开，共用回执勿重复计入 Token。
 
 v7.5 起，需同组证明时用 metrics --require-cohort。按 LIFECYCLE.md 独立保留事前登记，使用 reconcile --input audit.json 核对用量、失败、缺侧及工时。回执冲突先停止，未验证的实际收益保持未知。
+
+按项目 $strict-engineering 的 kit_updates.py 规则检查稳定版。本任务已检查则沿用结果，勿重复签发票据。未接入或规则不完整时暂停该功能。

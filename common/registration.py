@@ -90,8 +90,23 @@ def registration(args):
         raise ValueError("登记清单不是有效文件")
     plan = Plan(root, args)
     blocks = []
+    docs = {}
+    if getattr(args, "require_updates", False):
+        if "project" not in plan.config:
+            raise ValueError("--require-updates 需要完整项目登记")
+    if getattr(args, "require_docs", False):
+        from common.documents import registered_policy, tools, CATALOG, validate_catalog, managed
+        policy = registered_policy(plan)
+        if not policy or not plan.get(CATALOG):
+            raise ValueError("未启用产品文档或登记不完整")
+        profile = policy["profile"]
+        validate_catalog(plan.get(CATALOG), profile)
+        docs.update({k: v.encode() for k, v in tools(profile).items()})
     if "project" in plan.config:
         expected = expected_files(plan.config)
+        expected.update(docs)
+        if getattr(args, "require_updates", False):
+            expected["scripts/kit_updates.py"] = (template("kit_updates.py").rstrip() + "\n").encode()
         if args.require_signoff:
             name = "deploy/acceptance.py"
             expected[name] = (template(name).rstrip() + "\n").encode()
@@ -132,9 +147,16 @@ def registration(args):
             current = compare(raw, digest(expected[name])) if name in expected else "unchecked"
         if current == "changed":
             current = "different"
-        if record == "match" and current in ("match", "unchecked"):
+        invalid_owner = name in docs and not managed(name, raw, plan.files.get(name))
+        if name == "scripts/kit_updates.py" and name in required:
+            item = plan.files.get(name, {})
+            invalid_owner = (item.get("owner") != "project" or item.get("shared") or
+                             item.get("original") is not None or record not in ("match", "eol"))
+        if not invalid_owner and record == "match" and current in ("match", "unchecked"):
             continue
-        if current == "unchecked":
+        if invalid_owner:
+            status = "FAIL"
+        elif current == "unchecked":
             status = "INFO" if record == "eol" else "WARN"
         elif record == "unregistered" or current in ("missing", "different"):
             status = "FAIL"
@@ -143,6 +165,8 @@ def registration(args):
         else:
             status = "WARN" if record == "changed" else "INFO"
         message = f"{name} | 登记比对 {LABELS[record]}，当前模板 {LABELS[current]}"
+        if invalid_owner:
+            message += "，工具缺失、所有权或原始摘要不一致"
         if current == "eol" and name.startswith(".githooks/"):
             message += "，钩子要求 LF"
         details.append(dict(status=status, message=message, path=name, record=record, template=current))

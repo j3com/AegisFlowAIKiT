@@ -67,7 +67,9 @@ python deploy.py --env test --release ../.ai-output/releases/patrol-1.2.3 --appl
 python health_check.py --env test --release ../.ai-output/releases/patrol-1.2.3
 ```
 
-在干净的客户包中先运行 `python -B verify_package.py` 核对全部文件。Windows 可以双击 deploy.cmd，按提示输入配置文件与环境名，核对预览后再次输入环境名确认。客户包从 01_安装程序 自动定位版本，省略 --release。也可运行 Windows 的 .\deploy.ps1 或 Linux 的 sh deploy.sh 并传入同样的参数。首次实施先核对来自可信渠道的 SHA256，再执行包内代码。可把独立保存的 manifest.json 摘要传给 --manifest-sha256。预览仅检查配置、版本、文件和本机工具，不访问实际远端。系统服务需事先配置启动入口、权限与运行环境。
+启用产品分册的目录交付需要来自独立渠道的两个摘要。核实工具来源后，在 03_一键部署工具 运行 python -B verify_package.py --docs-sha256 DOC_SHA --sums-sha256 SUMS_SHA。成功后从 06_使用说明书/交付中心/README.html 进入。不要将核验结果当作现场签收。
+
+普通交付在干净的客户包中先运行 `python -B verify_package.py` 核对全部文件。Windows 可以双击 deploy.cmd，按提示输入配置文件与环境名，核对预览后再次输入环境名确认。客户包从 01_安装程序 自动定位版本，省略 --release。也可运行 Windows 的 .\deploy.ps1 或 Linux 的 sh deploy.sh 并传入同样的参数。首次实施先核对来自可信渠道的 SHA256，再执行包内代码。可把独立保存的 manifest.json 摘要传给 --manifest-sha256。预览仅检查配置、版本、文件和本机工具，不访问实际远端。系统服务需事先配置启动入口、权限与运行环境。
 
 | type | 具体行为与先决条件 |
 |---|---|
@@ -95,6 +97,8 @@ python uninstall.py --env test --apply --confirm test
 rollback 默认取最近备份，可用 --backup-id backup-时间戳 选择。uninstall 将活动版本移入历史，保留站点配置、历史文件和外部数据。文件回滚不会撤销数据库迁移、恢复卷、恢复外部服务设置或自动回退设备系统。ADB 恢复需要经审批的设备专项方案。
 
 ## 4. 离线交付
+
+原有交付命令适用于未启用分册的项目。启用时先从项目根运行 scripts/documents/main.py 的 build 和 check，再以 archive --dry-run 核对资料和独立复核范围。三个动作均传入相同的 --release、--type 和 --audience。archive 同时按需提供 --report 和 --config，正式归档另传 --review 与 --review-sha256。独立复核后冻结目录，保留原有阶段和附件要求。
 
 ```text
 python delivery.py --type offline --report ../.ai-output/reports/实际时间戳.json --release ../.ai-output/releases/patrol-1.2.3 --dry-run
