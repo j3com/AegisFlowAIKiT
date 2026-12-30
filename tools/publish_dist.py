@@ -90,6 +90,8 @@ def snapshot(root):
         required.update(f"REQ-{n}" for n in range(157, 239))
     if tuple(map(int, version.split("."))) >= (7, 7, 1):
         required.update(f"REQ-{n}" for n in range(239, 245))
+    if tuple(map(int, version.split("."))) >= (7, 8, 0):
+        required.update(f"REQ-{n}" for n in range(245, 262))
     if not required <= {row["requirement"] for row in route.values()}:
         raise ValueError("缺少已登记的基线路线")
     from templates.lifecycle import lessons

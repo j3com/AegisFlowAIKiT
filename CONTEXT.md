@@ -4,14 +4,18 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.7.1 维护源码
+## v7.8.0 本地候选
 
-<!-- handoff-phase: source -->
-<!-- project-version: 7.7.1 -->
+<!-- handoff-phase: candidate -->
+<!-- project-version: 7.8.0 -->
+
+[KIT-780](docs/tasks/KIT-780.md) 在原任务摘要与验收入口做只读评估，按风险与当前任务排序。可选脱敏信号仅作提示。用户选择后再按反馈、回归、独立审核和撤回流程处理。无新增依赖或持久变量。交付范围与 v7.7.1 分开，正式基线仍为 v7.7.1。候选未托管、未发布。
+
+## v7.7.1 维护源码
 
 [KIT-771](docs/tasks/KIT-771.md) 兼容路径保留名接口。证据使用宿主规则，交付标识和相对路径使用 Windows 规则。两个入口仍可独立分发。无新增依赖或持久变量，不改登记和回执格式。升级前预览并保留手改，见[迁移与恢复](README_AI_KIT.md#v771-路径兼容)。Python 3.15 尚未实跑。[正式发布](docs/verification/BASELINE-7.7.1.md)对应 d28d805，保留 v7.7.0 历史。
 
-[本地验收](docs/archive/KIT-771.md)已核对四环境路径、升级恢复和两项策略复算。完整变更仍按 L3 复核。安装和项目验收需独立核对。下一步为 [KIT-771D](docs/archive/KIT-771-archive.md)。
+[本地验收](docs/archive/KIT-771.md)已核对四环境路径、升级恢复和两项策略复算。完整变更仍按 L3 复核。安装和项目验收需独立核对。[KIT-771D](docs/archive/KIT-771-archive.md) 已核对归档。
 
 ## v7.7.0 维护源码
 

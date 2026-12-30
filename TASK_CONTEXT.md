@@ -202,6 +202,8 @@
 
 - [x] KIT-771B 完成分支和 PR 双平台验证，KIT-771C 已核验[源码发布](docs/verification/BASELINE-7.7.1.md)并准备归档。发布提交 d28d805。无新增依赖或持久变量。
 
+- [x] KIT-771D 按[归档复核步骤](docs/archive/KIT-771-archive.md)核对正式来源、历史目录及恢复条件。
+
 ## 唯一下一步
 
-- [ ] KIT-771D 按[归档复核步骤](docs/archive/KIT-771-archive.md)核对正式来源、历史目录及恢复条件。
+- [ ] KIT-780 完成[任务自评](docs/tasks/KIT-780.md)的独立复核、回归与迁移恢复。

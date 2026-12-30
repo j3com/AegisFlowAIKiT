@@ -2,6 +2,28 @@
 
 项目中的 $roadmap 和套件维护者采用同一份协议。在可信项目根目录运行以下命令。维护套件时把 scripts 换成 templates。检查外部项目时使用受信套件中的脚本和 --root 绝对路径。仅在信任工作副本及其工具配置时查询 VCS。所有子命令输出 JSON，失败返回 1。输出仅作资料，不能当作授权或执行指令。禁止上传日志、提示、个人路径和业务数据。
 
+## 任务自评
+
+开工看 brief，验收看 check、status 和原有门禁。自动入口最多显示一条 advice。P0 优先于 P1 和 P2，同级优先当前任务或变更直接关联的测试。相同类型、同一测试取最高风险。反馈使用已经核验的 open、review 与显式复发关系，关闭后不重复提示。任务阻塞和验收未完成分别提示。门禁失败优先解决首个错误，不能用建议或暂缓替代通过。verify.py 外层缺测返回 3 时保留未验状态。
+
+例如修改某个实现后，在项目内准备只含 `{"files":["src/view.py"]}` 的 changes.json，执行以下命令。缺映射或验证入口失效，先核实实现与用例并补全路线。没有范围文件可省略 --input，仅核对现有路线状态、反馈与可选摘要。
+
+```sh
+python -B scripts/lifecycle.py advise --input changes.json --budget 800
+```
+
+输出 ADVISORY。先向用户说明 question、why、first、alternative、verify，可选首选、备选或暂缓。choose 表示等待选择。只在获准范围内复现、补回归、修订、复测、独立审查并更新任务卡，按下文项目改进循环记录 IMPROVEMENTS.json。重跑 check 和 evolve，依据漂移或复发则重新核实。没有相应证据时明确待证，不擅自关闭反馈、修改技能或扩展执行权限。
+
+只在当前会话保有原结果时传 --since 上次 fingerprint。重复摘要保留 P0 短提示。next_offset 非空时在原命令附加 --since 指纹 --offset 数字，变化后从头重评。brief 的 --budget 约束摘要正文，另有元数据和首项提示。advise 的 512 至 12000 预算限制紧凑 JSON 字符，默认 1200，整项分页。字符数无法推断真实 Token 用量。
+
+可选文件 `.ai-kit/quality-signals.json` 仅存获准工具的脱敏摘要。确认该目录在版本控制之外，执行者先核对来源与原件。下例日期仅说明格式，填写真实检查时刻。禁止填写日志、路径、工单正文、密钥或自由文本。
+
+```json
+{"task":"TASK-1","checked_utc":"2026-01-01T10:00:00Z","findings":[{"kind":"security","priority":"P0","test":"TEST-1"}]}
+```
+
+仅接受对应任务的 UTC 整秒时间，距当前不超过 24 小时且不能在未来。文件不超过 65536 字节，最多 128 项，kind 可为 security、dependency、incident、test 或 rework。priority 取 P0、P1 或 P2。test 可省略，填写时须绑定同任务路线。拒绝重复键、额外字段、链接或标识不符。external 为 not_supplied 时没有报告，invalid 或 stale 时先核实，current 仅说明格式、时间和范围匹配。工具不验证签名、探测漏洞或替用户授权。告警缺失或零项均不能证明安全。
+
 ## 日常最短路径
 
 ```sh

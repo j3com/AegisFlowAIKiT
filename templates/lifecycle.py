@@ -183,7 +183,7 @@ def run_identity(data):
         return value
 
 
-def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
+def lessons(root, rows, release=None, *, expect_feedback_sha256=None, evidence_meta=None):
     name = "IMPROVEMENTS.json"
     if expect_feedback_sha256 is not None:
         need(re.fullmatch(r"[0-9a-f]{64}", expect_feedback_sha256), "invalid_feedback_digest")
@@ -191,10 +191,12 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
         # Parse exactly the bytes checked against the independently supplied digest.
         data = raw(root, name)
         need(sha(data) == expect_feedback_sha256, "feedback_digest_mismatch")
-        records = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
     else:
-        records = load(root, name) if path(root, name).exists() else []
+        data = raw(root, name) if path(root, name).exists() else b"[]"
+    records = json.loads(data.decode("utf-8-sig"), object_pairs_hook=unique)
     need(isinstance(records, list), "feedback_format")
+    if evidence_meta is not None:
+        evidence_meta.update(digest=sha(data), recurring=set())
     result, runs = {}, set()
     for item in records:
         key, test = item["id"], item["test"]
@@ -210,6 +212,8 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
         if "recurrence_of" in item:
             prior = result.get(item["recurrence_of"])
             need(run and prior and prior["test"] == test and prior["state"] == "closed", "recurrence")
+            if evidence_meta is not None:
+                evidence_meta["recurring"].add(key)
         before = proof(root, item["before"])
         if state != "open":
             after = proof(root, item["after"])
@@ -229,15 +233,177 @@ def lessons(root, rows, release=None, *, expect_feedback_sha256=None):
     return result
 
 
-def gate(root, release=None, trace=None, *, expect_feedback_sha256=None):
+def gate(root, release=None, trace=None, *, expect_feedback_sha256=None, include_advice=False):
     rows = roadmap(root, release, trace)
     if release and path(root, "LIFECYCLE.json").exists():
         history = load(root, "LIFECYCLE.json")
         need(history["version"] == release, "release_history_version")
         report = state(root, rows, history, expect_feedback_sha256=expect_feedback_sha256)
         need(not report["risks"] and report["phase"] not in ("source", "retire"), "release_history")
-    return dict(items=len(rows), pending=[k for k, r in rows.items() if r["status"] != "verified"],
-                lessons=lessons(root, rows, release, expect_feedback_sha256=expect_feedback_sha256))
+    evidence_meta = {}
+    notes = lessons(root, rows, release, expect_feedback_sha256=expect_feedback_sha256,
+                    evidence_meta=evidence_meta)
+    report = dict(items=len(rows), pending=[k for k, r in rows.items() if r["status"] != "verified"],
+                  lessons=notes)
+    if include_advice:
+        highlight(report, assess(root, advice_task(root), rows, notes, evidence_meta))
+    return report
+
+
+# Fixed vocabulary only. Never copy text, paths or instructions from a finding.
+CHOICES = {
+    # question, impact, preferred remediation, fallback, verification
+    "security": ("告警影响当前交付吗？", "已有安全告警", "核实影响并隔离风险点", "暂停相关交付请安全负责人复核", "复跑获准检查及回归"),
+    "dependency": ("依赖来源或版本变了吗？", "已有依赖告警", "核实锁文件与审批", "保留已审版本并隔离变更", "重验清单及依赖测试"),
+    "incident": ("故障仍可复现吗？", "已有故障记录", "隔离复现并定位首个异常", "暂停变更并评审恢复方案", "复测原场景及恢复路径"),
+    "test": ("失败能稳定复现吗？", "已有测试告警", "保留失败证据并定向复测", "核对环境与基线", "同条件复测并跑全量"),
+    "rework": ("返工源自哪个验收条件？", "已有返工记录", "补验收示例和防复发测试", "拆小任务先复核边界", "同口径对照返工和用量"),
+    "invalid_report": ("有匹配任务的有效摘要吗？", "告警状态未知", "核对来源、任务、时间与格式", "暂停相关判断并人工复核", "更新授权摘要后重评"),
+    "open": ("首个失败条件是什么？", "反馈未解决", "复现后补失败用例再修订", "保留阻塞并补证据", "复测原用例并独立审核"),
+    "recurrence": ("上次的防复发措施漏了什么？", "已关闭问题复发", "对照两次运行补边界用例", "隔离受影响变更并复核", "新旧场景复测并独立审核"),
+    "review": ("有独立审查证据吗？", "修订待复核", "比对前后证据并请独立审查", "保留待审并补充回归", "核验回执与关闭条件"),
+    "blocked": ("解除阻塞还缺什么？", "验收受阻", "补齐前置条件后复验", "隔离受阻范围并保留待证", "复核任务与路线状态"),
+    "pending": ("验收条件可执行吗？", "路线尚未验证", "补测试并按条件执行", "拆分未满足的验收项", "核验用例和路线"),
+    "unmapped": ("变更由哪些用例覆盖？", "存在未映射的变更", "补路线和防漏用例", "先全量回归并人工复核", "重跑选择与完整门禁"),
+    "missing_case": ("验证入口仍存在吗？", "路线证据失效", "恢复实现或测试映射", "暂挂该路线并核实变更", "复跑用例和路线检查"),
+    "gate": ("哪一项检查最先失败？", "验收证据不完整", "定位首个失败并补证据", "保留阻塞请独立复核", "重跑原检查和完整门禁"),
+}
+SIGNALS = ("security", "incident", "test", "dependency", "rework")
+
+
+def quality_signals(root, task, rows):
+    """Optional local summary, never proof of safety or permission to act."""
+    import datetime as dt
+    try:
+        p = path(root, ".ai-kit/quality-signals.json")
+        try:
+            info = p.lstat()
+        except FileNotFoundError:
+            return "not_supplied", [], None
+        need(stat.S_ISREG(info.st_mode) and info.st_nlink == 1 and 0 < info.st_size <= 65536, "report_file")
+        with p.open("rb") as stream:
+            raw_data = stream.read(65537)
+        need(len(raw_data) == info.st_size, "report_size")
+        data = json.loads(raw_data.decode("utf-8-sig"), object_pairs_hook=unique)
+        need(isinstance(data, dict) and set(data) == {"task", "checked_utc", "findings"}
+             and task and data["task"] == task, "report_scope")
+        stamp = data["checked_utc"]
+        need(re.fullmatch(r"[0-9]{4}-[0-9]{2}-[0-9]{2}T[0-9]{2}:[0-9]{2}:[0-9]{2}Z", stamp), "report_time")
+        checked = dt.datetime.fromisoformat(stamp[:-1]+"+00:00")
+        entries = data["findings"]
+        need(isinstance(entries, list) and len(entries) <= 128, "report_limit")
+        findings = []
+        for entry in entries:
+            need(isinstance(entry, dict) and set(entry) <= {"kind", "test", "priority"}
+                 and entry["kind"] in SIGNALS and entry["priority"] in ("P0", "P1", "P2"), "finding")
+            if "test" in entry:
+                need(rows[entry["test"]]["task"] == task, "report_test")
+            findings.append((entry["kind"], entry["priority"], entry.get("test")))
+        age = dt.datetime.now(dt.timezone.utc) - checked
+        if not dt.timedelta() <= age <= dt.timedelta(hours=24):
+            return "stale", [("invalid_report", "P1", None)], stamp
+        return "current", findings, stamp
+    except (ValueError, KeyError, TypeError, OSError, RuntimeError, OverflowError):
+        return "invalid", [("invalid_report", "P1", None)], None
+
+
+def advice_task(root):
+    # check can be installed standalone. Never import an adjacent project helper here.
+    try:
+        body = text(root, "TASK_CONTEXT.md")
+    except (OSError, ValueError, RuntimeError):
+        return None
+    focus, fence = [], ""
+    for line in body.splitlines():
+        content = line.strip()
+        if fence:
+            if len(content) >= len(fence) and not content.strip(fence[0]):
+                fence = ""
+            continue
+        opening = re.match(r"`{3,}|~{3,}", content)
+        if opening:
+            fence = opening[0]
+            continue
+        entry = re.match(r"[-*] \[ \][ \t]+(.+)$", content)
+        if entry:
+            focus.append(entry[1].lstrip("[`* "))
+    if len(focus) == 1:
+        match = re.match(r"[A-Z][A-Z0-9_]*-[A-Za-z0-9_.-]*\d[A-Za-z0-9_.-]*(?![\w-])", focus[0], re.ASCII)
+        if match:
+            return match[0]
+    return None
+
+
+def assess(root, task, rows, notes, evidence_meta, scope=None):
+    external, findings, stamp = quality_signals(root, task, rows)
+    related = {test for test, row in rows.items() if row["task"] == task}
+    if scope is not None:
+        need(isinstance(scope, dict) and set(scope) == {"files"}, "advice_scope")
+        selection = select_tests(root, scope, rows=rows)
+        related.update(selection["focus"])
+        related.update(selection["invalid"])
+        if selection["unmapped"]:
+            findings.append(("unmapped", "P1", None))
+        for test in selection["invalid"]:
+            if rows[test]["status"] == "verified":
+                findings.append(("missing_case", "P0", test))
+    for test, row in rows.items():
+        if row["status"] == "blocked":
+            findings.append(("blocked", "P1", test))
+        elif row["status"] != "verified" and test in related:
+            findings.append(("pending", "P2", test))
+    for key, note in notes.items():
+        if note["state"] != "closed":
+            kind = "recurrence" if key in evidence_meta["recurring"] and note["state"] == "open" else note["state"]
+            findings.append((kind, "P1", note["test"]))
+    best = {}
+    for kind, priority, test in findings:
+        best[kind, test] = min(priority, best.get((kind, test), priority))
+    order = {k: i for i, k in enumerate(CHOICES)}
+    ranked = sorted((priority, 0 if test in related else 1 if not test else 2, order[kind], kind, test or "")
+                    for (kind, test), priority in best.items())
+    digest = sha(json.dumps(["advice-v1", task, external, stamp, ranked, scope, rows,
+                             evidence_meta["digest"]], sort_keys=True).encode())
+    return dict(status="ADVISORY", external=external, fingerprint=digest, total=len(ranked)), ranked
+
+
+def card(row, compact=False):
+    priority, _, _, kind, test = row
+    result = dict(priority=priority, kind=kind, choose=True)
+    if test:
+        result["test"] = test if len(test) <= 64 else "sha256:"+sha(test.encode())[:16]
+    if not compact:
+        result.update(zip(("question", "why", "first", "alternative", "verify"), CHOICES[kind]))
+    return result
+
+
+def highlight(result, assessment, repeated=False):
+    info, ranked = assessment
+    if ranked and (not repeated or ranked[0][0] == "P0"):
+        result["advice"] = dict(total=info["total"], **card(ranked[0], repeated))
+    return result
+
+
+def advise(root, scope, budget, since, offset):
+    need(512 <= budget <= 12000, "budget_range")
+    rows = roadmap(root, verify=False)
+    evidence_meta = {}
+    notes = lessons(root, rows, evidence_meta=evidence_meta)
+    report, ranked = assess(root, advice_task(root), rows, notes, evidence_meta, scope)
+    same = since == report["fingerprint"]
+    need(offset == 0 or same and 0 < offset < len(ranked), "advice_page_changed")
+    if same and not offset:
+        return highlight(dict(report, unchanged=True), (report, ranked), True)
+    report.update(items=[], next_offset=None)
+    for i in range(offset, len(ranked)):
+        report["items"].append(card(ranked[i]))
+        report["next_offset"] = i + 1 if i + 1 < len(ranked) else None
+        if len(json.dumps(report, ensure_ascii=False, separators=(",", ":"))) > budget:
+            report["items"].pop()
+            report["next_offset"] = i
+            need(report["items"], "budget_range")
+            break
+    return report
 
 
 def brief(root, task, budget, since):
@@ -253,7 +419,7 @@ def brief(root, task, budget, since):
     current = context.outside_fences(docs["TASK_CONTEXT"])
     focus = re.findall(r"(?m)^\s*[-*] \[ \][ \t]+(.+)$", current)
     need(len(focus) == 1, "focus_count")
-    active = context.TASK.match(focus[0].lstrip("`* "))
+    active = context.TASK.match(focus[0].lstrip("[`* "))
     need(active, "missing_focus_id")
     task = task or active[1]
     need(context.TASK.fullmatch(task), "task_id")
@@ -272,13 +438,15 @@ def brief(root, task, budget, since):
             index[match[1]] = line
     need(task in index and active[1] in index, "unknown_or_duplicate_task")
     for entry in re.findall(r"(?m)^[ \t]*[-*] \[[xX]\][ \t]+(.+)$", current):
-        done = context.TASK.match(entry.lstrip("`* "))
+        done = context.TASK.match(entry.lstrip("[`* "))
         need(not done or done[1] != active[1], "completed_focus")
     rows = roadmap(root, verify=False, document=docs["ROADMAP"])
-    notes = lessons(root, rows)
-    fingerprint = sha(json.dumps(["brief-v3", docs, notes, task, budget], sort_keys=True).encode())
+    evidence_meta = {}
+    notes = lessons(root, rows, evidence_meta=evidence_meta)
+    advice = assess(root, task, rows, notes, evidence_meta)
+    fingerprint = sha(json.dumps(["brief-v4", docs, advice[0], task, budget], sort_keys=True).encode())
     if fingerprint == since:
-        return dict(unchanged=True, scope="handoff_only", fingerprint=fingerprint)
+        return highlight(dict(unchanged=True, scope="handoff_only", fingerprint=fingerprint), advice, True)
     lines = [index[task], "当前焦点 "+focus[0], "先读 AGENTS.md，另核对授权、源码与验证证据。"]
     relevant = {r["implementation"] for r in rows.values() if r["task"] == task and r["implementation"]}
     lines += [k+" "+n["hint"] for k, n in notes.items()
@@ -286,8 +454,9 @@ def brief(root, task, budget, since):
     lines += [k+" "+r["status"]+" "+r["acceptance"]+" "+r["implementation"]
               for k, r in rows.items() if r["task"] == task]
     message = "\n".join(lines)
-    return dict(task=task, fingerprint=fingerprint, input_chars=sum(map(len, docs.values())),
-                truncated=len(message) > budget, summary=message[:budget])
+    result = dict(task=task, fingerprint=fingerprint, input_chars=sum(map(len, docs.values())),
+                  truncated=len(message) > budget, summary=message[:budget])
+    return highlight(result, advice)
 
 
 PHASES = ["build", "release", "deploy", "accept", "operate", "retire"]
@@ -902,9 +1071,10 @@ def import_trace(root):
     return dict(drafts=drafts, conflicts=conflicts, status="FAIL" if conflicts else "DRAFT")
 
 
-def select_tests(root, data):
+def select_tests(root, data, *, rows=None):
     """Narrow local feedback only. Never modify CI or the required release plan."""
-    rows = roadmap(root, verify=False)
+    if rows is None:
+        rows = roadmap(root, verify=False)
     files = data["files"]
     need(isinstance(files, list) and files and all(isinstance(f, str) and f.strip() for f in files),
          "no_changes")
@@ -937,7 +1107,7 @@ def select_tests(root, data):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief status evolve propose metrics study reconcile read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief advise status evolve propose metrics study reconcile read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input")
     parser.add_argument("--release")
@@ -954,9 +1124,20 @@ def main():
     parser.add_argument("--budget", type=int,
                         help=f"summary characters (512-12000, brief 1800, read-plan {READ_PLAN_BUDGET})")
     parser.add_argument("--since")
+    parser.add_argument("--offset", type=int, help="advise: continue with --since")
     parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
     parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
     args = parser.parse_args()
+    try:
+        return dispatch(args)
+    except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError) as error:
+        if args.command not in ("check", "status") or __name__ != "__main__":
+            raise
+        return dict(status="FAIL", reason=str(error) if type(error) is ValueError else type(error).__name__,
+                    advice=card(("P0", 0, 0, "gate", "")))
+
+
+def dispatch(args):
     root = args.root.resolve()
     cmd = args.command
     need(not args.require_cohort or cmd == "metrics", "cohort_option")
@@ -964,6 +1145,14 @@ def main():
     need(not args.require_elapsed_ms or cmd in ("metrics", "study"), "elapsed_option")
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
+    need(args.offset is None or cmd == "advise", "offset_option")
+    if cmd == "advise":
+        need(args.task is None and not args.fingerprints and args.compare is None
+             and not args.require_contracts, "advice_option")
+        scope = load(root, args.input) if args.input is not None else None
+        need(args.input is None or isinstance(scope, dict), "advice_scope")
+        return advise(root, scope,
+                      1200 if args.budget is None else args.budget, args.since, args.offset or 0)
     need((args.task is None and args.since is None) or cmd == "brief", "brief_option")
     need(not (args.fingerprints and args.compare is not None), "module_options")
     need(cmd == "modules" or not args.fingerprints and args.compare is None, "module_options")
@@ -1010,7 +1199,7 @@ def main():
         need(getattr(portfolio, "CONTRACT_VERSION", None) == CONTRACT_VERSION, "contract_upgrade_required")
     if cmd == "check":
         release = text(root, "VERSION").strip() if args.release == "current" else args.release
-        report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256)
+        report = gate(root, release, expect_feedback_sha256=args.expect_feedback_sha256, include_advice=True)
         report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
         return report
     if cmd == "claims":
@@ -1030,7 +1219,7 @@ def main():
         else:
             import context_check
         release = text(root, "VERSION").strip() if args.release == "current" else args.release
-        report = gate(root, release)
+        report = gate(root, release, include_advice=True)
         report["context"] = context_check.inspect(root, strict=True)
         report["lessons"] = {k:v["state"] for k,v in report["lessons"].items()}
         if path(root, args.input).exists():
@@ -1041,6 +1230,7 @@ def main():
             report.update(phase="unrecorded")
         if report["context"]["issues"] or report.get("risks"):
             report["status"] = "FAIL"
+            report["advice"] = card(("P0", 0, 0, "gate", ""))
         return report
     data = load(root, args.input)
     if cmd == "system" and args.require_contracts:
@@ -1055,6 +1245,6 @@ if __name__ == "__main__":
         print(json.dumps(result, ensure_ascii=False, separators=(",", ":")))
         sys.exit(int(result.get("status") == "FAIL"))
     except (ValueError, KeyError, TypeError, OSError, AttributeError, IndexError, RuntimeError) as error:
-        print(json.dumps(dict(status="FAIL", reason=str(error) if type(error) is ValueError
-                              else type(error).__name__)))
+        failure = dict(status="FAIL", reason=str(error) if type(error) is ValueError else type(error).__name__)
+        print(json.dumps(failure, ensure_ascii=False, separators=(",", ":")))
         sys.exit(1)
