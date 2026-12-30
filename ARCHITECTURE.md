@@ -112,6 +112,10 @@ templates/lifecycle.py 管理可读路线、证据和摘要。templates/portfoli
 
 [正式发布记录](docs/verification/BASELINE-7.3.3.md) 对应 5a81b5b，按 LF 原始字节核验。维护检出沿用原发布的文件内容、模式及清单，另按[维护追溯](docs/verification/KIT-733D-trace.json)核对区间。
 
+## KIT-780 · 任务自评边界
+
+lifecycle.py 复用路线、反馈和受限的项目摘要。brief、check、status 仅附加首项，advise 负责按变更展开和分页。单独的 check 不为识别焦点导入项目助手。生产调用 gate 默认不附建议，失败对象保留旧协议。verify.py 只在外层失败或缺测时提示，不改测试子进程计数。建议没有执行入口，只有获得选择后才按[项目改进循环](templates/LIFECYCLE.md#项目改进循环)操作。详见[运行协议](templates/LIFECYCLE.md#任务自评)。
+
 ## 项目自适应与技术评估
 
 lifecycle.py 的 evolve 只读调用 evolution.py，复用路线、反馈及可信 deploy/risk.py。frontier.py 提供固定技术来源和单独授权后的摘要比较。共享治理声明格式 52 增加可选 profile、roles。evolve 依据实际选中的质量配置和治理下限计算建议，按项目保留审查链。对最新有效决定逐条核对离线回执、观察、登记与期限，再按任务选取建议。跨任务提醒通过 context_check 的已解析索引定位当前路线，单纯提醒不展开历史实现。提案按实际目标合并风险，已有文件的拼写归一仅辅助识别，原始变化仍用于正式选择。项目可在 FRONTIER.json 同时登记批准的页面摘要和一份本地回执的文件引用。SourceChecks 分别核对已登记和本次提供的证据。汇总只读，正式检查独立运行。项目自管的 EVOLUTION_INPUTS.json 只按测试补充本地实践依据，未覆盖的改动仍须完整核验。根 EVOLUTION.json 只保存决定引用。实践输入按文件身份排除该账本。撤回依赖已核对的决定链，不用失效的当前材料生成新依据。lifecycle、portfolio 和 evolution 在对应命令核对审核协议，不自动推断人员身份。evolve 不触发网络或执行输入。交接、发布门禁、安装和项目内实践分别管理。参见[项目改进循环](templates/LIFECYCLE.md#项目改进循环)。

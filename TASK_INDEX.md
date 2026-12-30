@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-780 任务自评 | 进行中 | [任务卡](docs/tasks/KIT-780.md) |
+| KIT-780B 本地候选与托管范围复核 | 待评审 | [任务卡](docs/tasks/KIT-780B.md) |
+| KIT-780 任务自评 | 已完成 | [任务卡](docs/tasks/KIT-780.md) · [本地验收](docs/archive/KIT-780.md) |
 | KIT-771D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-771-archive.md) |
 | KIT-771C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.7.1.md) |
 | KIT-771B 候选复核和托管范围 | 已完成 | [任务卡](docs/tasks/KIT-771B.md) |
