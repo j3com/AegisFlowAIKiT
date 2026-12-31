@@ -1,8 +1,8 @@
 # KIT-781B · 本地候选及托管范围复核
 
-状态：待评审
+状态：已完成
 
-先读[本地验收](../archive/KIT-781.md)、[独立审查](../verification/KIT-781-review.md)和[追溯范围](../verification/KIT-781-trace.json)。正式 v7.8.0，源码 8ed08e8，维护 7c0cb43。候选 v7.8.1 保留在 kit-781/update-guidance。
+先读[本地验收](../archive/KIT-781.md)、[独立审查](../verification/KIT-781-review.md)和[追溯范围](../verification/KIT-781-trace.json)。立项时正式版 v7.8.0，源码 8ed08e8，维护 7c0cb43。v7.8.1 在 kit-781/update-guidance 独立验证。后获准公开候选和脱敏记录，分支与 PR 四项作业均通过。晋级范围单独确认，见[发布事实](../verification/BASELINE-7.8.1.md)。
 
 1. 核对最终 HEAD、树、工作区、提交区间和所有交付文件模式，区分功能提交、文档澄清、反馈和交接。复核本机 build/781/verified.json 与独立摘要。不要混入独立维护分支和本机资料。
 2. 核对严格交接、登记和反馈摘要、265 条路线、四项提交追溯、完整回归、迁移恢复及无发布依据时的取件复查。累计范围执行 evolve 全部分页及 L3 检查，人工复核未映射的维护资料、脱敏和公开范围。保留手改及历史。
