@@ -250,3 +250,20 @@
 |7.7.1|REQ-242|KIT-771|verified|新接口可用时交接和交付不调用旧接口|templates/context_check.py|TEST-242|tests/test_reserved_paths.py#test_modern_api_without_legacy|
 |7.7.1|REQ-243|KIT-771|verified|缺少两种判定入口时需核验 Windows 名称的路径停止|templates/deploy/kit_core.py|TEST-243|tests/test_reserved_paths.py#test_missing_predicates_fail_closed|
 |7.7.1|REQ-244|KIT-771|verified|将弃用警告视为错误时仍可验读合法交付并拦截摘要漂移|templates/deploy/kit_core.py|TEST-244|tests/test_reserved_paths.py#test_release_without_deprecation|
+|7.8.0|REQ-245|KIT-780|verified|无风险提示时保持安静且不创建项目文件|templates/lifecycle.py|TEST-245|tests/test_advice.py#test_quiet|
+|7.8.0|REQ-246|KIT-780|verified|按严重度去重并在开始和验收显示一条双选建议|templates/lifecycle.py|TEST-246|tests/test_advice.py#test_order_and_choices|
+|7.8.0|REQ-247|KIT-780|verified|重复摘要仅保留最高优先级短提示|templates/lifecycle.py|TEST-247|tests/test_advice.py#test_since|
+|7.8.0|REQ-248|KIT-780|verified|异常摘要不回显原文且显示待核实|templates/lifecycle.py|TEST-248|tests/test_advice.py#test_untrusted_evidence|
+|7.8.0|REQ-249|KIT-780|verified|过期、未来或跨任务摘要不能提供有效结论|templates/lifecycle.py|TEST-249|tests/test_advice.py#test_scope_and_time|
+|7.8.0|REQ-250|KIT-780|verified|反馈从待解到独审关闭及复发均按证据重评|templates/lifecycle.py|TEST-250|tests/test_advice.py#test_feedback_and_recurrence|
+|7.8.0|REQ-251|KIT-780|verified|按字符预算分页且变更后拒用旧页|templates/lifecycle.py|TEST-251|tests/test_advice.py#test_budget_and_pages|
+|7.8.0|REQ-252|KIT-780|verified|识别阻塞、变更无映射和用例失效|templates/lifecycle.py|TEST-252|tests/test_advice.py#test_coverage|
+|7.8.0|REQ-253|KIT-780|verified|建议不改变门禁且同级优先当前任务|templates/lifecycle.py|TEST-253|tests/test_advice.py#test_no_gate_override|
+|7.8.0|REQ-254|KIT-780|verified|子进程和发现模式保持静默且原始退出码不变|templates/verify.py|TEST-254|tests/test_advice.py#test_verifier_boundary|
+|7.8.0|REQ-255|KIT-780|verified|单文件检查不执行邻近未登记脚本|templates/lifecycle.py|TEST-255|tests/test_advice.py#test_isolated_check|
+|7.8.0|REQ-256|KIT-780|verified|失败门禁优先于普通建议且接受前置参数|templates/lifecycle.py|TEST-256|tests/test_advice.py#test_gate_priority|
+|7.8.0|REQ-257|KIT-780|verified|限制记录数并拒绝硬链接和空范围|templates/lifecycle.py|TEST-257|tests/test_advice.py#test_report_limits|
+|7.8.0|REQ-258|KIT-780|verified|回执时间改变、焦点歧义及预算越界不可复用|templates/lifecycle.py|TEST-258|tests/test_advice.py#test_scope_identity|
+|7.8.0|REQ-259|KIT-780|verified|实跑验收区分缺测、失败和仅列举且不伪造计数|templates/verify.py|TEST-259|tests/test_advice.py#test_cli_receipt|
+|7.8.0|REQ-260|KIT-780|verified|同排名下原件和验收条件变化使摘要或分页失效|templates/lifecycle.py|TEST-260|tests/test_advice.py#test_evidence_refresh|
+|7.8.0|REQ-261|KIT-780|verified|链接式任务焦点与已完成冲突按交接规则匹配|templates/lifecycle.py|TEST-261|tests/test_advice.py#test_linked_task|

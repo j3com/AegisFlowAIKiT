@@ -1,0 +1,22 @@
+{
+  "proposal": {
+    "test": "TEST-115",
+    "basis": "37e13b09bc8d1e573456d0b9e13ac3c63a069164f6d2e094edb44bc001f46177",
+    "source": {
+      "id": "project",
+      "checked": "2026-12-30",
+      "sha256": "37e13b09bc8d1e573456d0b9e13ac3c63a069164f6d2e094edb44bc001f46177"
+    },
+    "previous": "8cd2f8e6f445d572396675220bf45060d3b34f4663170817e4d753b060fb0095",
+    "action": "adopt",
+    "practice": {
+      "file": "docs/verification/KIT-780-protocol-practice.md",
+      "sha256": "7000c35e58b078ec1f3a3af756e28e8057b9307807f5d47d23490e58d4f5c59e"
+    },
+    "evaluation": {
+      "file": "docs/verification/KIT-780-protocol-eval.json",
+      "sha256": "a72e40250f6abb421bccf1ceefd96acbebe8be5db9de8838ad810e4a957cd590"
+    }
+  },
+  "source_review": true
+}

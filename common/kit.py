@@ -135,10 +135,10 @@ def project(plan, stack, theme, profile, package, governance="standard", ui_prof
     rules += """
 ## 流程
 开工按 $strict-engineering 查 kit_updates.py。
-运行 python -B scripts/lifecycle.py brief 及 evolve，用 $roadmap 核对 ROADMAP.md 与反馈，按需展开，保留强制检查。
-$task-plan 拆解，跨模块用 $change-impact，$project-audit 查完整性，$regression-check 查回归。结束更新索引、证据与未验证范围，交接前用 $context-check 查状态和下一步。
-
-发版前用 $release-check。构建交付读 deploy/README_DEPLOY.md。$release-build 核版本和摘要，$deploy 计划或实施，$deploy-verify 查安装与服务，$delivery 归档审核后的交付物。部署前确认环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分别核实。
+按 $roadmap 查 ROADMAP.md，跑 scripts/lifecycle.py 的 brief、evolve，按需读，强制检查照常。
+验收跑 check、status。advice 报首项和两种方案，用户选择后再改、复测、独立审核。
+$task-plan 拆解，跨模块 $change-impact，$project-audit、$regression-check 复核。更新索引、证据和缺口，交接用 $context-check。
+发版前 $release-check，见 deploy/README_DEPLOY.md。$release-build 核版本摘要，$deploy 部署，$deploy-verify 查安装与服务，$delivery 归档已审交付物。部署前核环境、授权、恢复及数据保留。真实动作、数据库迁移、外部发布分开确认。
 """
     rules += f"\n## 项目治理与界面场景\n治理强度 {governance}，界面类型 {ui_profile}。{UI[ui_profile]}\n"
     if document_skills(plan):
@@ -252,6 +252,10 @@ def warn_handoff(plan, assets):
         elif (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
             plan.log("WARN", f"{rel} 与当前模板不同，请核对脚本和工作流是否配套支持 --strict")
 
+    for rel in ("scripts/lifecycle.py", "scripts/verify.py"):
+        expected = (assets[rel].rstrip() + "\n").encode("utf-8")
+        if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != expected:
+            plan.log("WARN", f"{rel} 保留原件，请独立备份并核对 --registration，核实版本前不自动执行任务自评")
     rel = "scripts/kit_updates.py"
     if rel not in plan.files or (plan.get(rel) or b"").replace(b"\r\n", b"\n") != (assets[rel].rstrip()+"\n").encode():
         plan.log("WARN", "保留旧更新助手，先独立备份并用 --registration --require-updates 核对，禁止自动执行")

@@ -395,7 +395,7 @@ def binary(exe, cwd):
     return shutil.which(exe)
 
 
-def main():
+def arguments(argv):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--list", action="store_true")
     parser.add_argument("--allow-missing", action="store_true")
@@ -405,7 +405,11 @@ def main():
     parser.add_argument("--case")
     parser.add_argument("--unittest", choices=[".", "tests"], help=argparse.SUPPRESS)
     parser.add_argument("--native-case", help=argparse.SUPPRESS)
-    args = parser.parse_args()
+    return parser, parser.parse_args(argv)
+
+
+def main(parsed=None):
+    parser, args = parsed or arguments(None)
     root = Path.cwd()
     check_interpreter()
     sys.stdout.reconfigure(encoding="utf-8", errors="replace")
@@ -506,8 +510,28 @@ def main():
     return 0
 
 
+def run_with_advice(argv):
+    """Do not add output to protocol workers, successful runs or discovery."""
+    parser, args = arguments(argv)
+    worker = args.list or args.unittest is not None or args.native_case is not None
+    message = ("[P0] 验收未通过，哪个条件最先失败？请选择：优先保留证据并定向复现，"
+               "或暂停并核对环境与用例入口。修订后重跑原检查和完整门禁。\n")
+    try:
+        code = main((parser, args))
+    except (ValueError, OSError, TypeError, AttributeError):
+        if not worker:
+            sys.stderr.write(message)
+        raise
+    if code and not worker:
+        if code == 3:
+            message = ("[P1] 缺少验证入口或覆盖，哪些模块未测？请选择：优先补测试入口，"
+                       "或先标记待证并核实适用范围。重跑原检查。\n")
+        sys.stderr.write(message)
+    return code
+
+
 if __name__ == "__main__":
     try:
-        raise SystemExit(main())
+        raise SystemExit(run_with_advice(sys.argv[1:]))
     except (ValueError, OSError, TypeError, AttributeError) as error:
         sys.exit(str(error))
