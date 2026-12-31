@@ -1,0 +1,123 @@
+{
+  "test": "TEST-115",
+  "basis": "5e8adb42a8e77bc87bad319b7ab1cb526c6513ffbc8a3756e36b337e04a42528",
+  "previous": "d7bb00203a05afa54dbaedc7e7b0b7ce9f57a42170c7a9003d8b072d91c1c9fa",
+  "source": {
+    "id": "project",
+    "checked": "2026-12-31",
+    "sha256": "5e8adb42a8e77bc87bad319b7ab1cb526c6513ffbc8a3756e36b337e04a42528"
+  },
+  "marker": "test_effective_quality",
+  "practice": "e652c2755fd1e6d6845c44f95e54418be0e5a673d450f30873ea19b0a625f5ea",
+  "cases": [
+    {
+      "after": "allow",
+      "before": "allow",
+      "expect": "allow",
+      "id": "default"
+    },
+    {
+      "after": "allow",
+      "before": "allow",
+      "expect": "allow",
+      "id": "overridden-floor"
+    },
+    {
+      "after": "allow",
+      "before": "allow",
+      "expect": "allow",
+      "id": "overridden-path"
+    },
+    {
+      "after": "allow",
+      "before": "allow",
+      "expect": "allow",
+      "id": "inactive-duplicate"
+    },
+    {
+      "after": "allow",
+      "before": "allow",
+      "expect": "allow",
+      "id": "unrelated-path"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "example-floor"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "example-path"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "example-strict"
+    },
+    {
+      "after": "block",
+      "before": "block",
+      "expect": "block",
+      "id": "custom-floor"
+    },
+    {
+      "after": "block",
+      "before": "block",
+      "expect": "block",
+      "id": "custom-path"
+    },
+    {
+      "after": "block",
+      "before": "block",
+      "expect": "block",
+      "id": "directory"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "downgrade"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "missing"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "example-duplicate"
+    },
+    {
+      "after": "block",
+      "before": "block",
+      "expect": "block",
+      "id": "custom-duplicate"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "invalid-commands"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "preview"
+    },
+    {
+      "after": "block",
+      "before": "allow",
+      "expect": "block",
+      "id": "invalid-tests"
+    }
+  ],
+  "verdict": "test_effective_quality PASS"
+}

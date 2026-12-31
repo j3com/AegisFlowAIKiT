@@ -4,7 +4,9 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-781D 发布后复核 | 待评审 | [步骤](docs/archive/KIT-781-archive.md) |
+| KIT-800 项目级迭代 | 开发中 | [任务卡](docs/tasks/KIT-800.md) |
+| KIT-781E 归档工具兼容 | 已完成 | [重放](docs/archive/KIT-781E.md) |
+| KIT-781D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-781-archive.md) |
 | KIT-781C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.8.1.md) |
 | KIT-781B 候选及托管范围复核 | 已完成 | [任务卡](docs/tasks/KIT-781B.md) |
 | KIT-781 更新提示 | 已完成 | [任务卡](docs/tasks/KIT-781.md) |

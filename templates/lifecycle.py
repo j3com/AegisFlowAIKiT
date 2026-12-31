@@ -909,7 +909,7 @@ def reconcile(data):
 READ_PLAN_BUDGET = 1200
 
 
-def read_plan(root, data, budget=READ_PLAN_BUDGET):
+def read_plan(root, data, budget=READ_PLAN_BUDGET, *, inventory=None):
     """Only defer optional reading when a complete same-session input set still matches."""
     if __package__:
         from . import context_check as context
@@ -960,6 +960,8 @@ def read_plan(root, data, budget=READ_PLAN_BUDGET):
         need(b"\x00" not in content, "non_text")
         sizes[name] = len(content.decode("utf-8-sig"))
         hashes[name] = sha(content)
+    if inventory is not None:
+        inventory.update({name: hashes[name] for name in sorted(required)})
     fingerprint = sha(json.dumps(["read-v2", summary["fingerprint"], risk, sorted(required),
                                   selected, hashes], sort_keys=True).encode())
     # Select the first blocking condition. Reporting and selection share one decision.
@@ -1105,9 +1107,176 @@ def select_tests(root, data, *, rows=None):
                 local="full" if gaps or invalid or not hits else "targeted", full_gate_required=True)
 
 
+def cycle_feedback(records, ranked, rows, task, files):
+    """Offer one reproducible feedback item, never a choice on behalf of the user."""
+    if not ranked or ranked[0][3] not in ("open", "recurrence"):
+        return None
+    test = ranked[0][4]
+    row = rows[test]
+    if row["task"] != task or not set(files).intersection((row["implementation"], row["case"].partition("#")[0])):
+        return None
+    matches = [(i, item) for i, item in enumerate(records)
+               if item["test"] == test and item["state"] == "open"]
+    if len(matches) != 1 or not run_identity(matches[0][1]):
+        return None
+    i, item = matches[0]
+    return dict(index=i, id=item["id"], run_id=item["run_id"], test=test)
+
+
+def cycle_baseline(records, target, rows, digest):
+    if not target:
+        return None
+    i = target["index"]
+    need(i < len(records), "cycle_history")
+    item = records[i]
+    need(all(item.get(k) == target[k] for k in ("id", "run_id", "test")), "cycle_identity")
+    identity = {k: item.get(k) for k in ("id", "owner", "symptom", "test", "run_id", "before", "recurrence_of")}
+    return digest([records[:i], identity, rows[item["test"]]])
+
+
+def compare_cycle(root, previous, since, choice, current, records, rows, digest):
+    # The independent --since value binds the snapshot, not the surrounding display fields.
+    old = load(root, previous)["snapshot"]
+    need(since and digest(old) == since and old["protocol"] == "cycle-v1", "cycle_anchor")
+    need(choice in ("first", "alternative", "defer"), "cycle_choice")
+    need(old["task"] == current["task"], "cycle_scope")
+    target = old["target"]
+    need(target and old["can_compare"], "cycle_target")
+    i, count = target["index"], old["count"]
+    need(len(records) >= count and digest(records[i+1:count]) == old["tail"] and
+         cycle_baseline(records, target, rows, digest) == old["baseline"], "cycle_history")
+    item = records[i]
+    result = dict(choice=choice, state=item["state"], test=target["test"], next_step="reassess")
+    marker = rows[target["test"]]["case"].partition("#")[2]
+    identity = item["id"] + " " + item["run_id"]
+    need(proof(root, item["before"]).decode("utf-8-sig").splitlines() ==
+         [identity, marker + " FAIL"], "cycle_before")
+    if current["paused"]:
+        result["next_step"] = "wait_for_resume"
+        return result
+    need(old["scope"] == current["scope"], "cycle_scope")
+    if (not current["can_compare"] or current["external"] != old["external"] or count != len(records)
+            or current["attention"] > (item["state"] != "closed")
+            or current["findings"] > (item["state"] != "closed")):
+        return result
+    if choice == "defer":
+        need(item["state"] == "open", "cycle_deferred")
+        result["next_step"] = "deferred"
+        return result
+    if item["state"] == "open":
+        result["next_step"] = "reproduce"
+        return result
+    # Reuse lessons' verdict and identity checks. Require run-specific receipts for v8 comparisons.
+    binding = " ".join((identity, choice, since, current["work"]))
+    after = proof(root, item["after"]).decode("utf-8-sig").splitlines()
+    need(after == [binding, marker + " PASS"], "cycle_result")
+    if item["state"] == "review":
+        result["next_step"] = "independent_review"
+        return result
+    review = proof(root, item["review"]).decode("utf-8-sig").splitlines()
+    need(review == [binding + " APPROVE"] and
+         len({item[k]["sha256"] for k in ("before", "after", "review")}) == 3, "cycle_review")
+    result["next_step"] = "full_gate"
+    return result
+
+
+def cycle(root, data, since=None, compare=None):
+    """One offline task assessment. An advisory never accepts changes or updates project state."""
+    if __package__:
+        from . import evolution as ev
+    else:
+        import evolution as ev
+    need(getattr(ev, "REVIEW_PROTOCOL", None) == REVIEW_PROTOCOL, "review_upgrade_required")
+    fields = {"files", "risk", "required", "optional"}
+    need(isinstance(data, dict) and fields <= data.keys() <= fields | {"same_session", "choice"}
+         and type(data.get("same_session", False)) is bool, "cycle_input")
+    need((compare is not None) == ("choice" in data) and
+         (compare is None or "same_session" not in data), "cycle_choice")
+    need(since is None or re.fullmatch("[0-9a-f]{64}", since), "cycle_anchor")
+    changes = {key: data[key] for key in fields}
+    files = changes["files"]
+    request = dict(files=files, risk=data["risk"])
+    def policy_state():
+        return [sha(raw(root, n)) if path(root, n).exists() else None for n in
+                ("deploy/config/governance.json", "deploy/config/quality.json",
+                 "deploy/config/quality.example.json", "docs/engineering/PROFILE.md")]
+    policy = policy_state()
+    project = ev.evolve(root, request)
+    task = project["active_task"]
+    need(task and project["task"] == task, "cycle_task")
+    risk = project["risk_floor"]
+    controls = ["deploy/config/governance.json", "deploy/config/quality.json",
+                "deploy/config/quality.example.json", "EVOLUTION.json", "EVOLUTION_INPUTS.json", "FRONTIER.json"]
+    controls = [n for n in controls if path(root, n).exists()]
+    need(isinstance(data["required"], list), "reading_list")
+    reading = dict(changes, risk=risk, required=data["required"] + controls)
+    inventory = {}
+    plan = read_plan(root, reading, inventory=inventory)
+    rows = roadmap(root, verify=False)
+    meta = {}
+    notes = lessons(root, rows, evidence_meta=meta)
+    name = "IMPROVEMENTS.json"
+    payload = raw(root, name) if path(root, name).exists() else b"[]"
+    need(sha(payload) == meta["digest"], "feedback_drift")
+    records = json.loads(payload.decode("utf-8-sig"), object_pairs_hook=unique)
+    info, ranked = assess(root, task, rows, notes, meta, {"files": files})
+    target = cycle_feedback(records, ranked, rows, task, files)
+    if target and (len(ranked) != 1 or project["attention"] != 1):
+        target = None
+    digest = ev.digest
+    action = project["next_step"]
+    can_compare = (action not in ("confirm_task", "wait_for_resume", "review_policy", "map_tests")
+                   and plan["reason"] not in ("blocked", "missing_phase", "invalid_route", "unmapped")
+                   and info["external"] in ("current", "not_supplied"))
+    mutable = {path(root, n).resolve().relative_to(root).as_posix() for n in files}
+    rules = {n for n in inventory if n.split("/")[-1] == "AGENTS.md"}
+    fixed = rules | set(controls) | set(data["required"]) | {
+        "TASK_CONTEXT.md", "TASK_INDEX.md", "CONTEXT.md", "ROADMAP.md", "VERSION"}
+    fixed |= set(inventory) - mutable
+    fixed.discard("IMPROVEMENTS.json")
+    protected = {n: h for n, h in inventory.items() if n in fixed}
+    scope = digest([task, changes, project["profile"], risk, protected])
+    work = digest({n: h for n, h in inventory.items() if n != "IMPROVEMENTS.json"})
+    snapshot = dict(protocol="cycle-v1", task=task, scope=scope, work=work, target=target, count=len(records),
+                    baseline=cycle_baseline(records, target, rows, digest),
+                    tail=digest(records[target["index"]+1:]) if target else None,
+                    can_compare=can_compare, paused=action == "wait_for_resume",
+                    attention=project["attention"], findings=len(ranked),
+                    external=info["external"], inputs=digest([project, plan["fingerprint"], info]))
+    fingerprint = digest(snapshot)
+    local = "full" if ranked or project["local"] == "full" or not can_compare else "targeted"
+    report = dict(status="ADVISORY", task=task, risk=risk, local=local, full_gate_required=True,
+                  fingerprint=fingerprint, next_step=action, snapshot=snapshot)
+    if ranked:
+        report["advice"] = dict(total=len(ranked), **card(ranked[0]))
+        if action not in ("wait_for_resume", "confirm_task", "review_policy"):
+            report["next_step"] = "choose"
+    if project["attention"]:
+        signal = project["signals"][0]
+        report["practice"] = {k: signal[k] for k in ("test", "action", "reasons") if k in signal}
+    if compare is not None:
+        report["comparison"] = compare_cycle(root, compare, since, data["choice"], snapshot,
+                                              records, rows, digest)
+        report["next_step"] = report["comparison"]["next_step"]
+    elif data.get("same_session") and since == fingerprint and local == "targeted":
+        reused = read_plan(root, dict(reading, since=plan["fingerprint"], same_session=True))
+        need(reused["fingerprint"] == plan["fingerprint"], "cycle_drift")
+        if reused["mode"] == "targeted":
+            del report["snapshot"]
+            report["unchanged"] = True
+        plan = reused
+    report["reading"] = {k: plan[k] for k in ("mode", "reason", "deferred_files", "deferred_chars")}
+    report["reading"]["fingerprint"] = plan["fingerprint"]
+    report["cases"] = len(plan["cases"])
+    # The filesystem is not a transaction. Refuse an inconsistent pair of observations.
+    need(policy_state() == policy and ev.evolve(root, request) == project and
+         read_plan(root, reading)["fingerprint"] == plan["fingerprint"], "cycle_drift")
+    return report
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("command", choices="check brief advise status evolve propose metrics study reconcile read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
+    parser.add_argument("command", choices="check brief cycle advise status evolve propose metrics study reconcile read-plan exchange import-trace select trace adopt modules revisions system claims dependencies recovery".split())
     parser.add_argument("--root", type=Path, default=Path.cwd())
     parser.add_argument("--input")
     parser.add_argument("--release")
@@ -1126,7 +1295,7 @@ def main():
     parser.add_argument("--since")
     parser.add_argument("--offset", type=int, help="advise: continue with --since")
     parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
-    parser.add_argument("--compare", metavar="FILE", help="modules: compare with a saved rule snapshot")
+    parser.add_argument("--compare", metavar="FILE", help="modules: compare rules, cycle: compare a pinned start report")
     args = parser.parse_args()
     try:
         return dispatch(args)
@@ -1148,6 +1317,10 @@ def dispatch(args):
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
     need(args.offset is None or cmd == "advise", "offset_option")
+    if cmd == "cycle":
+        need(args.input and args.task is None and args.budget is None and not args.fingerprints
+             and not args.require_contracts, "cycle_option")
+        return cycle(root, load(root, args.input), args.since, args.compare)
     if cmd == "advise":
         need(args.task is None and not args.fingerprints and args.compare is None
              and not args.require_contracts, "advice_option")

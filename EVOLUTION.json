@@ -46,5 +46,9 @@
   {
     "file": "docs/verification/KIT-780-protocol-decision.json",
     "sha256": "d7bb00203a05afa54dbaedc7e7b0b7ce9f57a42170c7a9003d8b072d91c1c9fa"
+  },
+  {
+    "file": "docs/verification/KIT-800-decision.json",
+    "sha256": "283b3d19d7f651729e64f8238c0328860bb031dc4ad6afa12235114699370952"
   }
 ]

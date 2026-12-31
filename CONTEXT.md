@@ -4,12 +4,16 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
+## v8.0.0 迭代候选
+
+<!-- handoff-phase: candidate -->
+<!-- project-version: 8.0.0 -->
+
+[KIT-800](docs/tasks/KIT-800.md) 新增只读迭代流程。[架构决定](docs/decisions/ADR-800.md)保留既有协议与人工选择。正式基线 v7.8.1，归档 befc559。无新增依赖和持久变量。
+
 ## v7.8.1 维护源码
 
-<!-- handoff-phase: source -->
-<!-- project-version: 7.8.1 -->
-
-[KIT-781](docs/tasks/KIT-781.md) 仅细分更新助手的失败提示。[正式发布](docs/verification/BASELINE-7.8.1.md)对应 cbc7035，保留 v7.8.0 历史及原有验证和授权条件，无新增依赖或持久变量。缺少发布依据时不能推断归档进度。[本地验收](docs/archive/KIT-781.md)已通过，下一步为 [KIT-781D](docs/archive/KIT-781-archive.md)。
+[KIT-781](docs/tasks/KIT-781.md) 仅细分更新助手的失败提示。[正式发布](docs/verification/BASELINE-7.8.1.md)对应 cbc7035，保留 v7.8.0 历史及原有验证和授权条件，无新增依赖或持久变量。缺少发布依据时不能推断归档进度。[本地验收](docs/archive/KIT-781.md)已通过，[KIT-781D](docs/archive/KIT-781-archive.md) 已核对归档。
 
 ## v7.8.0 维护源码
 

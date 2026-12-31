@@ -214,6 +214,8 @@
 
 - [x] KIT-781B 完成分支和 PR 双平台验证，KIT-781C 已核验[源码发布](docs/verification/BASELINE-7.8.1.md)并准备归档。发布提交 cbc7035。
 
+- [x] KIT-781D 完成 v7.8.1 归档核对。KIT-781E 在隔离副本复核归档工具，保留主线维护记录。
+
 ## 唯一下一步
 
-- [ ] KIT-781D 按[归档复核步骤](docs/archive/KIT-781-archive.md)核对正式来源、历史目录及恢复条件。
+- [ ] KIT-800 按[任务卡](docs/tasks/KIT-800.md)验证项目级迭代与恢复。

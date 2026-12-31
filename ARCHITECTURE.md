@@ -163,3 +163,7 @@ manage_ai_kit.py 单独分派给 common/document_migration.py。复用登记、�
 common/documents.py 按技术栈和角色仅在首次生成时添加读者与提示。文档 tools 在导入部署工具之前清点，运行时仍走原验读和审批。common/kit.py 另将 templates/kit_updates.py 登记成项目脚本。AGENTS 指向项目必装的 strict-engineering 技能，路线技能复用同一检查，约束当前窗口授权，独立于只读 brief 和项目升级链。无后台服务。AI_KIT_OFFLINE=1 可临时停用检查。
 
 仅访问固定官方 HTTPS 主机，按 main 对象读取公开发布登记与摘要，校验受限路径和内容。授权分为持久项目开关和短期指定版本票据。私有更新目录加独占锁，同文件系统暂存并校验后改名，不执行原件。面向本机受信工作区，不提供对恶意本地管理员、并发替换或上游仓库失陷的防护。见[用户流程](README_AI_KIT.md#稳定版提醒与下载)。
+
+## 项目迭代与归档复核
+
+[ADR-800](docs/decisions/ADR-800.md) 将项目治理、变更路径、反馈和验证证据汇入 templates/lifecycle.py 的 cycle 入口。来源由原模块负责。新流程只读，不创建用户决定或审批。验收后更新任务卡，复发另开记录。[归档助手](docs/archive/KIT-781E.md)仅用于维护主线，使用前确认源码合并、归档合并与已批准提交，不取代历史检查。
