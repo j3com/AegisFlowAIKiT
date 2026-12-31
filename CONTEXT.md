@@ -9,7 +9,7 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 <!-- handoff-phase: candidate -->
 <!-- project-version: 8.0.0 -->
 
-[KIT-800](docs/tasks/KIT-800.md) 新增只读迭代流程。[架构决定](docs/decisions/ADR-800.md)保留既有协议与人工选择。正式基线 v7.8.1，归档 befc559。无新增依赖和持久变量。
+[KIT-800](docs/tasks/KIT-800.md) 新增只读迭代流程，[本机验收](docs/archive/KIT-800.md)已完成。[架构决定](docs/decisions/ADR-800.md)保留既有协议与人工选择。正式基线 v7.8.1，归档 befc559。无新增依赖和持久变量。
 
 ## v7.8.1 维护源码
 
