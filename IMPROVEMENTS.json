@@ -1537,5 +1537,30 @@
       "file": "docs/verification/KIT-780-review.md",
       "sha256": "295fa3448d9ca340404b0514660b831324380c8b2c7832e1bcfbdf76af9b589e"
     }
+  },
+  {
+    "id": "FIX-781-262",
+    "owner": "kit-maintainer",
+    "test": "TEST-262",
+    "run_id": "kit781-7c0cb43",
+    "state": "closed",
+    "symptom": "符合候选格式的登记缺少发布依据时只有通用错误提示",
+    "before": {
+      "file": "docs/verification/KIT-781-before.md",
+      "sha256": "fc988553720dd867c66a811cf5b959a40176cb9e2d2f5fc8efbbb62fb6917d3d"
+    },
+    "after": {
+      "file": "docs/verification/KIT-781-after.md",
+      "sha256": "0686aee428d8a0c9195621e6975cfcf0b4ec893e0d44c3210a027cb602241d73"
+    },
+    "result": "PASS",
+    "cause": "缺少正式依据与传输及内容异常共用通用提示",
+    "prevention": "核对候选字段、未核验状态、请求序列、票据失效和缓存恢复",
+    "rollback": "保全快照后手改，在副本恢复升级前快照并复核旧版登记",
+    "reviewer": "update_contract + update_migration",
+    "review": {
+      "file": "docs/verification/KIT-781-review.md",
+      "sha256": "7629f8fceb72c643cf34500789e17b3830e62930d2cf2b46673e4b326cc38243"
+    }
   }
 ]
