@@ -435,5 +435,241 @@ class ArchiveChecks(unittest.TestCase):
                 check_dist.compare(pub.ROOT, copy, version, original, entries)
 
 
+class ReleaseWorkspace(unittest.TestCase):
+    """Use a real source/archive pair. Never alter the parent checkout or publish again."""
+
+    @classmethod
+    def setUpClass(cls):
+        import check_release_workspace as guard
+        cls.guard = guard
+        env = patch.dict(os.environ, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
+                         GIT_CONFIG_COUNT="0", GIT_ALLOW_PROTOCOL="file")
+        env.start()
+        cls.addClassCleanup(env.stop)
+        for key in ("GIT_DIR", "GIT_WORK_TREE", "GIT_INDEX_FILE", "GIT_COMMON_DIR",
+                    "GIT_OBJECT_DIRECTORY", "GIT_ALTERNATE_OBJECT_DIRECTORIES"):
+            os.environ.pop(key, None)
+        tmp = tempfile.TemporaryDirectory()
+        cls.addClassCleanup(tmp.cleanup)
+        cls.temp = Path(tmp.name).resolve()
+        cls.repo = cls.temp / pub.NAME
+        cls.relative = "dist/AegisFlowAIKiT-v7.8.1"
+        cls.folder = cls.repo / cls.relative
+        cls.archive = pub.git(pub.ROOT, "log", "--first-parent", "--reverse", "--format=%H",
+                              "--", cls.relative).decode().splitlines()[0]
+        cls.source = pub.git(pub.ROOT, "rev-parse", cls.archive + "^").decode().strip()
+        pub.git(pub.ROOT, "clone", "--shared", "--quiet", "--no-checkout",
+                "-c", "core.autocrlf=false", str(pub.ROOT), str(cls.repo))
+
+    def setUp(self):
+        # A fresh checkout of these two known revisions is local to this test class.
+        pub.git(self.repo, "checkout", "--detach", "--quiet", self.source)
+        self.note = self.repo / "docs/tasks/手改 one.md"
+        self.tracked = self.repo / "AUTHORS.md"
+        self.note.write_bytes(b"draft")
+        self.addCleanup(self.note.unlink, missing_ok=True)
+        old = self.tracked.read_bytes()
+        self.tracked.write_bytes(old + b"\nlocal")
+        self.addCleanup(self.tracked.write_bytes, old)
+        self.before = self.guard.audit(self.repo, "before", approved_head=self.source)
+        self.assertEqual(self.before["local_count"], 2)
+        self.digest = self.before["workspace_sha256"]
+
+    def pending(self):
+        shutil.copytree(pub.ROOT / self.relative, self.folder)
+        self.addCleanup(self.keep_copy)
+
+    def keep_copy(self):
+        # Only move the untracked copy in the disposable fixture, never a tracked release.
+        if self.folder.exists() and not pub.git(self.repo, "ls-files", "--", self.relative):
+            self.folder.rename(self.temp / self._testMethodName)
+
+    def check_phase(self, phase="pending"):
+        return self.guard.audit(self.repo, phase, self.digest,
+                                approved_head=pub.git(self.repo, "rev-parse", "HEAD").decode().strip())
+
+    def test_round_trip(self):
+        self.pending()
+        self.assertEqual(self.check_phase()["files"], 154)
+        with self.assertRaises(ValueError):
+            self.guard.audit(self.repo, "before", approved_head=self.source)
+        self.keep_copy()
+        pub.git(self.repo, "checkout", "--detach", "--quiet", self.archive)
+        before = pub.git(self.repo, "status", "--porcelain", "-z", "-uall")
+        self.assertEqual(self.check_phase("archived")["source"], self.source)
+        self.assertEqual(pub.git(self.repo, "status", "--porcelain", "-z", "-uall"), before)
+        with self.assertRaises(ValueError):
+            self.check_phase()
+        path = self.folder / "VERSION"
+        original = path.read_bytes()
+        try:
+            path.write_bytes(b"7.8.2\n")
+            with self.assertRaises(ValueError):
+                self.check_phase("archived")
+        finally:
+            path.write_bytes(original)
+
+    def test_local_drift(self):
+        self.pending()
+        for path in (self.note, self.tracked):
+            with self.subTest(path=path.name):
+                saved = path.read_bytes()
+                path.write_bytes(saved[:-1] + b"X")
+                with self.assertRaisesRegex(ValueError, "workspace_changed"):
+                    self.check_phase()
+                path.write_bytes(saved)
+        self.note.unlink()
+        with self.assertRaises(ValueError):
+            self.check_phase()
+
+    def test_pending_tree(self):
+        self.pending()
+        for name in ("VERSION", pub.RECORD):
+            with self.subTest(name=name):
+                path = self.folder / name
+                old = path.read_bytes()
+                path.write_bytes(b"X" + old[1:])
+                with self.assertRaises(ValueError):
+                    self.check_phase()
+                path.unlink()
+                with self.assertRaises(ValueError):
+                    self.check_phase()
+                path.write_bytes(old)
+        for name in ("extra.txt", "ignored.pyc"):
+            path = self.folder / name
+            path.write_bytes(b"extra")
+            with self.assertRaises(ValueError):
+                self.check_phase()
+            path.unlink()
+
+    def test_unrelated_distribution(self):
+        self.pending()
+        extra = self.repo / (self.relative + "0") / "extra.md"
+        extra.parent.mkdir()
+        extra.write_bytes(b"other")
+        self.addCleanup(extra.parent.rmdir)
+        self.addCleanup(extra.unlink, missing_ok=True)
+        with self.assertRaisesRegex(ValueError, "unexpected_dist"):
+            self.check_phase()
+        extra.unlink()
+        old = self.repo / "dist/AegisFlowAIKiT-v7.7.0/VERSION"
+        self.addCleanup(old.write_bytes, old.read_bytes())
+        old.write_bytes(b"7.7.9\n")
+        with self.assertRaisesRegex(ValueError, "unexpected_dist"):
+            self.check_phase()
+
+    def test_staged(self):
+        self.pending()
+        for path in (self.note, self.folder / "VERSION"):
+            with self.subTest(name=path.name):
+                name = path.relative_to(self.repo).as_posix()
+                pub.git(self.repo, "add", "--", name)
+                try:
+                    with self.assertRaisesRegex(ValueError, "unsupported_status"):
+                        self.check_phase()
+                finally:
+                    pub.git(self.repo, "restore", "--staged", "--", name)
+
+    def test_workspace_registration(self):
+        self.pending()
+        path = self.repo / "tools/candidate.json"
+        self.addCleanup(path.write_bytes, path.read_bytes())
+        path.write_bytes(path.read_bytes() + b" ")
+        with self.assertRaisesRegex(ValueError, "registration_changed"):
+            self.check_phase()
+
+    def test_require_proof(self):
+        self.pending()
+        for phase, value in (("pending", None), ("archived", "bad"), ("pending", "0"*64),
+                             ("wrong", None), ("before", self.digest)):
+            with self.subTest(phase=phase), self.assertRaises(ValueError):
+                self.guard.audit(self.repo, phase, value, approved_head=self.source)
+
+    def test_candidate_cannot_stand_in_for_merge(self):
+        pub.git(self.repo, "checkout", "--detach", "--quiet", self.archive + "^2")
+        with self.assertRaisesRegex(ValueError, "archive_parents"):
+            self.check_phase("archived")
+
+    def test_hidden_local_edit(self):
+        self.pending()
+        name = "AUTHORS.md"
+        for flag in ("assume-unchanged", "skip-worktree"):
+            with self.subTest(flag=flag):
+                pub.git(self.repo, "update-index", "--" + flag, name)
+                try:
+                    with self.assertRaisesRegex(ValueError, "hidden_index_entry"):
+                        self.check_phase()
+                finally:
+                    pub.git(self.repo, "update-index", "--no-" + flag, name)
+
+    def test_ignored_insert_during_check(self):
+        self.pending()
+        verify = pub.verify
+
+        def drift(*args):
+            verify(*args)
+            (self.folder / "ignored.pyc").write_bytes(b"unexpected")
+
+        with patch.object(pub, "verify", drift):
+            with self.assertRaises(ValueError):
+                self.check_phase()
+
+    def test_pending_changed_after_verify(self):
+        self.pending()
+        verify = pub.verify
+
+        def drift(*args):
+            verify(*args)
+            (self.folder / "VERSION").write_bytes(b"7.8.2\n")
+
+        with patch.object(pub, "verify", drift):
+            with self.assertRaisesRegex(ValueError, "release_changed"):
+                self.check_phase()
+
+    def test_private_cli_error(self):
+        tool = pub.ROOT / "tools/check_release_workspace.py"
+        proc = subprocess.run([sys.executable, "-B", str(tool), "--phase", "private-path"],
+                              capture_output=True, timeout=30)
+        self.assertNotEqual(proc.returncode, 0)
+        self.assertNotIn(b"private-path", proc.stdout + proc.stderr)
+        self.assertEqual(json.loads(proc.stdout)["reason"], "invalid_arguments")
+
+    def test_source_candidate_and_wrong_approval(self):
+        with self.assertRaisesRegex(ValueError, "head_changed"):
+            self.guard.audit(self.repo, "before", approved_head=self.archive)
+        # The candidate's own VERSION introduction has one parent, not an approved merge.
+        candidate = pub.git(self.repo, "rev-parse", self.source + "^2").decode().strip()
+        first = pub.git(self.repo, "log", "-1", "--first-parent", "--format=%H", candidate,
+                        "--", "VERSION").decode().strip()
+        pub.git(self.repo, "checkout", "--detach", "--quiet", first)
+        with self.assertRaisesRegex(ValueError, "source_parents"):
+            self.guard.audit(self.repo, "before", approved_head=first)
+
+    def test_read_only(self):
+        self.pending()
+        index = self.repo / ".git/index"
+        original = (index.read_bytes(), index.stat().st_mtime_ns)
+        fake = self.temp / "must-not-use.index"
+        with patch.dict(os.environ, GIT_INDEX_FILE=str(fake), GIT_OPTIONAL_LOCKS="1"):
+            result = self.guard.audit(self.repo, "pending", self.digest, approved_head=self.source)
+            self.assertEqual(os.environ["GIT_INDEX_FILE"], str(fake))
+            self.assertEqual(os.environ["GIT_OPTIONAL_LOCKS"], "1")
+        self.assertNotIn("draft", json.dumps(result))
+        self.assertNotIn("AUTHORS", json.dumps(result))
+        self.assertFalse(fake.exists())
+        self.assertEqual((index.read_bytes(), index.stat().st_mtime_ns), original)
+
+    def test_changed_during_check(self):
+        self.pending()
+        verify = pub.verify
+
+        def drift(*args):
+            verify(*args)
+            self.note.write_bytes(b"edits")
+        with patch.object(pub, "verify", drift):
+            with self.assertRaisesRegex(ValueError, "workspace_changed"):
+                self.check_phase()
+
+
 if __name__ == "__main__":
     unittest.main(verbosity=2)
