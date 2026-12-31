@@ -3,5 +3,12 @@
   "baseline": "7.7.1",
   "release": "d28d805593f56b256295792d378a732c170f1a43",
   "maintenance": "a18e83e4874d1f24d3f10e9c080c264c597d13da",
-  "feedback": "e50c58a6d925e16589897cc407166a38b4a2a001ab9845124e599b3e21195402"
+  "feedback": "e50c58a6d925e16589897cc407166a38b4a2a001ab9845124e599b3e21195402",
+  "published": {
+    "commit": "8ed08e8a111b3d40dff0cc4fdc46c5fd73c04a91",
+    "head": "53c13d55032af855ef0a3683d7bedb553ddf79f3",
+    "tree": "ecc0600779d5c097bc236abf007eccc6c876962e",
+    "evidence": "689ab4f8d04f91c46fc6f41e526020a32ac8e005aa52472061e50add68534a0d",
+    "manifest": "0a5500f8b88eceb312e87ddfcabdfc6304aebacd97ca21442efbdee891524337"
+  }
 }
