@@ -1,8 +1,8 @@
 # KIT-780B · 本地候选与托管范围复核
 
-状态：待评审
+状态：已完成
 
-正式版 v7.7.1，发布源码 d28d805，归档维护提交 a18e83e。仅在独立分支 kit-780/advice 复核 v7.8.0。先读 [KIT-780 验收](../archive/KIT-780.md)、[独立审查](../verification/KIT-780-review.md)及 [17 项追溯](../verification/KIT-780-trace.json)。当前未获托管、合并、发布、升级全局或业务项目的授权。
+立项时正式版 v7.7.1，发布源码 d28d805，归档维护提交 a18e83e。仅在独立分支 kit-780/advice 复核 v7.8.0。先读 [KIT-780 验收](../archive/KIT-780.md)、[独立审查](../verification/KIT-780-review.md)及 [17 项追溯](../verification/KIT-780-trace.json)。立项时仅限本地。后获准公开候选和脱敏记录，分支与 PR 双平台四项作业均通过。后续晋级范围单独确认，见[发布事实](../verification/BASELINE-7.8.0.md)。
 
 1. 核对最终本地 HEAD、树、提交区间和工作区干净。对照功能提交 7607093 与证据提交 8006ad0，核实最终差异只涉及交接记录。核对全部交付路径与模式、反馈摘要和 17 项追溯。维护分支 kit-771/workspace-check 保持独立。
 2. 复核严格交接、候选登记、测试编号、迁移恢复与发布预览。对累计差异执行 evolve 全部分页，保留 L3 和完整检查。单项复算通过不能抵消 unmapped_neighbor。逐项人工核对邻近维护路径、脱敏与公开范围。复核本机 build/780/verified.json 时，须与另存的摘要对照。旧版失败 JSON 的标准输出仅保留 status、reason，两类提示分流须复测。
