@@ -267,3 +267,7 @@
 |7.8.0|REQ-259|KIT-780|verified|实跑验收区分缺测、失败和仅列举且不伪造计数|templates/verify.py|TEST-259|tests/test_advice.py#test_cli_receipt|
 |7.8.0|REQ-260|KIT-780|verified|同排名下原件和验收条件变化使摘要或分页失效|templates/lifecycle.py|TEST-260|tests/test_advice.py#test_evidence_refresh|
 |7.8.0|REQ-261|KIT-780|verified|链接式任务焦点与已完成冲突按交接规则匹配|templates/lifecycle.py|TEST-261|tests/test_advice.py#test_linked_task|
+|7.8.1|REQ-262|KIT-781|verified|候选格式缺发布依据时仅提示稍后复查并保留两次读取|templates/kit_updates.py|TEST-262|tests/test_kit_updates.py#test_update_missing_publication|
+|7.8.1|REQ-263|KIT-781|verified|字段异常或版本关系错误时沿用通用提示|templates/kit_updates.py|TEST-263|tests/test_kit_updates.py#test_update_incomplete_registration|
+|7.8.1|REQ-264|KIT-781|verified|六小时边界失败不复用旧成功且可重新核验|templates/kit_updates.py|TEST-264|tests/test_kit_updates.py#test_update_publication_retry|
+|7.8.1|REQ-265|KIT-781|verified|报告或清单损坏及超时保留原提示和退出码|templates/kit_updates.py|TEST-265|tests/test_kit_updates.py#test_update_unverified_fallback|
