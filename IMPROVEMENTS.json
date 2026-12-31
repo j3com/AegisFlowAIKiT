@@ -1562,5 +1562,30 @@
       "file": "docs/verification/KIT-781-review.md",
       "sha256": "7629f8fceb72c643cf34500789e17b3830e62930d2cf2b46673e4b326cc38243"
     }
+  },
+  {
+    "id": "FIX-800-267",
+    "test": "TEST-267",
+    "owner": "kit-maintainer",
+    "run_id": "kit800-befc559",
+    "state": "closed",
+    "symptom": "高风险项目的可选读取与独立风险判断可能相反",
+    "before": {
+      "file": "docs/verification/KIT-800-before.md",
+      "sha256": "ac67af5557344848f95622a8de140dc65c78eabe95c42e2d3a36938c6b97779e"
+    },
+    "after": {
+      "file": "docs/verification/KIT-800-after.md",
+      "sha256": "58cdcf8a823b3c7b1e7f6dbed5abd3708e6c8e3b770f14ac82504f83bccc593a"
+    },
+    "result": "PASS",
+    "cause": "原有分立入口需要调用者显式传递有效风险",
+    "prevention": "统一入口重算项目规则与路径风险并对照复读和策略变化",
+    "rollback": "停止新流程并在隔离副本恢复受保护快照，核实旧版登记",
+    "reviewer": "cycle_review + profile_review",
+    "review": {
+      "file": "docs/verification/KIT-800-review.md",
+      "sha256": "709ab265d570c14948adedef88a81041443d28c2f2004e988cb398df571a93aa"
+    }
   }
 ]

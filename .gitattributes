@@ -1,4 +1,6 @@
 /IMPROVEMENTS.json text eol=lf
+/docs/verification/KIT-800-*.md text eol=lf
+/docs/verification/KIT-800-*.json text eol=lf
 /docs/verification/KIT-781-*.md text eol=lf
 /docs/verification/KIT-781-*.json text eol=lf
 /docs/verification/KIT-700M-*.md text eol=lf
