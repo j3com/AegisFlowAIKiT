@@ -9,7 +9,7 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 <!-- handoff-phase: candidate -->
 <!-- project-version: 7.8.1 -->
 
-[KIT-781](docs/tasks/KIT-781.md) 仅细分更新助手的失败提示。保留 v7.8.0 正式基线、原有验证和授权条件，无新增依赖或持久变量。缺少发布依据时不能推断归档进度。
+[KIT-781](docs/tasks/KIT-781.md) 仅细分更新助手的失败提示。保留 v7.8.0 正式基线、原有验证和授权条件，无新增依赖或持久变量。缺少发布依据时不能推断归档进度。[本地验收](docs/archive/KIT-781.md)已通过，下一步为 [KIT-781B](docs/tasks/KIT-781B.md)。
 
 ## v7.8.0 维护源码
 

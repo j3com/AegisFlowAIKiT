@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-781 更新提示 | 进行中 | [任务卡](docs/tasks/KIT-781.md) |
+| KIT-781B 候选及托管范围复核 | 待评审 | [任务卡](docs/tasks/KIT-781B.md) |
+| KIT-781 更新提示 | 已完成 | [任务卡](docs/tasks/KIT-781.md) |
 | KIT-780E 更新窗口复现 | 已完成 | [离线对照](docs/verification/KIT-781-before.md) |
 | KIT-780D 发布后复核 | 已完成 | [步骤](docs/archive/KIT-780-archive.md) |
 | KIT-780C 源码发布和归档准备 | 已完成 | [发布事实](docs/verification/BASELINE-7.8.0.md) |
