@@ -208,6 +208,10 @@
 
 - [x] KIT-780B 完成分支和 PR 双平台验证，KIT-780C 已核验[源码发布](docs/verification/BASELINE-7.8.0.md)并准备归档。发布提交 8ed08e8。无新增依赖或持久变量。
 
+- [x] KIT-780D 已复核正式基线 7c0cb43。KIT-780E 完成[离线对照](docs/verification/KIT-781-before.md)，确认缺少发布依据无法判定原因。
+
+- [x] KIT-781 [本地验收](docs/archive/KIT-781.md)完成。61c6aa8 非归档 495 项、维护 110 项通过。15ffc09 澄清文档，3037f2a 绑定独立审查。四组恢复通过。无新增依赖或持久变量，当前仅限本地。
+
 ## 唯一下一步
 
-- [ ] KIT-780D 按[归档复核步骤](docs/archive/KIT-780-archive.md)核对正式来源、历史目录及恢复条件。
+- [ ] KIT-781B 按[任务卡](docs/tasks/KIT-781B.md)复核候选与托管范围，未授权保持离线。

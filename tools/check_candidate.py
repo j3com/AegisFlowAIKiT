@@ -74,7 +74,7 @@ def check_trace(root, candidate, maintenance):
              "7.3.2": "KIT-732", "7.3.3": "KIT-733", "7.3.4": "KIT-734", "7.3.5": "KIT-735",
              "7.3.6": "KIT-736", "7.4.0": "KIT-740", "7.4.1": "KIT-741", "7.4.2": "KIT-742",
              "7.5.0": "KIT-750", "7.6.0": "KIT-760", "7.7.0": "KIT-770",
-             "7.7.1": "KIT-771", "7.8.0": "KIT-780"}
+             "7.7.1": "KIT-771", "7.8.0": "KIT-780", "7.8.1": "KIT-781"}
     need(candidate in names, "trace_version")
     trace = load(root, "docs/verification/" + names[candidate] + "-trace.json")
     need(isinstance(trace, dict) and trace.get("check") is True

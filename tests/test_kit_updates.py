@@ -1,4 +1,6 @@
 """Synthetic GitHub only. Real downloads are never part of regression."""
+from contextlib import redirect_stdout
+import io
 import json
 import os
 from pathlib import Path
@@ -128,6 +130,94 @@ class Updates(unittest.TestCase):
             clock.return_value += 1800
             with self.assertRaises(ValueError):
                 self.fetch(new)
+        self.assertFalse(self.path.exists())
+
+    def candidate(self):
+        return dict(version="7.10.0", baseline="7.9.9", release="c"*40,
+                    maintenance="d"*40, feedback="a"*64)
+
+    def cli(self, action, *options):
+        output = io.StringIO()
+        with patch.object(sys, "argv", ["kit_updates.py", "--project-root", str(self.root), action, *options]), \
+                redirect_stdout(output):
+            code = u.main()
+        value = json.loads(output.getvalue())
+        if code:
+            self.assertEqual(code, 2)
+            self.assertEqual(set(value), {"status", "hint"})
+            self.assertEqual(value["status"], "unverified")
+        return code, value
+
+    def test_update_missing_publication(self):
+        ticket = self.offer()
+        self.remote[self.reg] = dump(self.candidate())
+        args = ("--approve", "7.10.0", "--ticket", ticket)
+        self.net.reset_mock()
+        with patch.object(u, "download") as download:
+            code, result = self.cli("fetch", *args)
+            self.assertEqual((code, result["hint"]), (2, "未见正式发布依据，继续当前任务，稍后复查。"))
+            self.assertEqual(self.net.call_count, 2)
+            self.net.reset_mock()
+            self.assertEqual(self.cli("fetch", *args)[0], 2)
+            self.net.assert_not_called()
+            download.assert_not_called()
+        for action in ("status", "check"):
+            self.net.reset_mock()
+            code, result = self.cli(action)
+            self.assertEqual(code, 2)
+            self.assertEqual(result["hint"], "未见正式发布依据，继续当前任务，稍后复查。")
+            self.assertEqual([c.args[0] for c in self.net.call_args_list], [u.MAIN, self.reg])
+            self.assertFalse(self.path.exists())
+        with self.assertRaises(KeyError):
+            u.discover()
+
+    def test_update_incomplete_registration(self):
+        u.update(self.root, "enable")
+        default = "Check permission, registration, cache and GitHub. Retry check."
+        for bad in ({"version": "7.10.0"}, dict(self.candidate(), published=None),
+                    dict(self.candidate(), published={}), dict(self.candidate(), extra=True),
+                    dict(self.candidate(), release="d"*40), dict(self.candidate(), maintenance="bad"),
+                    dict(self.candidate(), feedback="invalid"), dict(self.candidate(), release=None),
+                    dict(self.candidate(), baseline="7.10.0"), dict(self.candidate(), baseline="7.11.0"),
+                    dict(self.candidate(), baseline="7.9"), dict(self.candidate(), version=[])):
+            with self.subTest(registration=bad):
+                self.remote[self.reg] = dump(bad)
+                if "published" not in bad and isinstance(bad["version"], str):
+                    with self.assertRaises(KeyError):
+                        u.discover()
+                self.assertEqual(self.cli("check"), (2, dict(status="unverified", hint=default)))
+        self.assertFalse(self.path.exists())
+
+    def test_update_publication_retry(self):
+        stable = self.remote[self.reg]
+        u.update(self.root, "enable")
+        with patch.object(u.time, "time", return_value=100000) as clock:
+            self.assertEqual(self.cli("status")[1]["status"], "available")
+            self.remote[self.reg] = dump(self.candidate())
+            clock.return_value += u.TTL - 1
+            self.net.reset_mock()
+            self.assertTrue(self.cli("status")[1]["reused"])
+            self.net.assert_not_called()
+            clock.return_value += 1
+            self.assertEqual(self.cli("status")[0], 2)
+            self.assertEqual(self.net.call_count, 2)
+            self.remote[self.reg] = stable
+            self.net.reset_mock()
+            code, result = self.cli("status")
+            self.assertEqual((code, result["status"], result["reused"]), (0, "available", False))
+            self.assertEqual(self.net.call_count, 4)
+            self.assertFalse(self.path.exists())
+
+    def test_update_unverified_fallback(self):
+        u.update(self.root, "enable")
+        expected = (2, dict(status="unverified",
+                            hint="Check permission, registration, cache and GitHub. Retry check."))
+        for key in (u.RAW + self.oid + "/docs/verification/BASELINE-7.10.0.md", self.dist + "BASELINE.json"):
+            with patch.dict(self.remote, {key: self.remote[key] + b"\n"}):
+                self.assertEqual(self.cli("check"), expected)
+        with patch.object(u, "read_url", side_effect=TimeoutError) as net:
+            self.assertEqual(self.cli("check"), expected)
+            self.assertEqual(net.call_count, 2)
         self.assertFalse(self.path.exists())
 
     def test_update_published(self):

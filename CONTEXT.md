@@ -4,14 +4,18 @@
 
 AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。初始化、升级、恢复和登记诊断见 [套件使用说明](README_AI_KIT.md)。推荐 Python 3.10+ 和 Git 2.30+。核心脚本和本地发布工具使用 Python 标准库。集成回归另需 Node、npm、Playwright、Chromium 及原生 Git 钩子运行环境。
 
-## v7.8.0 维护源码
+## v7.8.1 本地候选
 
-<!-- handoff-phase: source -->
-<!-- project-version: 7.8.0 -->
+<!-- handoff-phase: candidate -->
+<!-- project-version: 7.8.1 -->
+
+[KIT-781](docs/tasks/KIT-781.md) 仅细分更新助手的失败提示。保留 v7.8.0 正式基线、原有验证和授权条件，无新增依赖或持久变量。缺少发布依据时不能推断归档进度。[本地验收](docs/archive/KIT-781.md)已通过，下一步为 [KIT-781B](docs/tasks/KIT-781B.md)。
+
+## v7.8.0 维护源码
 
 [KIT-780](docs/tasks/KIT-780.md) 在原任务摘要与验收入口做只读评估，按风险与当前任务排序。可选脱敏信号仅作提示。用户选择后再按反馈、回归、独立审核和撤回流程处理。无新增依赖或持久变量。[正式发布](docs/verification/BASELINE-7.8.0.md)对应 8ed08e8，保留 v7.7.1 历史。
 
-[本地验收](docs/archive/KIT-780.md)通过，任务开始时使用 brief 和 evolve，验收查 check、status。三项返工已记录防复发用例与独立审核。安装和项目验收需独立核对。下一步为 [KIT-780D](docs/archive/KIT-780-archive.md)。
+[本地验收](docs/archive/KIT-780.md)通过，任务开始时使用 brief 和 evolve，验收查 check、status。三项返工已记录防复发用例与独立审核。安装和项目验收需独立核对。[KIT-780D](docs/archive/KIT-780-archive.md) 已复核。
 
 ## v7.7.1 维护源码
 

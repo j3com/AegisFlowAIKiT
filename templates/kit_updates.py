@@ -159,12 +159,31 @@ def metadata(url, limit):
         return read_url(url, limit)
 
 
+class MissingPublication(KeyError):
+    """The registration has no release evidence. Its cause is unknown."""
+
+
+def candidate_without_publication(record, current):
+    if set(record) != {"version", "baseline", "release", "maintenance", "feedback"}:
+        return False
+    try:
+        return (current > version(record["baseline"])
+                and hexdigest(record["release"], 40) != hexdigest(record["maintenance"], 40)
+                and bool(hexdigest(record["feedback"])))
+    except (TypeError, ValueError):
+        return False
+
+
 def discover():
     oid = hexdigest(metadata(MAIN, 80).decode("ascii").strip(), 40)
     base = RAW + oid + "/"
     registration = decode(metadata(base + "tools/candidate.json", 65536))
     v = registration["version"]
-    version(v)
+    current = version(v)
+    # A missing publication alone cannot distinguish an in-progress archive
+    # from an incomplete record. Never offer a version on this path.
+    if candidate_without_publication(registration, current):
+        raise MissingPublication("published")
     published = registration["published"]
     require(isinstance(published, dict) and set(published) == {"head","tree","evidence","manifest","commit"})
     base_commit = hexdigest(registration["maintenance"], 40)
@@ -350,6 +369,9 @@ def main():
         parser.error("fetch requires --approve X.Y.Z and --ticket from this task")
     try:
         result = update(args.project_root.resolve(strict=True), args.action, args.approve, args.ticket)
+    except MissingPublication:
+        print(json.dumps(dict(status="unverified", hint="未见正式发布依据，继续当前任务，稍后复查。")))
+        return 2
     except (HTTPException, OSError, AttributeError, KeyError, TypeError, RecursionError, ValueError, OverflowError):
         print(json.dumps(dict(status="unverified", hint="Check permission, registration, cache and GitHub. Retry check.")))
         return 2
