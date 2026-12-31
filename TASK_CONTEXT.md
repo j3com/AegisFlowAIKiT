@@ -218,6 +218,8 @@
 
 - [x] KIT-800 通过[本地验收](docs/archive/KIT-800.md)，保留 v7.8.1 历史和手改。无新依赖或持久变量。
 
+- [x] KIT-800B 已核对[发布来源](docs/verification/BASELINE-8.0.0.md)，准备好归档原件和依据。
+
 ## 唯一下一步
 
-- [ ] KIT-800B 按[任务卡](docs/tasks/KIT-800B.md)复核候选、托管、发布和恢复依据。
+- [ ] KIT-800C 按[归档复核步骤](docs/archive/KIT-800-archive.md)核对主线、正式目录、历史及恢复条件。

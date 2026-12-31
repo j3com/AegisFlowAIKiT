@@ -1,0 +1,23 @@
+{
+  "vcs": "git",
+  "version": "8.0.0",
+  "base": "d60aea903165d267ae4df50c59028cd948999148",
+  "check": true,
+  "inherited": {
+    "TEST-266": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-267": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-268": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-269": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-270": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-271": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-272": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-273": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-274": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-275": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-276": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-277": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-278": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-279": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8",
+    "TEST-280": "7fbe0737c2096615c8b2e2d527abb19b4b1001d8"
+  }
+}
