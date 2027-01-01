@@ -1587,5 +1587,80 @@
       "file": "docs/verification/KIT-800-review.md",
       "sha256": "709ab265d570c14948adedef88a81041443d28c2f2004e988cb398df571a93aa"
     }
+  },
+  {
+    "id": "FIX-810-281",
+    "test": "TEST-281",
+    "owner": "kit-maintainer",
+    "run_id": "kit810-8522e51",
+    "state": "closed",
+    "symptom": "手工清单可能遗漏真实变更，仍可推迟读取",
+    "before": {
+      "file": "docs/verification/KIT-810-before.md",
+      "sha256": "2cca8727c2fd24b329905c5994444e43dbc9f146e19a4b25d2a86c067c10be70"
+    },
+    "after": {
+      "file": "docs/verification/KIT-810-after.md",
+      "sha256": "8ba1f0eb2a6ede2dfaca5bb9f999f07e1a82481c31f73caa5bc49b252b56c3ce"
+    },
+    "result": "PASS",
+    "cause": "声明列表与 Git 工作树缺少对照",
+    "prevention": "双次核对路径与提交并验证漏列、删除及账本规则",
+    "rollback": "暂停复用，在副本恢复 v8.0.0 快照及手改并重新核实完整清单",
+    "reviewer": "scope_review",
+    "review": {
+      "file": "docs/verification/KIT-810-review.md",
+      "sha256": "13f3b419cc2061e0dd6965bd941ec98947cea9bb04b2d2efae94a7aee37b00c6"
+    }
+  },
+  {
+    "id": "FIX-810-288",
+    "test": "TEST-288",
+    "owner": "kit-maintainer",
+    "run_id": "kit810-8522e51",
+    "state": "closed",
+    "symptom": "多反馈时可比较标志难以单独解释",
+    "before": {
+      "file": "docs/verification/KIT-810-before.md",
+      "sha256": "2cca8727c2fd24b329905c5994444e43dbc9f146e19a4b25d2a86c067c10be70"
+    },
+    "after": {
+      "file": "docs/verification/KIT-810-after.md",
+      "sha256": "8ba1f0eb2a6ede2dfaca5bb9f999f07e1a82481c31f73caa5bc49b252b56c3ce"
+    },
+    "result": "PASS",
+    "cause": "比较前提与唯一目标分开判断",
+    "prevention": "按唯一目标、策略与失败原件提示开工条件",
+    "rollback": "暂停复用，在副本恢复 v8.0.0 快照及手改并重新核实完整清单",
+    "reviewer": "reading_review",
+    "review": {
+      "file": "docs/verification/KIT-810-review.md",
+      "sha256": "13f3b419cc2061e0dd6965bd941ec98947cea9bb04b2d2efae94a7aee37b00c6"
+    }
+  },
+  {
+    "id": "FIX-810-289",
+    "test": "TEST-289",
+    "owner": "kit-maintainer",
+    "run_id": "kit810-8522e51",
+    "state": "closed",
+    "symptom": "复读额外执行一次完整读取计划",
+    "before": {
+      "file": "docs/verification/KIT-810-before.md",
+      "sha256": "2cca8727c2fd24b329905c5994444e43dbc9f146e19a4b25d2a86c067c10be70"
+    },
+    "after": {
+      "file": "docs/verification/KIT-810-after.md",
+      "sha256": "8ba1f0eb2a6ede2dfaca5bb9f999f07e1a82481c31f73caa5bc49b252b56c3ce"
+    },
+    "result": "PASS",
+    "cause": "复用分支在前后校验之间重复构建读取计划",
+    "prevention": "末次读取判定复用并核实漂移中断",
+    "rollback": "暂停复用，在副本恢复 v8.0.0 快照及手改并重新核实完整清单",
+    "reviewer": "reading_review",
+    "review": {
+      "file": "docs/verification/KIT-810-review.md",
+      "sha256": "13f3b419cc2061e0dd6965bd941ec98947cea9bb04b2d2efae94a7aee37b00c6"
+    }
   }
 ]

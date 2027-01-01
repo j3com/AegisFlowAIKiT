@@ -13,6 +13,16 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_cycle.Cycle.test_git_omissions",
+    "test_cycle.Cycle.test_git_risk",
+    "test_cycle.Cycle.test_git_removed",
+    "test_cycle.Cycle.test_git_root",
+    "test_cycle.Cycle.test_git_drift",
+    "test_cycle.Cycle.test_git_compare",
+    "test_cycle.Cycle.test_git_cli",
+    "test_cycle.Cycle.test_feedback_ready",
+    "test_cycle.Cycle.test_repeat_reads",
+    "test_cycle.Cycle.test_git_controls",
     "test_cycle.Cycle.test_cycle_priority",
     "test_cycle.Cycle.test_cycle_profile",
     "test_cycle.Cycle.test_cycle_compact",

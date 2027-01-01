@@ -112,6 +112,11 @@ class TraceTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "fixture_changed"):
                 trial.observe(Path(home)/"projects", remove_input, HEADER)
 
+    def test_cycle_scope_trace(self):
+        check_trace(ROOT, "8.1.0", "8522e51b0059a7111b4e3fd1b5d54bb9e756e97c")
+        with self.assertRaisesRegex(ValueError, "maintenance_record"):
+            check_trace(ROOT, "8.1.0", "d60aea903165d267ae4df50c59028cd948999148")
+
     def test_cycle_trace(self):
         check_trace(ROOT, "8.0.0", "befc559e546031127230217c55c0398d16d4922d")
         with self.assertRaisesRegex(ValueError, "maintenance_record"):

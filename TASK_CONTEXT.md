@@ -220,6 +220,8 @@
 
 - [x] KIT-800B 已核对[发布来源](docs/verification/BASELINE-8.0.0.md)，准备好归档原件和依据。
 
+- [x] KIT-800C 归档复核及 KIT-800D [跨项目复盘](docs/verification/KIT-810-before.md)完成。保留 v8.0.0，未授权托管。
+
 ## 唯一下一步
 
-- [ ] KIT-800C 按[归档复核步骤](docs/archive/KIT-800-archive.md)核对主线、正式目录、历史及恢复条件。
+- [ ] KIT-810 按[任务卡](docs/tasks/KIT-810.md)核对范围、复读、反馈与迁移。
