@@ -5,6 +5,9 @@ import os
 import sys
 import tempfile
 import unittest
+from unittest.mock import patch
+
+from kit_sandbox import git_test_env
 
 EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
             "test_shipping.Shipping.test_delivery_offline",
@@ -13,6 +16,9 @@ EXCLUDED = {"test_governance.Governance.test_customer_lifecycle",
 
 # One or more critical behaviors per module. Additional cases run without a count ceiling.
 CRITICAL = {
+    "test_cycle.Cycle.test_git_isolation",
+    "test_cycle.Cycle.test_git_before_init",
+    "test_cycle.Cycle.test_git_runner_environment",
     "test_cycle.Cycle.test_git_omissions",
     "test_cycle.Cycle.test_git_risk",
     "test_cycle.Cycle.test_git_removed",
@@ -385,10 +391,9 @@ def route_gaps(rows, passed):
 
 def main(*, verify_routes=False):
     root = Path(__file__).resolve().parents[1]
-    sys.path.insert(0,str(root))
-    with tempfile.TemporaryDirectory() as home:
-        os.environ.update(CODEX_HOME=home, GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1",
-                          GIT_CONFIG_COUNT="0", PYTHONDONTWRITEBYTECODE="1")
+    with tempfile.TemporaryDirectory() as home, patch.object(sys, "path", [str(root), *sys.path]), \
+            patch.dict(os.environ, git_test_env(), clear=True):
+        os.environ.update(CODEX_HOME=home, PYTHONDONTWRITEBYTECODE="1")
         tests = list(cases(unittest.defaultTestLoader.discover(str(root/"tests"))))
         counts = Counter(case.id() for case in tests)
         duplicates = sorted(name for name, count in counts.items() if count > 1)

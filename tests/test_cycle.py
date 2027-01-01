@@ -1,12 +1,14 @@
 """Project iteration, with real project files and no external services."""
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
-from kit_sandbox import workspace
+from kit_sandbox import git_test_env, workspace
 from templates import lifecycle as lc
 
 
@@ -273,8 +275,88 @@ class Cycle(unittest.TestCase):
         self.assertEqual(self.compare(), "reassess")
 
     def git(self, *args):
-        return subprocess.check_output(["git", "-c", "user.name=Lab", "-c", "user.email=t@example.invalid",
-                                        "-c", "core.autocrlf=false", *args], cwd=self.root, timeout=20)
+        # Pin even init to workspace(self). Never discover a parent checkout.
+        root = self.root
+        repo = root / ".git"
+        if (str(root) != os.getenv("AI_KIT_TEST_ROOT") or root.resolve(strict=True) != root
+                or root.parent != Path(tempfile.gettempdir()).resolve() or not root.name.startswith("aegis-test-")
+                or repo.is_symlink() or repo.resolve() != repo or (repo.exists() and not repo.is_dir())):
+            raise ValueError("expected disposable Git workspace")
+        return subprocess.check_output(
+            ["git", "--git-dir", str(repo), "--work-tree", str(root),
+             "-c", "user.name=Lab", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false",
+             "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false", *args],
+            cwd=root, env=git_test_env(), stdin=subprocess.DEVNULL, timeout=20)
+
+    def test_git_isolation(self):
+        from unittest.mock import patch
+
+        # Create both synthetic repositories before injecting any locator.
+        self.checkout()
+        outer = self.root
+        locators = dict(GIT_DIR=str(outer/".git"), GIT_WORK_TREE=str(outer),
+                        GIT_INDEX_FILE=str(outer/".git/index"))
+
+        def snapshot():
+            return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in outer.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        original = dict(os.environ)
+        inner = Cycle()
+        try:
+            root = inner.root = workspace(inner)
+            inner.git("init", "-q")
+            for mask in range(8):
+                injected = {k: v for i, (k, v) in enumerate(locators.items()) if mask & (1 << i)}
+                with self.subTest(mask=mask), patch.dict(os.environ, injected):
+                    for query, expected in [(("--absolute-git-dir",), root/".git"),
+                                            (("--show-toplevel",), root),
+                                            (("--git-path", "index"), root/".git/index")]:
+                        path = inner.git("rev-parse", *query).decode("utf8").strip()
+                        self.assertEqual((root/path).resolve(), expected)
+        finally:
+            inner.doCleanups()
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(dict(os.environ), original)
+
+    def test_git_before_init(self):
+        from unittest.mock import patch
+
+        inherited = dict(GIT_DIR="other", GIT_WORK_TREE="other", GIT_INDEX_FILE="other",
+                         GIT_COMMON_DIR="other", GIT_OBJECT_DIRECTORY="other", GIT_TEMPLATE_DIR="other",
+                         GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.worktree", GIT_CONFIG_VALUE_0="other",
+                         GIT_CONFIG_GLOBAL="other", GIT_CONFIG_NOSYSTEM="0", GIT_CONFIG_PARAMETERS="other")
+        with patch.dict(os.environ, inherited), patch.object(subprocess, "check_output") as capture:
+            parent = dict(os.environ)
+            for args in [("init", "-q"), ("add", "."), ("commit", "-qm", "test"), ("mv", "a", "b")]:
+                self.git(*args)
+                child = capture.call_args.kwargs
+                self.assertEqual(child["cwd"], self.root)
+                env = child["env"]
+                self.assertEqual({k: env[k] for k in inherited if k in env},
+                                 dict(GIT_CONFIG_COUNT="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
+            self.assertEqual(dict(os.environ), parent)
+            with patch.dict(os.environ, AI_KIT_TEST_ROOT="other"), self.assertRaises(ValueError):
+                self.git("init")
+            self.assertEqual(capture.call_count, 4)
+
+    def test_git_runner_environment(self):
+        import run_without_archives as runner
+        from unittest.mock import patch
+
+        def inspect(*args):
+            self.assertNotIn("GIT_DIR", os.environ)
+            self.assertNotIn("GIT_CONFIG_KEY_0", os.environ)
+            self.assertEqual(os.environ["GIT_CONFIG_COUNT"], "0")
+            self.assertNotEqual(os.environ["CODEX_HOME"], parent["CODEX_HOME"])
+            raise RuntimeError("stop before discovery")
+
+        with patch.dict(os.environ, GIT_DIR="other", GIT_CONFIG_KEY_0="core.worktree"), \
+                patch.object(unittest.defaultTestLoader, "discover", side_effect=inspect):
+            parent = dict(os.environ)
+            with self.assertRaisesRegex(RuntimeError, "stop before discovery"):
+                runner.main()
+            self.assertEqual(dict(os.environ), parent)
 
     def checkout(self):
         self.write(".gitignore", "input.json\nstart.json\nafter.txt\nreview.txt\n")
