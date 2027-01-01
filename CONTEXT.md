@@ -9,7 +9,7 @@ AegisFlowAIKiT 是 AI 工程开发与项目交付全生命周期治理套件。�
 <!-- handoff-phase: candidate -->
 <!-- project-version: 8.1.0 -->
 
-[KIT-810](docs/tasks/KIT-810.md) 在 8522e51 之上增加显式 Git 路径核对，保留手工模式和完整门禁。无新依赖或持久变量。正式版仍为 v8.0.0。
+[KIT-810](docs/tasks/KIT-810.md) 在 8522e51 之上增加显式 Git 路径核对，保留手工模式和完整门禁。无新依赖或持久变量。正式版仍为 v8.0.0。[本地验收](docs/archive/KIT-810.md)已通过，下一步为 [KIT-810B](docs/tasks/KIT-810B.md)。
 
 ## v8.0.0 维护源码
 

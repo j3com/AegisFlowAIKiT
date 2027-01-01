@@ -4,7 +4,8 @@
 
 | 任务 | 状态 | 记录 |
 | --- | --- | --- |
-| KIT-810 迭代范围核对 | 进行中 | [任务卡](docs/tasks/KIT-810.md) |
+| KIT-810B 候选及托管范围复核 | 待评审 | [任务卡](docs/tasks/KIT-810B.md) |
+| KIT-810 迭代范围核对 | 已完成 | [任务卡](docs/tasks/KIT-810.md) |
 | KIT-800D 跨项目迭代复盘 | 已完成 | [记录](docs/verification/KIT-810-before.md) |
 | KIT-800C 发布后复核 | 已完成 | [步骤](docs/archive/KIT-800-archive.md) |
 | KIT-800B 候选晋级与归档 | 已完成 | [任务卡](docs/tasks/KIT-800B.md) |
