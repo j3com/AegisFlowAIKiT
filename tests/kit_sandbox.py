@@ -6,6 +6,14 @@ import tempfile
 from unittest.mock import patch
 
 
+def git_test_env():
+    """Replace inherited repository, config and hook settings before any Git command."""
+    env = {k: v for k, v in os.environ.items() if not k.upper().startswith("GIT_")}
+    env.update(GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1", GIT_CONFIG_COUNT="0",
+               GIT_TERMINAL_PROMPT="0", GIT_ALLOW_PROTOCOL="file", GIT_NO_LAZY_FETCH="1")
+    return env
+
+
 def workspace(case):
     temp = tempfile.TemporaryDirectory(prefix="aegis-test-")
     case.addCleanup(temp.cleanup)

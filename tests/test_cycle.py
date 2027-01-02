@@ -1,12 +1,14 @@
 """Project iteration, with real project files and no external services."""
 import datetime as dt
 import json
+import os
 from pathlib import Path
 import subprocess
 import sys
+import tempfile
 import unittest
 
-from kit_sandbox import workspace
+from kit_sandbox import git_test_env, workspace
 from templates import lifecycle as lc
 
 
@@ -271,3 +273,273 @@ class Cycle(unittest.TestCase):
         self.assertEqual(self.compare(), "reassess")
         self.signal([], hours=25)
         self.assertEqual(self.compare(), "reassess")
+
+    def git(self, *args):
+        # Pin even init to workspace(self). Never discover a parent checkout.
+        root = self.root
+        repo = root / ".git"
+        if (str(root) != os.getenv("AI_KIT_TEST_ROOT") or root.resolve(strict=True) != root
+                or root.parent != Path(tempfile.gettempdir()).resolve() or not root.name.startswith("aegis-test-")
+                or repo.is_symlink() or repo.resolve() != repo or (repo.exists() and not repo.is_dir())):
+            raise ValueError("expected disposable Git workspace")
+        return subprocess.check_output(
+            ["git", "--git-dir", str(repo), "--work-tree", str(root),
+             "-c", "user.name=Lab", "-c", "user.email=t@example.invalid", "-c", "core.autocrlf=false",
+             "-c", "core.hooksPath=" + os.devnull, "-c", "core.fsmonitor=false", *args],
+            cwd=root, env=git_test_env(), stdin=subprocess.DEVNULL, timeout=20)
+
+    def test_git_isolation(self):
+        from unittest.mock import patch
+
+        # Create both synthetic repositories before injecting any locator.
+        self.checkout()
+        outer = self.root
+        locators = dict(GIT_DIR=str(outer/".git"), GIT_WORK_TREE=str(outer),
+                        GIT_INDEX_FILE=str(outer/".git/index"))
+
+        def snapshot():
+            return {p: (p.read_bytes(), p.stat().st_mtime_ns) for p in outer.rglob("*") if p.is_file()}
+
+        before = snapshot()
+        original = dict(os.environ)
+        inner = Cycle()
+        try:
+            root = inner.root = workspace(inner)
+            inner.git("init", "-q")
+            for mask in range(8):
+                injected = {k: v for i, (k, v) in enumerate(locators.items()) if mask & (1 << i)}
+                with self.subTest(mask=mask), patch.dict(os.environ, injected):
+                    for query, expected in [(("--absolute-git-dir",), root/".git"),
+                                            (("--show-toplevel",), root),
+                                            (("--git-path", "index"), root/".git/index")]:
+                        path = inner.git("rev-parse", *query).decode("utf8").strip()
+                        self.assertEqual((root/path).resolve(), expected)
+        finally:
+            inner.doCleanups()
+        self.assertEqual(snapshot(), before)
+        self.assertEqual(dict(os.environ), original)
+
+    def test_git_before_init(self):
+        from unittest.mock import patch
+
+        inherited = dict(GIT_DIR="other", GIT_WORK_TREE="other", GIT_INDEX_FILE="other",
+                         GIT_COMMON_DIR="other", GIT_OBJECT_DIRECTORY="other", GIT_TEMPLATE_DIR="other",
+                         GIT_CONFIG_COUNT="1", GIT_CONFIG_KEY_0="core.worktree", GIT_CONFIG_VALUE_0="other",
+                         GIT_CONFIG_GLOBAL="other", GIT_CONFIG_NOSYSTEM="0", GIT_CONFIG_PARAMETERS="other")
+        with patch.dict(os.environ, inherited), patch.object(subprocess, "check_output") as capture:
+            parent = dict(os.environ)
+            for args in [("init", "-q"), ("add", "."), ("commit", "-qm", "test"), ("mv", "a", "b")]:
+                self.git(*args)
+                child = capture.call_args.kwargs
+                self.assertEqual(child["cwd"], self.root)
+                env = child["env"]
+                self.assertEqual({k: env[k] for k in inherited if k in env},
+                                 dict(GIT_CONFIG_COUNT="0", GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1"))
+            self.assertEqual(dict(os.environ), parent)
+            with patch.dict(os.environ, AI_KIT_TEST_ROOT="other"), self.assertRaises(ValueError):
+                self.git("init")
+            self.assertEqual(capture.call_count, 4)
+
+    def test_git_runner_environment(self):
+        import run_without_archives as runner
+        from unittest.mock import patch
+
+        def inspect(*args):
+            self.assertNotIn("GIT_DIR", os.environ)
+            self.assertNotIn("GIT_CONFIG_KEY_0", os.environ)
+            self.assertEqual(os.environ["GIT_CONFIG_COUNT"], "0")
+            self.assertNotEqual(os.environ["CODEX_HOME"], parent["CODEX_HOME"])
+            raise RuntimeError("stop before discovery")
+
+        with patch.dict(os.environ, GIT_DIR="other", GIT_CONFIG_KEY_0="core.worktree"), \
+                patch.object(unittest.defaultTestLoader, "discover", side_effect=inspect):
+            parent = dict(os.environ)
+            with self.assertRaisesRegex(RuntimeError, "stop before discovery"):
+                runner.main()
+            self.assertEqual(dict(os.environ), parent)
+
+    def checkout(self):
+        self.write(".gitignore", "input.json\nstart.json\nafter.txt\nreview.txt\n")
+        self.write("protocols/item.py", "v=1")
+        self.git("init", "-q")
+        self.git("add", ".")
+        self.git("commit", "-qm", "baseline")
+        self.write("main.py", "value=2")
+
+    def checked(self, since=None, compare=None, **extra):
+        return lc.cycle(self.root, dict(self.data, **extra), since, compare, check_git=True)
+
+    def test_git_omissions(self):
+        self.checkout()
+        pin = self.checked()["fingerprint"]
+        self.assertTrue(self.checked(pin, same_session=True)["unchanged"])
+        self.write("protocols/item.py", "v=2")
+        for stage in ("unstaged", "staged", "new"):
+            if stage == "staged":
+                self.git("add", "protocols/item.py")
+            if stage == "new":
+                self.git("restore", "--staged", "--worktree", "protocols/item.py")
+                self.write("production/new.py", "new")
+            with self.subTest(stage=stage), self.assertRaisesRegex(ValueError, "cycle_git_incomplete"):
+                self.checked(pin, same_session=True)
+            self.assertTrue(self.cycle(self.cycle()["fingerprint"], same_session=True)["unchanged"])
+
+    def test_git_risk(self):
+        self.write("peer.py", "original")
+        self.write("peer_test.py", "def test_peer(): pass")
+        self.write("ROADMAP.md", (self.root/"ROADMAP.md").read_text("utf8") +
+                   "|1.0.0|REQ-2|TASK-1|verified|peer|peer.py|TEST-2|peer_test.py#test_peer|\n")
+        self.checkout()
+        pin = self.checked()["fingerprint"]
+        self.write("peer.py", "other")
+        self.assertEqual(self.checked(files=["main.py", "peer.py"])["cases"], 2)
+        self.write("protocols/item.py", "v=2")
+        names = ["main.py", "peer.py", "protocols/item.py"]
+        self.assertEqual(self.checked(files=names)["risk"], "L3")
+        self.write("production/new.py", "v=1")
+        r = self.checked(pin, same_session=True, files=names+["production/new.py"])
+        self.assertEqual((r["risk"], r["reading"]["mode"], r["git_paths"]), ("L4", "full", 4))
+        self.assertNotIn("unchanged", r)
+
+    def test_git_removed(self):
+        self.checkout()
+        self.git("mv", "main.py", "renamed.py")
+        with self.assertRaisesRegex(ValueError, "cycle_git_removed"):
+            self.checked(files=["main.py", "renamed.py"])
+        self.git("mv", "renamed.py", "main.py")
+        (self.root/"test.py").unlink()
+        with self.assertRaisesRegex(ValueError, "cycle_git_removed"):
+            self.checked()
+
+    def test_git_root(self):
+        from templates import portfolio
+        from unittest.mock import patch
+        with self.assertRaisesRegex(ValueError, "cycle_git_"):
+            self.checked()
+        self.git("init", "-q")
+        with self.assertRaisesRegex(ValueError, "cycle_git_"):
+            self.checked()
+        self.checkout()
+        with self.assertRaisesRegex(ValueError, "cycle_git_root"):
+            portfolio.cycle_git_scope(self.root/"protocols", [])
+        for bad in ("UU main.py\0", "AA main.py\0", " T main.py\0", " M main.py"):
+            with patch.object(portfolio, "call", side_effect=["\n"+"a"*40+"\n", bad]):
+                with self.assertRaisesRegex(ValueError, "cycle_git_status"):
+                    self.checked()
+
+    def test_git_drift(self):
+        from templates import portfolio
+        from unittest.mock import patch
+        self.checkout()
+        original = portfolio.cycle_git_scope
+        observed = original(self.root, ["main.py"])
+        for drift in (("b"*40, *observed[1:]), (observed[0], "c"*64, 1)):
+            with patch.object(portfolio, "cycle_git_scope", side_effect=[observed, drift]):
+                with self.assertRaisesRegex(ValueError, "cycle_git_drift"):
+                    self.checked()
+
+    def test_git_compare(self):
+        self.checkout()
+        self.write(self.log, [self.item])
+        r = self.checked()
+        self.pin = r["fingerprint"]
+        self.write("start.json", r)
+        with self.assertRaisesRegex(ValueError, "cycle_scope"):
+            self.compare()
+        self.write("main.py", "value=3")
+        self.finish()
+        self.assertEqual(self.checked(self.pin, "start.json", choice="first")["next_step"], "full_gate")
+        self.write("production/extra.py", "extra")
+        with self.assertRaisesRegex(ValueError, "cycle_git_incomplete"):
+            self.checked(self.pin, "start.json", choice="first")
+        with self.assertRaisesRegex(ValueError, "cycle_scope"):
+            self.checked(self.pin, "start.json", choice="first", files=["main.py", "production/extra.py"])
+
+    def test_git_cli(self):
+        self.checkout()
+        self.write("input.json", self.data)
+        index = self.root/".git/index"
+        before = index.read_bytes(), index.stat().st_mtime_ns
+        p = self.invoke("--check-git")
+        self.assertEqual(p.returncode, 0, p.stdout)
+        self.assertEqual(json.loads(p.stdout)["git_paths"], 1)
+        self.assertEqual(before, (index.read_bytes(), index.stat().st_mtime_ns))
+        self.assertEqual((self.root/"main.py").read_bytes(), b"value=2")
+        self.write("private.py", "untouched")
+        p = self.invoke("--check-git")
+        self.assertEqual(p.returncode, 1)
+        self.assertEqual(json.loads(p.stdout), dict(status="FAIL", reason="cycle_git_incomplete"))
+
+    def test_feedback_ready(self):
+        self.start()
+        self.assertEqual(self.start_report["comparison_start"], "ready")
+        self.write("unmapped.py", "other")
+        self.assertEqual(self.cycle(files=["main.py", "unmapped.py"])["comparison_start"], "multiple")
+        self.write("TASK_INDEX.md", "|Task|Status|Note|\n|---|---|---|\n|TASK-1|blocked|resume_when: ready|")
+        self.assertEqual(self.cycle()["comparison_start"], "blocked")
+        self.write("TASK_INDEX.md", "|Task|Status|\n|---|---|\n|TASK-1|active|")
+        self.write(self.log, [])
+        self.signal([dict(kind="test", priority="P0")])
+        self.assertEqual(self.cycle()["comparison_start"], "no_target")
+        (self.root/self.signals).unlink()
+        self.write(self.log, [dict(self.item, before=self.write("bad", "FIX-1 run1\ntest_ok PASS"))])
+        self.assertEqual(self.cycle()["comparison_start"], "invalid_before")
+        self.start()
+        self.assertEqual(self.compare(), "reproduce")
+        self.write(self.log, [self.item, dict(self.item, run_id="run2", id="FIX-2")])
+        r = self.cycle()
+        self.assertIsNone(r["snapshot"]["target"])
+        self.assertEqual(r["comparison_start"], "multiple")
+        self.write("start.json", r)
+        with self.assertRaisesRegex(ValueError, "cycle_target"):
+            self.cycle(r["fingerprint"], "start.json", choice="first")
+
+    def test_repeat_reads(self):
+        from unittest.mock import patch
+        pin = self.cycle()["fingerprint"]
+        raw = lc.raw
+        for change in (False, True):
+            reads = []
+
+            def observe(root, name):
+                if name == "notes.md":
+                    reads.append(name)
+                    if change and len(reads) == 2:
+                        self.write(name, "updated")
+                return raw(root, name)
+
+            with patch.object(lc, "raw", observe):
+                if change:
+                    with self.assertRaisesRegex(ValueError, "cycle_drift"):
+                        self.cycle(pin, same_session=True)
+                else:
+                    self.assertTrue(self.cycle(pin, same_session=True)["unchanged"])
+            self.assertEqual(len(reads), 2)
+
+    def test_git_controls(self):
+        from unittest.mock import patch
+        from templates import portfolio
+        with patch.object(portfolio, "call", side_effect=AssertionError):
+            self.assertNotIn("git_paths", self.cycle())
+        self.checkout()
+        self.write("中文 name.py", "note")
+        with self.assertRaisesRegex(ValueError, "cycle_git_incomplete"):
+            self.checked()
+        self.assertEqual(self.checked(files=["中文 name.py", "main.py"])["git_paths"], 2)
+        (self.root/"中文 name.py").unlink()
+        self.write("deploy/config/quality.json", dict(mode="standard", minimum_risk="L0",
+                                                      risk_paths={"L4": [self.log]}))
+        self.git("add", "deploy/config/quality.json")
+        self.git("commit", "-qm", "policy")
+        self.write(self.log, [])
+        self.assertEqual(self.checked()["risk"], "L4")
+        for risk in ("", "L-1", None, 2):
+            with self.assertRaisesRegex(ValueError, "evolution_risk"):
+                self.checked(risk=risk)
+        self.write("EVOLUTION_INPUTS.json", {"TEST-1": [self.log]})
+        with self.assertRaisesRegex(ValueError, "cycle_git_incomplete"):
+            self.checked(files=["main.py", "EVOLUTION_INPUTS.json"])
+        with patch.object(portfolio, "cycle_git_scope", create=True) as fn:
+            fn.side_effect = ValueError("cycle_git_unavailable")
+            with self.assertRaisesRegex(ValueError, "cycle_git_unavailable"):
+                self.checked()

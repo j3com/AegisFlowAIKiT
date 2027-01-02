@@ -168,3 +168,7 @@ common/documents.py 按技术栈和角色仅在首次生成时添加读者与提
 ## 项目迭代与归档复核
 
 [ADR-800](docs/decisions/ADR-800.md) 将项目治理、变更路径、反馈和验证证据汇入 templates/lifecycle.py 的 cycle 入口。来源由原模块负责。新流程只读，不创建用户决定或审批。验收后更新任务卡，复发另开记录。[归档助手](docs/archive/KIT-781E.md)仅用于维护主线，使用前确认源码合并、归档合并与已批准提交，不取代历史检查。
+
+## v8.1 项目范围核对
+
+cycle 默认仅使用声明路径。显式 --check-git 复用 portfolio 的受限本地进程调用，两次观察 Git 根、HEAD 及未提交路径，比较范围绑定核对模式与 HEAD。Git 只负责清单，工作文件风险、阅读和回执仍由 evolve、read_plan 与 compare_cycle 核对。对照 [KIT-810](docs/tasks/KIT-810.md)。开工提示在快照外，不改变原手工协议。可选读取决策复用末次检查，两次指纹不一致即停止。

@@ -22,10 +22,30 @@ python -B scripts/lifecycle.py cycle --input cycle.json
 
 同一窗口已保有原件时，输入可另加 "same_session":true 并传 --since 上次独立留存的 fingerprint。只有 unchanged 为真且 reading.mode 为 targeted 时才推迟明确可选且未被列为必读的材料。deferred_chars 是字符数。换窗口、任务变化、手改、冲突或风险提升后重新核对。测试始终保留完整门禁。
 
+### 可选的 Git 范围核对
+
+v8.1 起，先确认项目、Git 和本地配置可信。把输入、起始报告和复验摘要放入项目内已有的私有忽略目录。用 git status --porcelain=v1 --no-renames -uall 核对清单。以下用 .lab 举例，先确认 git check-ignore 能命中这些私有文件。每次开工、复读和比较均使用同一选项。
+
+~~~sh
+python -B scripts/lifecycle.py cycle --input .lab/cycle.json --check-git
+python -B scripts/lifecycle.py cycle --input .lab/decision.json --check-git --compare .lab/start.json --since PIN
+~~~
+
+工作树须有 HEAD。命令前后各核对一次仓库根、提交和 Git 报告的路径状态。git_paths 是记录数。files 可包含计划修改的原件，必须覆盖已暂存、未暂存和未跟踪的非忽略变更。修改的 IMPROVEMENTS.json 作为反馈原件单独核对风险和历史，若属实现、用例或实践输入，仍要显式列出。输入文件本身若未忽略也会被计入。不要为了通过检查而忽略项目变更。
+
+| 提示 | 处理 |
+| --- | --- |
+| cycle_git_incomplete | 对照本机状态补齐 files，重新开工并取得新指纹。不会自动把未知文件读入上下文。 |
+| cycle_git_removed | 包括改名前的删除。保留新旧路径，核对原提交与工作区，人工重评风险并执行完整验证。不可创建空文件来沿用旧回执。 |
+| cycle_git_root、cycle_git_unavailable、cycle_git_status | 检查仓库根、提交、工具、警告、冲突、链接与子模块。保留原件，分别核对各仓库。 |
+| cycle_git_drift、cycle_scope | 停止并发写入。核对提交、清单、核对模式与策略，重新取得开工依据。 |
+
+只核对 Git 报告的路径和工作文件。已提交区间、暂存内容与工作文件的字节差异、忽略项、隐藏变更标记及稀疏检出需另查。只读查询仍依赖可信的本机 Git 配置和过滤器。非 Git、SVN 或旧项目沿用手工清单。无法确认完整范围时不复用、不采用旧对照结果，人工核实后完整验证。
+
 ### 复现、选择与复验
 
 1. 对照下方反馈协议，在 IMPROVEMENTS.json 中为当前任务的已验证路线登记唯一 open 问题，使用新的 run_id。before 引用实际失败的两行 UTF-8 回执，第一行为 FIX-1 run1，第二行为 test_ok FAIL。保留相应原始运行记录。没有合格失败证据时只做普通评估。旧记录保持原样。
-2. 再运行开工命令。仅当 snapshot.target 对应这条反馈且 can_compare 为真时，保存完整 JSON 为 start.json，独立保留起始 fingerprint 为 PIN。多项告警、跨任务或证据不齐时先分别复核。用户在当前窗口确认首选、备选或暂缓后，将 cycle.json 复制为 decision.json，仅增加 choice 字段，值取 first、alternative 或 defer，去掉 same_session。快照或字段本身不能证明授权。
+2. 再运行开工命令。v8.1 有建议时先读 comparison_start。multiple 表示多项需复核，no_target 表示没有适用目标，blocked 表示范围或策略未满足，invalid_before 表示失败原件格式不符。只有 ready 提示可开始对照，仍需人工核实实际失败和授权。仅当 snapshot.target 对应这条反馈且 can_compare 为真时，保存完整 JSON 为 start.json，独立保留起始 fingerprint 为 PIN。多项告警、跨任务或证据不齐时先分别复核。用户在当前窗口确认首选、备选或暂缓后，将 cycle.json 复制为 decision.json，仅增加 choice 字段，值取 first、alternative 或 defer，去掉 same_session。快照或字段本身不能证明授权。
 3. 按下列命令对照。修订后用同一命令重新计算当前 snapshot.work，记为 WORK。在同一份输入下实跑用例，保存原始日志。将复验摘要的第一行填写为 FIX-1 run1 first PIN WORK，第二行填写为 test_ok PASS。这里和下文均须替换实际编号、选择、指纹及用例标识，字段之间用一个空格。无通过证据不得生成成功回执。
 4. 将反馈转 review，按原协议补齐 after 摘要及原因、预防与恢复说明。核验 independent_review 提示。审核人独立核查原件和实际变更，通过后由审核人出具单行回执 FIX-1 run1 first PIN WORK APPROVE，登记 reviewer 和 review，最后转 closed。每份回执按实际字节计算 SHA-256。摘要不能证明身份，禁止自批。full_gate 只提示执行完整验证，不能代替测试、签收或发布。
 5. 阻塞优先。reassess、输入变化、证据冲突或复发时保留原件并重新评估，复发要用新运行编号和 recurrence_of。未改变的旧记录保持顺序和内容，不能移除。文件内容必须来自同一稳定工作区，外部并发写入先停止再核对。发生冲突时不可改写旧回执补救。

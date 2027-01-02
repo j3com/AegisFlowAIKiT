@@ -167,16 +167,50 @@ def claims(root, data):
     return dict(order=sequence, ready=sorted(ready, key=sequence.index))
 
 
-def call(root, *args):
+def call(root, *args, strict=False):
     env = {k:v for k,v in os.environ.items() if not k.startswith("GIT_")}
     env.update(GIT_OPTIONAL_LOCKS="0", GIT_ALLOW_PROTOCOL="file", GIT_TERMINAL_PROMPT="0",
                GIT_CONFIG_GLOBAL=os.devnull, GIT_CONFIG_NOSYSTEM="1")
+    if strict:
+        env.update(GIT_NO_LAZY_FETCH="1", GIT_ALLOW_PROTOCOL="")
     try:
         p = subprocess.run(args, cwd=root, env=env, stdin=subprocess.DEVNULL, capture_output=True,
                            timeout=20, check=True)
     except subprocess.SubprocessError:
         raise ValueError("vcs_command_failed") from None
+    need(not strict or not p.stderr, "vcs_incomplete")
     return p.stdout.decode("utf8")
+
+
+def cycle_git_scope(root, files):
+    """Check declared working paths in a trusted Git checkout. Never read old blobs."""
+    def git(*args):
+        try:
+            return call(root, "git", "-c", "core.fsmonitor=false", "-c", "core.hooksPath=" + os.devnull,
+                        "-c", "core.untrackedCache=false", *args, strict=True)
+        except (ValueError, OSError):
+            raise ValueError("cycle_git_unavailable") from None
+
+    # Empty prefix only at the root. Reject unborn HEAD and parent repositories.
+    revision = git("rev-parse", "--show-prefix", "--verify", "HEAD")
+    need(re.fullmatch(r"\n(?:[a-f0-9]{40}|[a-f0-9]{64})\n", revision), "cycle_git_root")
+    status = git("status", "--porcelain=v1", "--no-renames", "--ignore-submodules=none", "-z", "-uall")
+    rows = status.split("\0")
+    need(rows.pop() == "", "cycle_git_status")
+    changed = set()
+    for row in rows:
+        code, name = row[:2], row[3:]
+        need(row[2:3] == " " and name and "U" not in code and code not in ("AA", "DD"),
+             "cycle_git_status")
+        need("D" not in code, "cycle_git_removed")
+        need(code == "??" or re.fullmatch("[ AM][ AM]", code) and code != "  ", "cycle_git_status")
+        changed.add(name)
+    missing = changed.difference(files)
+    # The ledger has an independent history check. The caller must assess its
+    # risk and any declared route dependencies before allowing implicit use.
+    need(not missing or missing == {"IMPROVEMENTS.json"}, "cycle_git_incomplete")
+    need(all(path(root, name).is_file() for name in changed), "cycle_git_status")
+    return revision.strip(), sha(status.encode()), len(rows), bool(missing)
 
 
 def xml(data):

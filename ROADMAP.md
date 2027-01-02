@@ -286,3 +286,13 @@
 |8.0.0|REQ-278|KIT-800|verified|拒绝跨任务、解除条件不全和过期的选择|templates/lifecycle.py|TEST-278|tests/test_cycle.py#test_cycle_scope|
 |8.0.0|REQ-279|KIT-800|verified|反馈以外的旧记录不能无声消失，隔离后复核|templates/lifecycle.py|TEST-279|tests/test_cycle.py#test_cycle_drift|
 |8.0.0|REQ-280|KIT-800|verified|告警来源缺失及摘要过期时不能推断风险解除|templates/lifecycle.py|TEST-280|tests/test_cycle.py#test_cycle_missing|
+|8.1.0|REQ-281|KIT-810|verified|核对暂存、未暂存和未跟踪路径，漏列时停止复用|templates/lifecycle.py|TEST-281|tests/test_cycle.py#test_git_omissions|
+|8.1.0|REQ-282|KIT-810|verified|补齐变更后按项目策略重评风险和受影响用例|templates/lifecycle.py|TEST-282|tests/test_cycle.py#test_git_risk|
+|8.1.0|REQ-283|KIT-810|verified|按删除及新增处理改名，缺旧原件时明确转人工核对|templates/lifecycle.py|TEST-283|tests/test_cycle.py#test_git_removed|
+|8.1.0|REQ-284|KIT-810|verified|核对 Git 根与有效提交，拒绝无仓库、嵌套目录及冲突状态|templates/lifecycle.py|TEST-284|tests/test_cycle.py#test_git_root|
+|8.1.0|REQ-285|KIT-810|verified|前后两次核对清单和提交，期间变化停止|templates/lifecycle.py|TEST-285|tests/test_cycle.py#test_git_drift|
+|8.1.0|REQ-286|KIT-810|verified|独立核对范围绑定到选择，复验漏列和模式切换不能沿用旧快照|templates/lifecycle.py|TEST-286|tests/test_cycle.py#test_git_compare|
+|8.1.0|REQ-287|KIT-810|verified|Git 仅按选项运行，命令行不改索引和工作区|templates/lifecycle.py|TEST-287|tests/test_cycle.py#test_git_cli|
+|8.1.0|REQ-288|KIT-810|verified|多条反馈说明阻塞依据，不代选，单条仍支持对照|templates/lifecycle.py|TEST-288|tests/test_cycle.py#test_feedback_ready|
+|8.1.0|REQ-289|KIT-810|verified|同会话复读仅两轮读取，保留末次漂移探测|templates/lifecycle.py|TEST-289|tests/test_cycle.py#test_repeat_reads|
+|8.1.0|REQ-290|KIT-810|verified|特殊文件名与未登记输入从严处理，保留手工及既有阅读协议|templates/lifecycle.py|TEST-290|tests/test_cycle.py#test_git_controls|

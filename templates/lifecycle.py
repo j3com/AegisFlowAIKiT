@@ -1134,6 +1134,23 @@ def cycle_baseline(records, target, rows, digest):
     return digest([records[:i], identity, rows[item["test"]]])
 
 
+def cycle_before(root, item, marker):
+    try:
+        lines = proof(root, item["before"]).decode("utf-8-sig").splitlines()
+    except UnicodeDecodeError:
+        return False
+    return lines == [item["id"] + " " + item["run_id"], marker + " FAIL"]
+
+
+def comparison_start(root, target, records, rows, multiple, allowed):
+    if not target:
+        return "multiple" if multiple else "no_target"
+    if not allowed:
+        return "blocked"
+    marker = rows[target["test"]]["case"].partition("#")[2]
+    return "ready" if cycle_before(root, records[target["index"]], marker) else "invalid_before"
+
+
 def compare_cycle(root, previous, since, choice, current, records, rows, digest):
     # The independent --since value binds the snapshot, not the surrounding display fields.
     old = load(root, previous)["snapshot"]
@@ -1149,8 +1166,7 @@ def compare_cycle(root, previous, since, choice, current, records, rows, digest)
     result = dict(choice=choice, state=item["state"], test=target["test"], next_step="reassess")
     marker = rows[target["test"]]["case"].partition("#")[2]
     identity = item["id"] + " " + item["run_id"]
-    need(proof(root, item["before"]).decode("utf-8-sig").splitlines() ==
-         [identity, marker + " FAIL"], "cycle_before")
+    need(cycle_before(root, item, marker), "cycle_before")
     if current["paused"]:
         result["next_step"] = "wait_for_resume"
         return result
@@ -1180,7 +1196,7 @@ def compare_cycle(root, previous, since, choice, current, records, rows, digest)
     return result
 
 
-def cycle(root, data, since=None, compare=None):
+def cycle(root, data, since=None, compare=None, *, check_git=False):
     """One offline task assessment. An advisory never accepts changes or updates project state."""
     if __package__:
         from . import evolution as ev
@@ -1195,12 +1211,30 @@ def cycle(root, data, since=None, compare=None):
     need(since is None or re.fullmatch("[0-9a-f]{64}", since), "cycle_anchor")
     changes = {key: data[key] for key in fields}
     files = changes["files"]
+    if check_git:
+        if __package__:
+            from . import portfolio
+        else:
+            import portfolio
+        need(hasattr(portfolio, "cycle_git_scope"), "cycle_git_upgrade_required")
+        need(isinstance(files, list) and all(isinstance(n, str) for n in files), "cycle_input")
+        observed = portfolio.cycle_git_scope(root, files)
     request = dict(files=files, risk=data["risk"])
     def policy_state():
         return [sha(raw(root, n)) if path(root, n).exists() else None for n in
                 ("deploy/config/governance.json", "deploy/config/quality.json",
                  "deploy/config/quality.example.json", "docs/engineering/PROFILE.md")]
     policy = policy_state()
+    if check_git and observed[3]:
+        # Ordinary feedback is already a required original. Mapped implementation,
+        # test or practice inputs must also participate in normal test selection.
+        ledger = "IMPROVEMENTS.json"
+        routes = roadmap(root, verify=False)
+        inputs = ev.practice_inputs(root, routes)
+        need(not any(ledger.casefold() == name.casefold() for test, row in routes.items()
+                     for name in ev.primary_files(row).union(inputs.get(test, ()))), "cycle_git_incomplete")
+        need(request["risk"] in ev.LEVELS, "evolution_risk")
+        request["risk"] = max(request["risk"], ev.profile(root, [ledger])[3])
     project = ev.evolve(root, request)
     task = project["active_task"]
     need(task and project["task"] == task, "cycle_task")
@@ -1236,6 +1270,9 @@ def cycle(root, data, since=None, compare=None):
     fixed.discard("IMPROVEMENTS.json")
     protected = {n: h for n, h in inventory.items() if n in fixed}
     scope = digest([task, changes, project["profile"], risk, protected])
+    if check_git:
+        # Bind the opt-in and HEAD, not the mutable status of files being repaired.
+        scope = digest([scope, "git-worktree-v1", observed[0]])
     work = digest({n: h for n, h in inventory.items() if n != "IMPROVEMENTS.json"})
     snapshot = dict(protocol="cycle-v1", task=task, scope=scope, work=work, target=target, count=len(records),
                     baseline=cycle_baseline(records, target, rows, digest),
@@ -1247,7 +1284,14 @@ def cycle(root, data, since=None, compare=None):
     local = "full" if ranked or project["local"] == "full" or not can_compare else "targeted"
     report = dict(status="ADVISORY", task=task, risk=risk, local=local, full_gate_required=True,
                   fingerprint=fingerprint, next_step=action, snapshot=snapshot)
+    if check_git:
+        report["git_paths"] = observed[2]
     if ranked:
+        # can_compare also controls validation after closing the last open item.
+        # A new comparison additionally requires a single eligible opening target.
+        multiple = (len(ranked) > 1 or project["attention"] > 1
+                    or sum(r["state"] == "open" for r in records) > 1)
+        report["comparison_start"] = comparison_start(root, target, records, rows, multiple, can_compare)
         report["advice"] = dict(total=len(ranked), **card(ranked[0]))
         if action not in ("wait_for_resume", "confirm_task", "review_policy"):
             report["next_step"] = "choose"
@@ -1258,19 +1302,21 @@ def cycle(root, data, since=None, compare=None):
         report["comparison"] = compare_cycle(root, compare, since, data["choice"], snapshot,
                                               records, rows, digest)
         report["next_step"] = report["comparison"]["next_step"]
-    elif data.get("same_session") and since == fingerprint and local == "targeted":
-        reused = read_plan(root, dict(reading, since=plan["fingerprint"], same_session=True))
-        need(reused["fingerprint"] == plan["fingerprint"], "cycle_drift")
-        if reused["mode"] == "targeted":
-            del report["snapshot"]
-            report["unchanged"] = True
-        plan = reused
+    # Use the final stability observation itself to decide whether to defer reading.
+    repeat = compare is None and data.get("same_session") and since == fingerprint and local == "targeted"
+    final_input = dict(reading, since=plan["fingerprint"], same_session=True) if repeat else reading
+    need(policy_state() == policy and ev.evolve(root, request) == project, "cycle_drift")
+    final_plan = read_plan(root, final_input)
+    need(final_plan["fingerprint"] == plan["fingerprint"], "cycle_drift")
+    if check_git:
+        need(portfolio.cycle_git_scope(root, files) == observed, "cycle_git_drift")
+    if repeat and final_plan["mode"] == "targeted":
+        del report["snapshot"]
+        report["unchanged"] = True
+    plan = final_plan
     report["reading"] = {k: plan[k] for k in ("mode", "reason", "deferred_files", "deferred_chars")}
     report["reading"]["fingerprint"] = plan["fingerprint"]
     report["cases"] = len(plan["cases"])
-    # The filesystem is not a transaction. Refuse an inconsistent pair of observations.
-    need(policy_state() == policy and ev.evolve(root, request) == project and
-         read_plan(root, reading)["fingerprint"] == plan["fingerprint"], "cycle_drift")
     return report
 
 
@@ -1295,6 +1341,7 @@ def main():
     parser.add_argument("--since")
     parser.add_argument("--offset", type=int, help="advise: continue with --since")
     parser.add_argument("--fingerprints", action="store_true", help="modules: emit a rule snapshot")
+    parser.add_argument("--check-git", action="store_true", help="cycle: check paths against a trusted Git worktree")
     parser.add_argument("--compare", metavar="FILE", help="modules: compare rules, cycle: compare a pinned start report")
     args = parser.parse_args()
     try:
@@ -1317,10 +1364,11 @@ def dispatch(args):
     need(args.expect_feedback_sha256 is None or cmd == "check", "feedback_digest_option")
     need(args.release is None or cmd in ("check", "status"), "release_option")
     need(args.offset is None or cmd == "advise", "offset_option")
+    need(not args.check_git or cmd == "cycle", "cycle_git_option")
     if cmd == "cycle":
         need(args.input and args.task is None and args.budget is None and not args.fingerprints
              and not args.require_contracts, "cycle_option")
-        return cycle(root, load(root, args.input), args.since, args.compare)
+        return cycle(root, load(root, args.input), args.since, args.compare, check_git=args.check_git)
     if cmd == "advise":
         need(args.task is None and not args.fingerprints and args.compare is None
              and not args.require_contracts, "advice_option")

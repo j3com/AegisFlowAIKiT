@@ -50,5 +50,9 @@
   {
     "file": "docs/verification/KIT-800-decision.json",
     "sha256": "283b3d19d7f651729e64f8238c0328860bb031dc4ad6afa12235114699370952"
+  },
+  {
+    "file": "docs/verification/KIT-810-decision.json",
+    "sha256": "06b97588cc0fa1a5e0136809851a1072aec83df66b907baf8ca778f4cd511637"
   }
 ]

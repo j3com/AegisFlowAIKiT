@@ -1,0 +1,21 @@
+{
+  "test": "TEST-115",
+  "basis": "ade2d58fc7ffd6ecf46728c1593cb687214d5d40066443b03f99f76ad6388285",
+  "previous": "283b3d19d7f651729e64f8238c0328860bb031dc4ad6afa12235114699370952",
+  "source": {
+    "id": "project",
+    "checked": "2027-01-01",
+    "sha256": "ade2d58fc7ffd6ecf46728c1593cb687214d5d40066443b03f99f76ad6388285"
+  },
+  "action": "adopt",
+  "practice": {
+    "file": "docs/verification/KIT-810-practice.md",
+    "sha256": "9332124889f1d94d0a904a886108f72979b8002b76432713d8bb8f8742c2925a"
+  },
+  "evaluation": {
+    "file": "docs/verification/KIT-810-eval.json",
+    "sha256": "97557002b9658fa1385ed7b792f2ba85b24bf430fdac5d1c436d29a6814a4b6b"
+  },
+  "owner": "kit-maintainer",
+  "reviewer": "scope_review + reading_review"
+}
